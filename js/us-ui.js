@@ -239,12 +239,15 @@ function allViewHtml(T,fx){let grp={};try{grp=stExposure(S).grp||{}}catch(e){}co
   <div class=asbtn><button onclick="usFxSet()">存手填匯率</button>${tipI('自動匯率是臺灣銀行美金即期買入與賣出的中價，每個營業日傍晚更新；抓不到時用備援來源並標示。\n自動和手填取日期比較新的；手填欄清空再存＝不用手填。','匯率')}</div></div>`}
 window.usWSet=(k,v)=>{v=usNum(v);if(v==null||v<=0||v>100){toast('請填 0～100 之間的數字',0);asCalc();return}S.us.watch=Object.assign({},S.us.watch,{[k]:v});save();asCalc()};
 
-// ---------- 跨市場主題集中度（總覽）
-function usThemeHtml(grp,T,fx,tot){const L=usThemes(grp,T,fx,tot);if(!L.length)return'';const un=L.find(x=>x.g==US_NOTAG);
- return`<div class=p><b>🧭 跨市場主題集中度</b>${tipI('台股主動持股的主題＋美股各檔的主題，名稱相同的加在一起，占全資產的比例。被動 ETF 與現金不算。沒填主題的美股合成一格。','跨市場主題集中度')}
-  ${L.slice(0,8).map(x=>`<div class="asl alll" style="cursor:default"><span>${esc(x.g)}</span><span>${W2(x.v)} 萬　<b>${x.p.toFixed(x.p>=10?0:1)}%</b></span></div><div class=asbar style="margin:2px 0 6px"><span style="width:${Math.min(100,x.tw/tot*100)}%;background:var(--c3)" title="台股"></span><span style="width:${Math.min(100,x.us/tot*100)}%;background:var(--c5)" title="美股"></span></div>`).join('')}
-  <div class=asl><span class=dot style="background:var(--c3)"></span>台股　<span class=dot style="background:var(--c5)"></span>美股${L.length>8?`　<span class=h>另有 ${L.length-8} 個主題</span>`:''}</div>
-  ${!fx?'<div class=wn>沒有匯率，美股還沒算進來。</div>':''}</div>`}
+// ---------- 主題集中度（總覽；2026-11-30 改成台股、美股左右兩欄，ETF 也算）
+// 台股：主動持股的主題（族群取法同 stGrpOf）＋被動部位每檔 ETF 一列；美股：每檔填的主題，沒填的各自一列。百分比都是占全資產，兩欄可以直接比
+function usEtfGrp(){const M={};try{for(const r of asRows(S))if(r.ac=='p'&&r.open&&r.mv>0){const g=(typeof nameOf=='function'&&nameOf(r.c))||r.c;M[g]=(M[g]||0)+r.mv}}catch(e){}return M}
+function usThemeHtml(grp,T,fx,tot){const C=usThemeCols(grp,usEtfGrp(),T,fx,tot,5);if(!C.tw.rows.length&&!C.us.rows.length)return'';
+ const mx=Math.max(1,...C.tw.rows.map(x=>x.p),...C.us.rows.map(x=>x.p)),pc=p=>p.toFixed(p>=10?0:1);
+ const col=(t,c,clr,empty)=>`<div class=thc><div class=thh><b>${t}</b><span class=h>${pc(c.p)}%</span></div>${c.rows.length?c.rows.map(x=>`<div class=thr onclick="this.classList.toggle('sh')"><div class=thl><span>${esc(x.g)}</span><b>${pc(x.p)}%</b></div><div class=thb><span style="width:${(x.p/mx*100).toFixed(1)}%;background:${clr}"></span></div><div class="h tha">${W2(x.v)} 萬</div></div>`).join(''):`<div class=h>${empty}</div>`}</div>`;
+ return`<div class=p><b>🧭 主題集中度</b>${tipI('台股：主動持股依主題（族群標籤 → 所屬主題；都沒填的用族群分類自動判斷），被動 ETF 每檔一列。\n美股：每一檔在「美股」點進去填的主題；沒填的各自一列。\n百分比都是占全資產（含現金），兩邊可以直接比；各欄前 5 項，其餘合成「其他」。點一列看金額。','主題集中度')}
+  <div class=thg>${col('🇹🇼 台股',C.tw,'var(--c3)','還沒有台股持股')}${col('🇺🇸 美股',C.us,'var(--c5)',C.noFx?'沒有匯率，美股還沒算進來':'還沒有美股持股')}</div>
+  ${C.us.rows.some(x=>/（未分主題）$/.test(x.g))?'<div class=h style="margin-top:4px">美股標「未分主題」的，到「美股」點那一檔填主題。</div>':''}</div>`}
 
 // ---------- 貼上 AI 整理的截圖（投資帳本 v1 的 positions）：預覽差異 → 整個帳戶覆寫 → 可以復原
 const US_PASTE_TIP=n=>`請把這張券商庫存截圖整理成下面的 JSON，只輸出 JSON：
