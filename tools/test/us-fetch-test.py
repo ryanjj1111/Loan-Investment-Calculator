@@ -103,5 +103,16 @@ if pd is not None:
     except KeyError:
         eq(True, True, '沒抓到的代號要出錯（交給呼叫端略過）')
 
+# 收盤歷史（2026-11-30）：依月份併檔、同一天以新的為準、不寫還沒收盤的日子、和台股 data/px 同格式
+import shutil
+pxd = os.path.join(M.OUT, 'px')
+if os.path.isdir(pxd): shutil.rmtree(pxd)
+n1 = M.save_hist({'AAA': {'2026-10-30': 10.0, '2026-11-02': 11.0}, 'BBB': {'2026-11-02': 20.0}}, '2026-11-02')
+n2 = M.save_hist({'AAA': {'2026-11-02': 11.5, '2026-11-03': 12.0}, 'CCC': {'2026-11-03': 30.0, '2026-11-04': 31.0}}, '2026-11-03')
+oct_, nov = M.load(os.path.join('px', '2026-10.json')), M.load(os.path.join('px', '2026-11.json'))
+eq([n1, n2], [2, 2], '寫入的天數（10/30、11/02；11/02、11/03，11/04 還沒收盤不寫）')
+eq(oct_, {'codes': ['AAA'], 'd': {'2026-10-30': [10.0]}}, '10 月一個檔')
+eq(nov, {'codes': ['AAA', 'BBB', 'CCC'], 'd': {'2026-11-02': [11.5, 20.0, None], '2026-11-03': [12.0, None, 30.0]}}, '11 月：新的代號加進 codes、同一天以新的為準、缺的是 null')
+
 print('全部通過' if not fails else f'{fails} 項失敗')
 sys.exit(1 if fails else 0)

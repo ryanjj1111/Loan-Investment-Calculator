@@ -11,6 +11,10 @@ const msPut=()=>{try{ls('lcms',JSON.stringify(MS))}catch(e){}};
 const msDays=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 // 這個月的月結做到哪裡（沒開始回傳 null）
 const msCur=()=>{const m=msGet();return m&&m.m==msMon()?m:null};
+// 季末（3、6、9、12 月）的月結，「月底復盤」那一步加季復盤的入口（2026-11-30）
+const msQtr=()=>[3,6,9,12].includes(+msMon().slice(5));
+// 打開策略頁的績效分頁，捲到「不照做對照」
+window.msSkipGo=()=>{setWs('st');if(typeof setStTab=='function')setStTab('perf');setTimeout(()=>{const el=$('stSkipP');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},80)};
 const msPro=()=>typeof isS=='function'&&!isS()&&S&&S.ui;
 
 // ---------- 配息：用除權息事件表找「持有期間有除息、但沒有記配息」的
@@ -20,7 +24,8 @@ function msDivTodo(){if(!MSADJ)return null;const out=[],from=new Date(Date.parse
  for(const c of codes)for(const e of MSADJ[c]||[]){const d=e[0];if(e[3]!='x'||d<from||d>TODAY)continue;const before=new Date(Date.parse(d)-864e5).toISOString().slice(0,10),Q=sharesAt(S,before);
   for(const ac of ['p','a']){const q=Q[ac+'|'+c]||0;if(q<=0)continue;const near=k=>(S.trades||[]).some(x=>x.k==k&&cU(x.n)==c&&(x.ac=='a'?'a':'p')==ac&&x.dt&&Math.abs(msDays(x.dt,d))<=5);
    const cash=+e[1]<0.9999,stk=+e[2]&&Math.abs(+e[2]-1)>1e-6;
-   if(cash&&!near('div')&&!stk)out.push({c,ac,d,q,k:'div'});else if(stk&&!near('sdiv'))out.push({c,ac,d,q,k:'sdiv',also:cash&&!near('div')})}}
+   const dps=+e[4]>0?+e[4]:null;  // 每股現金股利（證交所、櫃買中心公告；2026-11-30 起資料才有）
+   if(cash&&!near('div')&&!stk)out.push({c,ac,d,q,k:'div',dps});else if(stk&&!near('sdiv'))out.push({c,ac,d,q,k:'sdiv',also:cash&&!near('div'),dps})}}
  return out.sort((a,b)=>a.d<b.d?-1:1)}
 
 // ---------- 每一步的狀態（auto＝App 自己看得出來；其餘手動打勾）
@@ -32,7 +37,7 @@ function msSteps(){const m=msCur()||{done:{},start:TODAY},st=m.start,on=typeof u
  L.push({k:'data',t:'營收、財報與前瞻資料',auto:null});
  if(on&&(S.us.accts||[]).length)L.push({k:'us',t:'美股核對',auto:(S.us.accts||[]).length>0&&S.us.accts.every(a=>a.upd&&a.upd>=st)});
  L.push({k:'settle',t:'結算',auto:lastSnap>=st,lastSnap});
- L.push({k:'review',t:'月底復盤（問 AI，可略過）',auto:null});
+ L.push({k:'review',t:msQtr()?'月底復盤＋季復盤':'月底復盤（問 AI，可略過）',auto:null});
  L.push({k:'backup',t:'匯出備份',auto:!!(ls('lcx')&&new Date(ls('lcx')).toLocaleDateString('sv-SE')>=st&&ls('lch')==sig())});
  for(const s of L)s.ok=s.auto===true||!!m.done[s.k];return L}
 
@@ -51,11 +56,12 @@ function msRender(){const b=$('msBody');if(!b)return;const m=msCur(),L=msSteps()
     ${df.length?`<div class=wn>還有 ${df.length} 檔對不上，補記交易後股數會自動更新。</div>`:`<div class=asbtn><button onclick="msTick('recon',1)">✓ 股數都一樣</button></div>`}`}
   if(s.k=='cash'){const N=cashAt(S);body=`<div class=h>照兩個交割帳戶今天的餘額填（萬）。${N?`App 推算現在約：主動 ${W2(N.a)} 萬、被動 ${W2(N.p)} 萬（上次填 ${esc(String(N.d||'').slice(5))}，之後的買賣與配息已算進去）。和實際差很多時，通常是漏記配息、漏記交易，或手續費折讓還沒退。`:'還沒填過現金。'}</div>
    <div class=g><label>主動（萬）<input type=number step=any inputmode=decimal value="${S.cur&&S.cur.ca!=null?S.cur.ca:''}" onchange="asCashSet('ca',this.value);msRender()"></label><label>被動（萬）<input type=number step=any inputmode=decimal value="${S.cur&&S.cur.cp!=null?S.cur.cp:''}" onchange="asCashSet('cp',this.value);msRender()"></label></div>`}
-  if(s.k=='div'){body=s.dv==null?'<div class=h>除權息資料讀取中…（讀不到時請自己對一次券商的入帳通知）</div>':s.dv.length?`<div class=h>最近 100 天，你持有時有除權息、但還沒記的：</div>${s.dv.map(x=>`<div class=msr><span><b>${esc(x.c)}</b> ${esc(nameOf(x.c))} <small class=h>${x.ac=='a'?'主動':'被動'}</small></span><span>${esc(x.d.slice(5))} ${x.k=='sdiv'?'配股':'除息'}・${x.q.toLocaleString()} 股</span><button onclick="msGo(()=>asTradeOpen({k:'${x.k}',c:'${esc(x.c)}',ac:'${x.ac}',dt:'${x.d}'}))">記一筆</button></div>${x.also?'<div class=h style="font-size:12px">這次同時有現金股利，記完配股再記一筆配息。</div>':''}`).join('')}<div class=h>每股配息、配股數請看券商的入帳通知。還沒入帳的可以先不記，打勾略過。</div>`:'<div class=h>最近 100 天持有的股票，除權息都記了。</div>'}
+  if(s.k=='div'){body=s.dv==null?'<div class=h>除權息資料讀取中…（讀不到時請自己對一次券商的入帳通知）</div>':s.dv.length?`<div class=h>最近 100 天，你持有時有除權息、但還沒記的：</div>${s.dv.map(x=>`<div class=msr><span><b>${esc(x.c)}</b> ${esc(nameOf(x.c))} <small class=h>${x.ac=='a'?'主動':'被動'}</small></span><span>${esc(x.d.slice(5))} ${x.k=='sdiv'?'配股':'除息'}・${x.q.toLocaleString()} 股${x.k=='div'&&x.dps?`<br><small class=h>每股 ${x.dps} 元</small>`:''}</span><button onclick="msGo(()=>asTradeOpen({k:'${x.k}',c:'${esc(x.c)}',ac:'${x.ac}',dt:'${x.d}'${x.k=='div'&&x.dps?`,dps:${x.dps}`:''}}))">記一筆</button></div>${x.also?`<div class=h style="font-size:12px">這次同時有現金股利${x.dps?`（每股 ${x.dps} 元）`:''}，記完配股再記一筆配息。</div>`:''}`).join('')}<div class=h>每股配息已照證交所、櫃買中心的公告帶入（有的話），記之前和券商的入帳通知對一下；配股數請看入帳通知。還沒入帳的可以先不記，打勾略過。</div>`:'<div class=h>最近 100 天持有的股票，除權息都記了。</div>'}
   if(s.k=='data')body=`<div class=h>每月 10 日營收公布後：到「今日」看 ✏️ 待補資料；法人 EPS 預估、法說指引可以請 AI 找。</div><div class=asbtn><button onclick="msGo(()=>{avSet('today')})">看待補資料 ›</button><button onclick="msGo(()=>aiOpen({q:'fill'}))">🤖 請 AI 補資料</button></div>`;
   if(s.k=='us')body=`<div class=h>每個帳戶對一次券商的庫存：貼截圖最快；沒有變動也按一次「＋更新部位 → 儲存」，更新日才會記成今天。</div>${(S.us.accts||[]).map(a=>`<div class=msr><span><b>${esc(a.name||a.id)}</b></span><span class="${a.upd&&a.upd>=m.start?'ok':'wn'}">${a.upd?'上次 '+esc(a.upd.slice(5)):'還沒更新過'}</span><button onclick="msGo(()=>{avSet('us');usAcct('${esc(a.id)}')})">更新</button></div>`).join('')}<div class=asbtn><button onclick="msGo(()=>{avSet('us');usPaste()})">📥 貼上 AI 整理的截圖</button></div>`;
   if(s.k=='settle')body=`<div class=h>前面幾步做完再結算。${s.lastSnap?`上次結算 ${esc(s.lastSnap)}。`:'還沒有結算過。'}結算會用今天的現價與剛才填的現金。</div><div class=asbtn><button class=pri onclick="msSnap()">💾 用今天結算</button><button onclick="msGo(()=>{setWs('loan');tab('S')})">到結算頁看 ›</button></div>`;
-  if(s.k=='review')body=`<div class=h>把整個組合、這個月照規則的比例交給 AI 看一次${typeof usOn=='function'&&usOn(S)?'（會附美股摘要）':''}。回覆貼回來可以更新 EPS 預估與主題。</div><div class=asbtn><button onclick="msGo(()=>aiOpen({q:'review'}))">🤖 月底復盤</button></div>`;
+  if(s.k=='review')body=`<div class=h>把整個組合、這個月照規則的比例交給 AI 看一次${typeof usOn=='function'&&usOn(S)?'（會附美股摘要）':''}。回覆貼回來可以更新 EPS 預估與主題。</div><div class=asbtn><button onclick="msGo(()=>aiOpen({q:'review'}))">🤖 月底復盤</button></div>`+
+   (msQtr()?`<div class=h style="margin-top:8px"><b>這個月是季末，也做季復盤：</b>先看每一次「不照做」和照規則差多少，再請 AI 做策略檢討（策略規則只在這時候改）。</div><div class=asbtn><button onclick="msGo(msSkipGo)">📋 不照做對照</button><button onclick="msGo(()=>aiOpen({q:'strat'}))">🤖 策略檢討</button></div>`:'');
   if(s.k=='backup')body=`<div class=h>最後一步：把設定檔存到雲端硬碟。${ls('lcx')?`上次匯出 ${esc(new Date(ls('lcx')).toLocaleDateString('sv-SE'))}。`:'還沒有匯出過。'}</div><div class=asbtn>${expCanShare()?'<button class=pri onclick="expShare().then(msRender)">📤 分享到雲端硬碟</button>':''}<button ${expCanShare()?'':'class=pri'} onclick="exp();msRender()">⬇️ 下載設定檔</button></div>`;
   return box(s,i,body)}).join('');
  const top=b.scrollTop;b.innerHTML=`<div class=h>完成 ${n}／${L.length}。每一步做完會自己打勾，也可以手動勾。中途離開沒關係，從「今日」回來接著做。</div>${html}

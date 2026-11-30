@@ -1,6 +1,7 @@
 # 美股收盤價與財報日（公開資料；不讀任何使用者資料，範圍只以「整個指數或整個類別」為單位）
 #   python tools/fetch-us.py
-# 輸出 data/us/universe.json（範圍）、data/us/prices.json（只存最新一天）、data/us/events.json（範圍內的財報日）
+# 輸出 data/us/universe.json（範圍）、data/us/prices.json（只存最新一天）、data/us/events.json（範圍內的財報日）、
+#      data/us/px/YYYY-MM.json（每天收盤歷史，2026-11-30；格式和台股 data/px 相同：{codes, d: {日期: [收盤，和 codes 同順序]}}）
 # 任何一步失敗都保留上一次的檔案，不會寫半套。價格來源寫成轉接層（SOURCES），要換來源只改這一處。
 import io, json, os, sys, time, datetime as dt
 from collections import Counter
@@ -130,7 +131,11 @@ def _col(df, y, field='Close'):
         raise KeyError(y)
     return df[field]
 
-def src_yahoo(symbols, upto=None, batch=150, threads=True):
+# 收盤歷史（2026-11-30）：src_yahoo 本來就下載近 10 天的日線，順便記下每一天（只留已收盤的正常盤），抓完後併進 data/us/px/。
+# 每次都重寫這 10 天，中間漏跑的日子會自己補上。Yahoo 的 Close 已經調整過分割、沒有調整股利。
+HIST = {}
+
+def src_yahoo(symbols, upto=None, batch=150, threads=True, period='10d'):
     import yfinance as yf
     out = {}
     ymap = {s.replace('.', '-'): s for s in symbols}
@@ -139,7 +144,7 @@ def src_yahoo(symbols, upto=None, batch=150, threads=True):
         part = ys[i:i + batch]
         for attempt in range(2):
             try:
-                df = yf.download(part, period='10d', interval='1d', auto_adjust=False, group_by='ticker', threads=threads, progress=False)
+                df = yf.download(part, period=period, interval='1d', auto_adjust=False, group_by='ticker', threads=threads, progress=False)
                 break
             except Exception as e:
                 print('yfinance 失敗：', e); df = None; time.sleep(5)
@@ -156,6 +161,10 @@ def src_yahoo(symbols, upto=None, batch=150, threads=True):
                     continue
                 d = c.index[-1].strftime('%Y-%m-%d')
                 out[ymap[y]] = (d, float(c.iloc[-1]), float(c.iloc[-2]) if len(c) > 1 else None)
+                H = HIST.setdefault(ymap[y], {})
+                for i, v in zip(c.index, c.values):
+                    if v == v and float(v) > 0:  # 跳過 NaN
+                        H[i.strftime('%Y-%m-%d')] = round(float(v), 4)
             except Exception:
                 pass
         time.sleep(1)
@@ -237,6 +246,48 @@ def fetch_prices(symbols, exp='auto', first=None, retry=None, pause=None, wait=3
     if not st['ok']:
         print('⚠️ ' + st['why'])
     return st
+
+def save_hist(series, upto=None):
+    # series：{代號: {日期: 收盤}}。依月份併進 data/us/px/YYYY-MM.json；同一天同一檔以這次為準；不寫晚於 upto 的日子（還沒收盤）
+    by = {}
+    for s, H in (series or {}).items():
+        for d, v in H.items():
+            if upto and d > upto:
+                continue
+            by.setdefault(d[:7], {}).setdefault(d, {})[s] = v
+    n = 0
+    for m, days in sorted(by.items()):
+        name = os.path.join('px', m + '.json')
+        old = load(name) or {'codes': [], 'd': {}}
+        cur = {d: {c: a[i] for i, c in enumerate(old['codes']) if i < len(a) and a[i] is not None} for d, a in old.get('d', {}).items()}
+        for d, row in days.items():
+            cur.setdefault(d, {}).update(row)
+        codes = sorted({c for row in cur.values() for c in row})
+        idx = {c: i for i, c in enumerate(codes)}
+        out = {}
+        for d in sorted(cur):
+            a = [None] * len(codes)
+            for c, v in cur[d].items():
+                a[idx[c]] = v
+            out[d] = a
+        os.makedirs(os.path.join(OUT, 'px'), exist_ok=True)
+        save(name, {'codes': codes, 'd': out})
+        n += len(days)
+    return n
+
+def backfill_hist(symbols, upto, months=3):
+    # 第一次（data/us/px 還沒有檔案）多抓近 3 個月，之後每天只靠 src_yahoo 的 10 天
+    d = os.path.join(OUT, 'px')
+    if os.path.isdir(d) and any(f.endswith('.json') for f in os.listdir(d)):
+        return 0
+    before = dict(HIST); HIST.clear()
+    try:
+        src_yahoo(symbols, upto, batch=100, threads=True, period=f'{months}mo')
+        n = save_hist(HIST, upto)
+        print(f'收盤歷史：第一次補抓近 {months} 個月，{n} 天、{len(HIST)} 檔')
+    finally:
+        HIST.clear(); HIST.update(before)
+    return n
 
 def report(st):
     # 寫進 Actions 的 Summary 頁，並把結果交給下一步（價格不是最新 → 流程顯示失敗，GitHub 會寄信）
@@ -351,6 +402,13 @@ if __name__ == '__main__':
         st = fetch_prices(syms)
     except Exception as e:  # 價格這段出錯也要繼續抓財報日、指數
         st = {'ok': False, 'd': None, 'exp': None, 'n': 0, 'total': len(syms), 'why': f'程式錯誤：{e}'}
+    try:  # 收盤歷史：失敗不影響其他資料
+        exp_d = st.get('exp') or st.get('d')
+        if exp_d:
+            backfill_hist(syms, exp_d)
+            print(f'收盤歷史：寫入 {save_hist(HIST, exp_d)} 天（{len(HIST)} 檔）')
+    except Exception as e:
+        print('收盤歷史失敗：', e)
     try:
         fetch_events(syms)
     except Exception as e:
