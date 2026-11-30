@@ -11,7 +11,15 @@ function niceStep(r){if(!(r>0))return 1;const e=Math.pow(10,Math.floor(Math.log1
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}}
 function load(){try{const j=JSON.parse(ls('lc3'));if(j){S=migrate(j).o;fixCur();return}}catch(e){}S=norm(clone(DEF));if(typeof stSeed=='function')stSeed(S);fixCur()}
 function fixCur(){if(!S.cur.dt){S.cur.dt=TODAY;S.cur.m=TODAY.slice(0,7)}}
-function save(){const e=sigE();if(e!==ls('lce')){if(ls('lce')!=null)S.edited=new Date().toISOString();ls('lce',e)}ls('lc3',JSON.stringify(S));if(typeof bkUpd=='function')bkUpd();if(typeof bsQueue=='function')bsQueue()}
+function save(){const e=sigE();if(e!==ls('lce')){if(ls('lce')!=null)S.edited=new Date().toISOString();ls('lce',e)}svOk(lsW('lc3',JSON.stringify(S)));if(typeof bkUpd=='function')bkUpd();if(typeof bsQueue=='function')bsQueue();if(typeof cbQueue=='function')cbQueue()}
+// 存檔失敗（空間滿了、私密瀏覽、瀏覽器不讓存）：畫面最上面一直顯示紅色提醒，直到存成功為止；關掉頁面前也會再問一次
+function lsW(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+let SVF=0;
+function svOk(ok){const b=$('svF');if(ok){if(SVF){SVF=0;if(b)b.remove();toast('✅ 已恢復存檔',0)}return}
+ if(SVF&&b)return;SVF=1;const d=document.createElement('div');d.id='svF';d.setAttribute('role','alert');
+ d.innerHTML=`<b>⚠️ 這台裝置存不進去</b>：剛剛的修改只在畫面上，關掉 App 就會不見（可能是儲存空間滿了，或開了私密瀏覽）。<span><button onclick="exp()">⬇️ 立即匯出</button>${typeof cbOn=='function'&&cbOn()?'<button onclick="cbRun(1)">☁️ 立即雲端備份</button>':''}<button onclick="save()">再試一次</button></span>`;
+ document.body.appendChild(d)}
+addEventListener('beforeunload',e=>{if(SVF){e.preventDefault();e.returnValue=''}});
 // 最後修改時間：只看實際內容（不含現價自動更新、畫面狀態），匯入舊檔時用來警告
 function sigE(){const o=Object.assign({},S);['trG','trOpen','rng','pin','edited','px','pxd','pxa','ui'].forEach(k=>delete o[k]);const s=JSON.stringify(o);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
 // 備份狀態：以內容指紋判斷是否有尚未匯出的變更
@@ -477,15 +485,17 @@ window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=c
 window.freshCur=()=>{S.cur=Object.assign(clone(DEF.cur),{dt:TODAY,m:TODAY.slice(0,7)});build();upd()};
 window.tab=k=>{if(!['F','R','S','Y'].includes(k)||isS())k='F';curT=k;['F','R','S','Y'].forEach(x=>{const p=$('pg'+x),b=$('tb'+x);if(p)p.style.display=x==k?'':'none';if(b)b.className=x==k?'on':''});ls('lct2',k);calc()};
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-window.exp=()=>{dl('loan-calc-'+TODAY+'.json',JSON.stringify(S,null,1),'application/json');ls('lcx',new Date().toISOString());ls('lch',sig());bkUpd()};
-function bkUpd(){const el=$('bkS');if(!el)return;const last=ls('lcx'),dirty=ls('lch')!=sig(),days=last?Math.floor((Date.now()-Date.parse(last))/864e5):null;
+window.exp=()=>{dl('loan-calc-'+TODAY+'.json',JSON.stringify(S,null,1),'application/json');ls('lcx',new Date().toISOString());ls('lch',sig());ls('lcxk','file');bkUpd()};
+function bkUpd(){const el=$('bkS');if(!el)return;if(typeof cbOn=='function'&&cbOn()){el.innerHTML=' '+cbLine();return}const last=ls('lcx'),dirty=ls('lch')!=sig(),days=last?Math.floor((Date.now()-Date.parse(last))/864e5):null;
  el.innerHTML=' '+(dirty?`<span class=wn>● 有變更尚未備份</span>（上次備份：${last?(days?days+' 天前':'今天'):'從未'}）`:`<span class=ok>✓ 已備份</span>（${last?new Date(last).toLocaleDateString('sv-SE'):''}）`)}
-function bkRemind(){if(!S.ui)return;const last=ls('lcx'),dirty=ls('lch')!=sig(),days=last?(Date.now()-Date.parse(last))/864e5:Infinity,lr=ls('lcr');if(!dirty||days<7)return;if(lr&&(Date.parse(TODAY)-Date.parse(lr))/864e5<7)return;ls('lcr',TODAY);toast(last?'已超過 7 天沒備份，建議按「⬇️ 匯出設定檔」存到雲端硬碟':'還沒有備份過，建議按「⬇️ 匯出設定檔」存到雲端硬碟',0)}
+function bkRemind(){if(!S.ui)return;const last=ls('lcx'),dirty=ls('lch')!=sig(),days=last?(Date.now()-Date.parse(last))/864e5:Infinity,lr=ls('lcr');if(!dirty||days<7)return;if(lr&&(Date.parse(TODAY)-Date.parse(lr))/864e5<7)return;ls('lcr',TODAY);if(typeof cbOn=='function'&&cbOn()){toast('☁️ 雲端備份已經超過 7 天沒成功，請按頁面最下方「☁️ 雲端備份」看原因',0);return}toast(last?'已超過 7 天沒備份，建議按「⬇️ 匯出設定檔」存到雲端硬碟':'還沒有備份過，建議按「⬇️ 匯出設定檔」存到雲端硬碟',0)}
 window.expCsv=()=>{const ss=sortedSnaps(),tw=twr(S,ss.map(o=>o.s)),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const rows=[['日期','被動(萬)','主動(萬)','帳戶現金(萬)','本期被動淨買進(萬)','本期主動淨買進(萬)','股息利息(萬)','0050還原價','0050累計報酬%','剩餘本金(元)','真實淨資產(萬)','Alpha面額(萬)','Alpha機會成本(萬)','XIRR%','被動報酬%','主動報酬%','備註']];
  ss.forEach((o,k)=>{const s=o.s,r=settle(S,s),t=tw[k];if(!r)return;rows.push([sDate(s),(+s.p).toFixed(2),(+s.a).toFixed(2),s.c,s.bp??'',s.ba??'',s.d??'',s.x50??'',r.sbOk?r.sb.toFixed(2):'',Math.round(r.rem),W2(r.real),W2(r.af),W2(r.ao),isNaN(r.x)?'':fx(r.x),t?t.rp.toFixed(2):'',t?t.ra.toFixed(2):'',s.note||''])});
  dl('loan-settlements-'+new Date().toISOString().slice(0,10)+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
-window.imp=el=>{const f=el.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const raw=JSON.parse(rd.result);if(typeof rpGuard=='function'&&!rpGuard(raw)){el.value='';return}const pu=S.ui,m=migrate(raw);S=m.o;fixCur();ls('lce',sigE());setTimeout(()=>{ls('lch',sig());ls('lcx',new Date().toISOString());bkUpd()},0);if(hasSettle())S.ui='pro';else if(!S.ui)S.ui=pu||'pro';$('chz').style.display='none';hi=null;lastE=[];save();build();tab(isS()?'F':curT);if(m.note)alert(m.note)}catch(e){alert('JSON 格式錯誤')}el.value=''};rd.readAsText(f)};
+// 整份換成另一份資料（匯入設定檔、雲端還原共用）
+function impApply(raw,kind){const pu=S.ui,m=migrate(raw);S=m.o;fixCur();ls('lce',sigE());setTimeout(()=>{ls('lch',sig());ls('lcx',new Date().toISOString());ls('lcxk',kind||'file');bkUpd()},0);if(hasSettle())S.ui='pro';else if(!S.ui)S.ui=pu||'pro';$('chz').style.display='none';hi=null;lastE=[];save();build();tab(isS()?'F':curT);if(m.note)alert(m.note)}
+window.imp=el=>{const f=el.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const raw=JSON.parse(rd.result);if(typeof rpGuard=='function'&&!rpGuard(raw)){el.value='';return}impApply(raw,'file')}catch(e){alert('JSON 格式錯誤')}el.value=''};rd.readAsText(f)};
 window.resetD=()=>{if(confirm('清除目前所有設定、出入金與結算紀錄，回到預設？（建議先匯出備份）')){ls('lc3',null);load();lastE=[];hi=null;build();tab('F');if(!S.ui)$('chz').style.display='flex'}};
 window.showGd=()=>{$('gdn').checked=ls('lcg')=='1';$('gd').style.display='flex'};
 window.closeGd=()=>{ls('lcg',$('gdn').checked?'1':null);$('gd').style.display='none'};
