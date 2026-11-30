@@ -88,14 +88,20 @@ function asOpenRisk(S){const E=stExposure(S),L=[];let tot=0,noStop=0,broken=0;
 // 收盤價來自網站的每月收盤價檔（撥款日起）；現金用最近一次填的現金依交易推算；真實淨資產用和結算相同的公式
 function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const D=Object.keys(PXH).filter(d=>d>=S.dd&&d<=TODAY).sort();if(D.length<2)return null;
  const bm=bmC(S),last={},out=[],hasCash=!!cashLast(S),bd=stBmDivs(S);
- // 同金流 0050：撥款日的期初持股、每筆買賣的金額，同一天改買（賣）0050
- const fl=[];if(hasInit(S))for(const r of S.init){const v=(+r.q||0)*(+r.px||0);if(v>0)fl.push({d:S.dd,v})}
- for(const x of S.trades||[]){if(!x.dt||!cU(x.n)||(x.k!='buy'&&x.k!='sell'))continue;const m=tradeAmt(S,x);if(m.cash)fl.push({d:x.dt,v:-m.cash})}
- fl.sort((a,b)=>a.d<b.d?-1:1);let u=0,bc=0,fi=0,bi=0,miss=0,bmOk=true;
+ // 同金流 0050（2026-11-30 改成和總覽「改買 0050 會是 Y 萬」完全相同的算法，asVsBm）：
+ // 期初持股與每筆買進＝同一天買同金額的 0050；每筆賣出＝賣同金額的 0050，賣得的錢離開這條線（和持股市值一樣，賣出的錢進現金、不算在線上）；
+ // 0050 的配息加進來、自己持股領到的配息扣掉（持股市值也不含配息）；買賣用的 0050 價格和總覽一樣取交易日價格（stBmPx），取不到才用當天收盤
+ // 之前賣出的錢留在線上、配息只加不扣，賣出一次線就多出那筆金額
+ const ev=[];if(hasInit(S))for(const r of S.init){const v=(+r.q||0)*(+r.px||0);if(v>0)ev.push({d:S.dd,v:-v,bm:stBmPx(S,S.dd,null)})}
+ for(const x of S.trades||[]){if(!x.dt||!cU(x.n))continue;const m=tradeAmt(S,x);
+  if(x.k=='buy'||x.k=='sell'){if(m.cash)ev.push({d:x.dt,v:m.cash,bm:stBmPx(S,x.dt,x.bmPx)})}
+  else if(x.k=='div'&&m.cash){const dd=x.pdt||x.dt;if(dd<=TODAY)ev.push({d:dd,v:m.cash,div:1})}}
+ ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);let u=0,bc=0,ei=0,bi=0,miss=0,bmOk=true;
  const tr=new Set((S.trades||[]).filter(x=>x.dt&&(x.k=='buy'||x.k=='sell')).map(x=>x.dt));
  for(const d of D){const P=PXH[d];for(const c in P)if(num(P[c])!=null)last[c]=num(P[c]);
+  while(ei<ev.length&&ev[ei].d<=d){const e=ev[ei++];while(bi<bd.length&&bd[bi].d<=e.d){bc+=u*bd[bi].dps;bi++}
+   if(e.div){bc-=e.v;continue}const b=e.bm!=null?e.bm:last[bm];if(!b){bmOk=false;continue}u+=-e.v/b}
   while(bi<bd.length&&bd[bi].d<=d){bc+=u*bd[bi].dps;bi++}
-  while(fi<fl.length&&fl[fi].d<=d){const b=last[bm];if(b){const q=fl[fi].v/b;if(q>=0)u+=q;else{const sv=Math.min(u,-q);u-=sv;bc+=sv*b}}else bmOk=false;fi++}
   const mv=marketVals(S,last,d);if(mv.miss.length){miss++;continue}
   const C=hasCash?cashAt(S,d):null,cash=C?C.t:null;let real=null,nw0=null;
   if(C&&typeof settle=='function'){try{const pa=pendAt(S,d),nl=nleAt(S,last,d),r=settle(S,{dt:d,p:mv.p/1e4,a:mv.a/1e4,c:(cash-pa.adj)/1e4,nleS:nl.miss.length?'':nl.v/1e4});if(r)real=r.real}catch(e){}}
