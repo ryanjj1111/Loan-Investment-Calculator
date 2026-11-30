@@ -244,8 +244,8 @@ window.usWSet=(k,v)=>{v=usNum(v);if(v==null||v<=0||v>100){toast('請填 0～100 
 function usEtfGrp(){const M={};try{for(const r of asRows(S))if(r.ac=='p'&&r.open&&r.mv>0){const g=(typeof nameOf=='function'&&nameOf(r.c))||r.c;M[g]=(M[g]||0)+r.mv}}catch(e){}return M}
 function usThemeHtml(grp,T,fx,tot){const C=usThemeCols(grp,usEtfGrp(),T,fx,tot,5);if(!C.tw.rows.length&&!C.us.rows.length)return'';
  const mx=Math.max(1,...C.tw.rows.map(x=>x.p),...C.us.rows.map(x=>x.p)),pc=p=>p.toFixed(p>=10?0:1);
- const col=(t,c,clr,empty)=>`<div class=thc><div class=thh><b>${t}</b><span class=h>${pc(c.p)}%</span></div>${c.rows.length?c.rows.map(x=>`<div class=thr onclick="this.classList.toggle('sh')"><div class=thl><span>${esc(x.g)}</span><b>${pc(x.p)}%</b></div><div class=thb><span style="width:${(x.p/mx*100).toFixed(1)}%;background:${clr}"></span></div><div class="h tha">${W2(x.v)} 萬</div></div>`).join(''):`<div class=h>${empty}</div>`}</div>`;
- return`<div class=p><b>🧭 主題集中度</b>${tipI('台股：主動持股依主題（族群標籤 → 所屬主題；都沒填的用族群分類自動判斷），被動 ETF 每檔一列。\n美股：每一檔在「美股」點進去填的主題；沒填的各自一列。\n百分比都是占全資產（含現金），兩邊可以直接比；各欄前 5 項，其餘合成「其他」。點一列看金額。','主題集中度')}
+ const col=(t,c,clr,empty)=>`<div class=thc><div class=thh><b>${t}</b><span class=h>${pc(c.p)}%</span></div>${c.rows.length?c.rows.map(x=>`<div class=thr onclick="this.classList.toggle('sh')"><div class=thl><span title="${esc(x.g)}">${esc(x.g)}</span><b>${pc(x.p)}%</b></div><div class=thb><span style="width:${(x.p/mx*100).toFixed(1)}%;background:${clr}"></span></div><div class="h tha">${W2(x.v)} 萬</div></div>`).join(''):`<div class=h>${empty}</div>`}</div>`;
+ return`<div class=p><b>🧭 主題集中度</b>${tipI('台股：主動持股依主題（族群標籤 → 所屬主題；都沒填的用族群分類自動判斷），被動 ETF 每檔一列。\n美股：每一檔在「美股」點進去填的主題；沒填的各自一列。\n百分比都是占全資產（含現金），兩邊可以直接比；各欄前 5 項，其餘合成「其他」。名稱太長會截斷，點一列看全名和金額。','主題集中度')}
   <div class=thg>${col('🇹🇼 台股',C.tw,'var(--c3)','還沒有台股持股')}${col('🇺🇸 美股',C.us,'var(--c5)',C.noFx?'沒有匯率，美股還沒算進來':'還沒有美股持股')}</div>
   ${C.us.rows.some(x=>/（未分主題）$/.test(x.g))?'<div class=h style="margin-top:4px">美股標「未分主題」的，到「美股」點那一檔填主題。</div>':''}</div>`}
 
