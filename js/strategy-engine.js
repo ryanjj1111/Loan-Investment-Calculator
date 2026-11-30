@@ -188,8 +188,8 @@ function stExposure(S){const H=holdings(S).filter(o=>o.ac=='a'&&o.q>0);let mv=0;
  return{tot,mv,cashA,by,grp,noPx,baseSrc:cashA!=null?'市值＋主動現金':(wa>mv?'主動預算':'市值'),after:add=>cashA!=null?tot:Math.max(mv+(add||0),wa)}}
 // 上限：這檔股票有進行中的論點時，取所屬策略中最嚴格的；沒有就用預設 20% / 40%
 function stCapStock(S,c){let v=null;for(const T of S.theses||[]){if(T.status=='exit'||cU(T.code)!=c)continue;const st=stStrat(S,T.sid);if(st&&num(st.capStock)!=null)v=Math.min(v??Infinity,num(st.capStock))}return v??ST_CAP.stock}
-// 一檔股票屬於哪些族群：族群標籤 → 所屬主題（股票屬性）→ 產業別 → 未分類
-function stGrpOf(S,c){c=cU(c);const T=((S.tags||{})[c]||[]).filter(Boolean);if(T.length)return T;const th=((S.attr||{})[c]||{}).theme;if(th)return[th];const i=typeof indOf=='function'?indOf(c):'';return[i||'未分類']}
+// 一檔股票屬於哪些族群：族群標籤 → 所屬主題（股票屬性）→ 族群分類的主要主題（data/groups.json，2026-11-30）→ 產業別 → 未分類
+function stGrpOf(S,c){c=cU(c);const T=((S.tags||{})[c]||[]).filter(Boolean);if(T.length)return T;const th=((S.attr||{})[c]||{}).theme;if(th)return[th];const g=typeof grpPrimOf=='function'?grpPrimOf(c):'';if(g)return[g];const i=typeof indOf=='function'?indOf(c):'';return[i||'未分類']}
 function stCapGroup(S,g){let v=null;for(const T of S.theses||[]){if(T.status=='exit')continue;if(!stGrpOf(S,T.code).includes(g))continue;const st=stStrat(S,T.sid);if(st&&num(st.capGroup)!=null)v=Math.min(v??Infinity,num(st.capGroup))}return v??ST_CAP.group}
 
 // 檢查時點：月營收（次月 10 日前公告 → 每月 11 日起）；財報（一般產業 Q1 5/15、Q2 8/14、Q3 11/14、年報 3/31 前 → 截止日隔天起）

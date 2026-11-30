@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usPasteApply};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -100,6 +100,13 @@ eq(E.usWOpt(US),{mv:5,cap:30},'預設門檻：單日 5%、單一持股 30%');
 const TH=E.usThemes({'測試主題一':500000,'台股主題':200000},T,fx,3449909);
 eq(TH.map(x=>[x.g,Math.round(x.tw),Math.round(x.us)]),[['測試主題一',500000,58407],['台股主題',200000,0],['測試主題二',0,26935],['美股（未分主題）',0,24999]],'跨市場主題：同名主題台股＋美股相加');
 near(TH[0].p,(500000+1822.38*32.05)/3449909*100,'跨市場主題占全資產');eq(E.usThemes({a:1},T,null,100).map(x=>x.us),[0],'沒有匯率時只算台股');
+{const C=E.usThemeCols({'測試主題一':500000,'台股主題':200000,'A':10,'B':9,'C':8,'D':7},{'測試 ETF':300000},T,fx,3449909,5);
+ eq(C.tw.rows.map(x=>x.g),['測試主題一','測試 ETF','台股主題','A','B','其他 2 項'],'主題分兩欄：台股含 ETF、依金額排序、前 5 之後合成其他');
+ eq(Math.round(C.tw.rows.at(-1).v),15,'其他＝剩下的加總');
+ eq(C.us.rows.map(x=>x.g),['測試主題一','測試主題二','DDD（未分主題）','CCC（未分主題）'],'美股依主題，沒填主題的用代號');
+ eq(C.us.rows.some(x=>/（未分主題）$/.test(x.g)&&x.g!='美股（未分主題）'),true,'美股沒填主題的各自一列（代號＋未分主題），不再合成一格');
+ near(C.tw.p+C.us.p,(1000034+TH.reduce((a,x)=>a+x.us,0))/3449909*100,'兩欄的占比合計＝台股（含 ETF）＋美股，占全資產');
+ eq(E.usThemeCols({a:1},{},T,null,100).us.rows,[],'沒有匯率：美股欄是空的');}
 let H=E.usHistAdd([],{d:'2026-11-13',usd:100},'2026-11-14');H=E.usHistAdd(H,{d:'2026-11-13',usd:120},'2026-11-14');H=E.usHistAdd(H,{d:'2026-11-12',usd:90},'2026-11-14');
 eq(H.map(h=>h.d+':'+h.usd),['2026-11-12:90','2026-11-13:120'],'走勢：同一天只留最新一筆、依日期排序');
 eq(E.usHistAdd([{d:'2025-08-03',usd:1},{d:'2025-08-20',usd:2},{d:'2025-09-05',usd:3},{d:'2026-01-02',usd:4},{d:'2026-01-09',usd:5}],{d:'2026-11-13',usd:9},'2026-11-14').map(h=>h.d),['2025-08-20','2025-09-05','2026-01-02','2026-01-09','2026-11-13'],'走勢：超過一年的每月只留最後一筆');

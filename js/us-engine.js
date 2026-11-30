@@ -118,6 +118,14 @@ function usThemes(twGrp,T,fx,tot){const M={},f=fx?fx.v:null,get=g=>M[g]||(M[g]={
  for(const g in twGrp||{})get(g).tw+=+twGrp[g]||0;
  if(f)for(const r of T.rows)if(r.mvC>0)get(r.tag||US_NOTAG).us+=r.mvC/100*f;
  return Object.values(M).map(x=>Object.assign(x,{v:x.tw+x.us,p:tot>0?(x.tw+x.us)/tot*100:0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
+// 主題集中度分台股、美股兩欄（2026-11-30）：各自依金額排序，前 n 個之後合成「其他」；p＝占全資產 %。
+// tw＝{主題:新台幣}（台股主動持股，族群取法同 stGrpOf）＋etf＝{ETF 名稱:新台幣}（被動部位，每檔一列）；美股沒填主題的各自一列（代號＋「未分主題」）
+function usThemeCols(tw,etf,T,fx,tot,n){n=n||5;const f=fx?fx.v:null,col=M=>{const L=Object.entries(M).map(([g,v])=>({g,v:+v||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),top=L.slice(0,n),rest=L.slice(n);
+  if(rest.length)top.push({g:`其他 ${rest.length} 項`,v:rest.reduce((a,x)=>a+x.v,0),other:1});const sum=L.reduce((a,x)=>a+x.v,0);
+  return{rows:top.map(x=>Object.assign(x,{p:tot>0?x.v/tot*100:0})),v:sum,p:tot>0?sum/tot*100:0}};
+ const A={};for(const g in tw||{})A[g]=(A[g]||0)+(+tw[g]||0);for(const g in etf||{})A[g]=(A[g]||0)+(+etf[g]||0);
+ const U={};if(f)for(const r of T.rows)if(r.mvC>0){const g=r.tag||`${r.n}（未分主題）`;U[g]=(U[g]||0)+r.mvC/100*f}
+ return{tw:col(A),us:col(U),noFx:!f}}
 // 金額走勢：同一天只留一筆；超過一年的每個月只留最後一筆
 function usHistAdd(hist,pt,today){const M={};for(const h of hist||[])if(h&&h.d)M[h.d]=h;if(pt&&pt.d)M[pt.d]=pt;let L=Object.values(M).sort((a,b)=>a.d<b.d?-1:1);
  const cut=new Date((today||pt.d)+'T00:00:00Z');cut.setUTCFullYear(cut.getUTCFullYear()-1);const c=cut.toISOString().slice(0,10),last={};
@@ -133,4 +141,4 @@ function usPasteApply(A,pos,partial){const old=usClean(A?A.items:[]),O={};for(co
  const cash=pos&&usNum(pos.cash)!=null?usNum(pos.cash):(A?usNum(A.cash):null),after={name:A?A.name:(pos&&pos.account)||'',cash,items:usClean(items)};
  return{after,diff:A?usDiff(A,after):after.items.map(x=>`${x.n} 新增 ${x.q} 股`).concat(cash!=null?[`現金 ${cash}`]:[]),px,bad}}
 
-if(typeof module!='undefined'&&module.exports)module.exports={US_V,usNum,usCode,usC,usQ,usDays,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usAuto,usExpDay,usWeekdays,US_MAC,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usPasteApply,US_NOTAG};
+if(typeof module!='undefined'&&module.exports)module.exports={US_V,usThemeCols,usNum,usCode,usC,usQ,usDays,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usAuto,usExpDay,usWeekdays,US_MAC,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usPasteApply,US_NOTAG};
