@@ -47,6 +47,15 @@ eq(E.usPx(US,'AAA',{d:'2026-11-09',px:{AAA:130}}),{v:120.5,d:'2026-11-10',src:'m
 eq(E.usPx(US,'AAA',{d:'2026-11-10',px:{AAA:130}}).src,'a','同一天 → 用自動價');eq(E.usPx(US,'EEE',null),null,'都沒有 → null');
 // 整理持股
 eq(E.usClean([{n:' aaa ',q:'1.2345678',c0:'10.555'},{n:'AAA',q:2,c0:5},{n:'bbb',q:0,c0:1},{n:'',q:3},{n:'CCC',q:1,c0:''}]),[{n:'AAA',q:3.234568,c0:15.56},{n:'CCC',q:1,c0:null}],'整理：大寫、同代號合併、6 位小數、去掉 0 股');
+// 公司給的股票（2026-11-30）：成本 0 算有填；損益金額算進去，報酬率只算自己買的
+eq(E.usClean([{n:'rsu',q:7,c0:0},{n:'ZZZ',q:1,c0:''}]),[{n:'RSU',q:7,c0:0},{n:'ZZZ',q:1,c0:null}],'整理：成本 0 保留 0、空白才是沒填');
+{const U={on:true,v:1,accts:[{id:'b1',name:'自己買',items:[{n:'XYZ',q:10,c0:1000}]},{id:'b2',name:'公司給',items:[{n:'XYZ',q:5,c0:0},{n:'QQQ',q:2,c0:0}]}],px:{XYZ:150,QQQ:50},pxd:{XYZ:'2026-11-30',QQQ:'2026-11-30'}};
+ const Tz=E.usCalc(U,null),Az=Object.fromEntries(Tz.accts.map(a=>[a.id,a])),Rz=Object.fromEntries(Tz.rows.map(r=>[r.n,r]));
+ eq([Az.b2.mvC,Az.b2.plC,Az.b2.plBase,Az.b2.freeC,Az.b2.plN,Az.b2.plp,Az.b2.noCost],[85000,85000,0,85000,2,null,0],'公司給的帳戶：損益＝市值、沒有報酬率、不算沒填成本');
+ eq([Tz.plC,Tz.plBase,Tz.freeC,Tz.plN],[135000,100000,85000,3],'合計：損益含公司給的、報酬率的分母只有自己買的');near(Tz.plp,50000/100000*100,'合計報酬率只算自己買的');
+ eq([Rz.XYZ.q,Rz.XYZ.cQ,Rz.XYZ.freeQ,Rz.XYZ.avg,Rz.XYZ.plC,Rz.XYZ.free,Rz.XYZ.allCost],[15,10,5,100,125000,false,true],'同一檔混合：均價只算自己買的、損益兩者都算');near(Rz.XYZ.plp,50,'同一檔混合：報酬率只算自己買的');
+ eq([Rz.QQQ.free,Rz.QQQ.avg,Rz.QQQ.plp,Rz.QQQ.plC],[true,0,null,10000],'全部是公司給的：均價 0、沒有報酬率');
+ const P=E.usPasteApply({name:'公司給',items:[{n:'XYZ',q:5,c0:null}]},{items:[{code:'XYZ',qty:5,cost:0}]},false);eq(P.after.items,[{n:'XYZ',q:5,c0:0}],'貼上：cost 0 當成公司給的')}
 // 匯率
 eq(E.usFx({d:'2026-11-13',buy:32.0,sell:32.1},null,null),{v:32.05,d:'2026-11-13',src:'bot',o:0},'匯率：臺銀即期中價');
 eq(E.usFx({d:'2026-11-13',buy:32.0,sell:32.1},{d:'2026-11-13',v:32.2,src:'x'},{d:'2026-11-14',v:32.3}).src,'manual','匯率：手填比較新就用手填');
