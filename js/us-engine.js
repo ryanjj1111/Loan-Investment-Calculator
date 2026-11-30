@@ -22,26 +22,31 @@ function usPx(us,c,auto){c=usCode(c);const m=usNum((us.px||{})[c]),md=(us.pxd||{
  return null}
 
 // 整理一個帳戶的持股：代號大寫、同代號合併、股數 6 位小數、成本到分；股數 ≤ 0 的丟掉
+// 成本 0（2026-11-30）＝公司給的股票（RSU 等），算有填成本；空白才是沒填
 function usClean(items){const M={},o=[];for(const it of items||[]){const n=usCode(it&&it.n),q=usNum(it&&it.q);if(!n||q==null||q<=0)continue;const c=usNum(it.c0);
-  if(!M[n]){M[n]={n,q:0,cC:0,nc:0};o.push(M[n])}M[n].q+=q;if(c!=null&&c>0)M[n].cC+=usC(c);else M[n].nc++}
- return o.map(x=>({n:x.n,q:usQ(x.q),c0:x.nc||!x.cC?null:x.cC/100}))}
+  if(!M[n]){M[n]={n,q:0,cC:0,nc:0};o.push(M[n])}M[n].q+=q;if(c!=null&&c>=0)M[n].cC+=usC(c);else M[n].nc++}
+ return o.map(x=>({n:x.n,q:usQ(x.q),c0:x.nc?null:x.cC/100}))}
 
 // 一個帳戶（快照模式讀 items、cash）
-function usAcctCalc(us,A,auto){const rows=[],miss=[];let mvC=0,costC=0,plC=0,plBase=0,noCost=0;
- for(const it of usClean(A.items)){const p=usPx(us,it.n,auto),cC=it.c0!=null?usC(it.c0):null,mv=p?Math.round(it.q*p.v*100):null,pl=mv!=null&&cC!=null?mv-cC:null;
-  if(mv==null)miss.push(it.n);else mvC+=mv;if(cC==null)noCost++;else costC+=cC;if(pl!=null){plC+=pl;plBase+=cC}
-  rows.push({n:it.n,q:it.q,cC,px:p?p.v:null,pxd:p?p.d:'',src:p?p.src:'',mvC:mv,plC:pl,plp:pl!=null&&cC>0?pl/cC*100:null})}
+// 公司給的股票（成本 0）：未實現損益＝市值，算進損益金額（freeC 另外記），但不算進報酬率（報酬率只看自己花錢買的）
+// plN＝算得出損益的檔數（成本 0 也算），畫面用它判斷要不要顯示損益
+function usAcctCalc(us,A,auto){const rows=[],miss=[];let mvC=0,costC=0,plC=0,plBase=0,noCost=0,freeC=0,plN=0;
+ for(const it of usClean(A.items)){const p=usPx(us,it.n,auto),cC=it.c0!=null?usC(it.c0):null,mv=p?Math.round(it.q*p.v*100):null,pl=mv!=null&&cC!=null?mv-cC:null,free=cC===0;
+  if(mv==null)miss.push(it.n);else mvC+=mv;if(cC==null)noCost++;else costC+=cC;if(pl!=null){plC+=pl;plN++;if(free)freeC+=pl;else plBase+=cC}
+  rows.push({n:it.n,q:it.q,cC,free,px:p?p.v:null,pxd:p?p.d:'',src:p?p.src:'',mvC:mv,plC:pl,plp:pl!=null&&cC>0?pl/cC*100:null})}
  const cash=usNum(A.cash),cashC=cash!=null?usC(cash):0;
- return{id:A.id,name:A.name||'',mode:A.mode||'snap',upd:A.upd||'',note:A.note||'',rows,miss,noCost,mvC,costC,plC,plBase,plp:plBase>0?plC/plBase*100:null,cashC,cashNull:cash==null,valC:mvC+cashC}}
+ return{id:A.id,name:A.name||'',mode:A.mode||'snap',upd:A.upd||'',note:A.note||'',rows,miss,noCost,mvC,costC,plC,plBase,freeC,plN,plp:plBase>0?(plC-freeC)/plBase*100:null,cashC,cashNull:cash==null,valC:mvC+cashC}}
 
 // 全部帳戶＋跨帳戶合併同一代號
-function usCalc(us,auto){const accts=(us.accts||[]).map(A=>usAcctCalc(us,A,auto)),M={},rows=[];let mvC=0,cashC=0,costC=0,plC=0,plBase=0,noCost=0;const miss=new Set();
- for(const a of accts){mvC+=a.mvC;cashC+=a.cashC;costC+=a.costC;plC+=a.plC;plBase+=a.plBase;noCost+=a.noCost;a.miss.forEach(n=>miss.add(n));
-  for(const r of a.rows){let m=M[r.n];if(!m){m=M[r.n]={n:r.n,q:0,cC:0,cQ:0,allCost:true,px:r.px,pxd:r.pxd,src:r.src,mvC:r.mvC==null?null:0,plC:null,plBase:0,parts:[]};rows.push(m)}
-   m.q=usQ(m.q+r.q);if(r.cC!=null){m.cC+=r.cC;m.cQ=usQ(m.cQ+r.q)}else m.allCost=false;if(r.mvC!=null)m.mvC+=r.mvC;if(r.plC!=null){m.plC=(m.plC||0)+r.plC;m.plBase+=r.cC}
-   m.parts.push({id:a.id,name:a.name,q:r.q,cC:r.cC,mvC:r.mvC,plC:r.plC,plp:r.plp})}}
- for(const m of rows){m.avg=m.cQ>0?m.cC/100/m.cQ:null;m.plp=m.plBase>0?m.plC/m.plBase*100:null;m.w=mvC>0&&m.mvC!=null?m.mvC/mvC*100:null;const t=(us.attr||{})[m.n]||{};m.name=t.name||'';m.tag=t.tag||''}
- return{accts,rows,mvC,cashC,valC:mvC+cashC,costC,plC,plBase,plp:plBase>0?plC/plBase*100:null,noCost,miss:[...miss]}}
+// 同一檔有自己買的、也有公司給的（例如 ESPP＋RSU）：均價、報酬率只算自己買的（freeQ＝公司給的股數）
+function usCalc(us,auto){const accts=(us.accts||[]).map(A=>usAcctCalc(us,A,auto)),M={},rows=[];let mvC=0,cashC=0,costC=0,plC=0,plBase=0,noCost=0,freeC=0,plN=0;const miss=new Set();
+ for(const a of accts){mvC+=a.mvC;cashC+=a.cashC;costC+=a.costC;plC+=a.plC;plBase+=a.plBase;noCost+=a.noCost;freeC+=a.freeC;plN+=a.plN;a.miss.forEach(n=>miss.add(n));
+  for(const r of a.rows){let m=M[r.n];if(!m){m=M[r.n]={n:r.n,q:0,cC:0,cQ:0,freeQ:0,freeC:0,allCost:true,px:r.px,pxd:r.pxd,src:r.src,mvC:r.mvC==null?null:0,plC:null,plBase:0,parts:[]};rows.push(m)}
+   m.q=usQ(m.q+r.q);if(r.free)m.freeQ=usQ(m.freeQ+r.q);else if(r.cC!=null){m.cC+=r.cC;m.cQ=usQ(m.cQ+r.q)}if(r.cC==null)m.allCost=false;if(r.mvC!=null)m.mvC+=r.mvC;
+   if(r.plC!=null){m.plC=(m.plC||0)+r.plC;if(r.free)m.freeC+=r.plC;else m.plBase+=r.cC}
+   m.parts.push({id:a.id,name:a.name,q:r.q,cC:r.cC,free:r.free,mvC:r.mvC,plC:r.plC,plp:r.plp})}}
+ for(const m of rows){m.free=m.freeQ>0&&m.cQ==0;m.avg=m.cQ>0?m.cC/100/m.cQ:m.free?0:null;m.plp=m.plBase>0?(m.plC-m.freeC)/m.plBase*100:null;m.w=mvC>0&&m.mvC!=null?m.mvC/mvC*100:null;const t=(us.attr||{})[m.n]||{};m.name=t.name||'';m.tag=t.tag||''}
+ return{accts,rows,mvC,cashC,valC:mvC+cashC,costC,plC,plBase,freeC,plN,plp:plBase>0?(plC-freeC)/plBase*100:null,noCost,miss:[...miss]}}
 
 // 配置：最大持股與前三大、各帳戶、主題、持股／美元現金
 function usAlloc(T){const R=T.rows.filter(r=>r.mvC>0).sort((a,b)=>b.mvC-a.mvC),top=R.slice(0,3).map(r=>({n:r.n,p:r.w})),G={};
@@ -121,7 +126,7 @@ function usHistAdd(hist,pt,today){const M={};for(const h of hist||[])if(h&&h.d)M
 // 沒帶 cost、avg 的保留原本的成本；回傳更新後的 items、cash、變動清單、要寫入的手填現價
 function usPasteApply(A,pos,partial){const old=usClean(A?A.items:[]),O={};for(const x of old)O[x.n]=x;const seen={},items=[],px={},bad=[];
  for(const it of (pos&&pos.items)||[]){const n=usCode(it&&(it.code||it.n)),q=usNum(it&&(it.qty??it.q));if(!n){bad.push('有一筆沒有代號');continue}if(q==null||q<0){bad.push(n+' 沒有股數');continue}
-  const cost=usNum(it.cost),avg=usNum(it.avg),p=usNum(it.price);let c0=cost!=null&&cost>0?cost:avg!=null&&avg>0?avg*q:(O[n]?O[n].c0:null);
+  const cost=usNum(it.cost),avg=usNum(it.avg),p=usNum(it.price);let c0=cost!=null&&cost>=0?cost:avg!=null&&avg>=0?avg*q:(O[n]?O[n].c0:null);
   if(seen[n]){bad.push(n+' 重複出現，已合併');const k=items.find(x=>x.n==n);if(k){k.q+=q;k.c0=k.c0!=null&&c0!=null?k.c0+c0:null}}else if(q>0){seen[n]=1;items.push({n,q,c0})}else seen[n]=1;
   if(p>0)px[n]=p}
  if(partial)for(const x of old)if(!seen[x.n])items.push(x);
