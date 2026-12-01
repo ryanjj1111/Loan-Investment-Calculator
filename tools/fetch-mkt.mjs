@@ -101,11 +101,13 @@ async function oiForeign(){const F={};
  else{const L=csvRows(t.replace(/^﻿/,''));R=L.slice(1).map(r=>Object.fromEntries(L[0].map((h,i)=>[h,r[i]])))}
  if(!R.length){console.log('三大法人期貨 OpenAPI 沒有資料');return F}
  const K=Object.keys(R[0]),k=re=>K.find(x=>re.test(x));
- const kD=k(/^日期$|date/i),kC=k(/商品|contract/i),kW=k(/身份|identity|item/i),kN=k(/多空未平倉口數淨額|open.?interest.*net.*(volume|contracts)/i);
+ // 欄位名稱期交所會換中文、英文（2026-11-27 中文，11-30 起英文 OpenInterest(Net)），兩種都認；英文要排除「契約金額」那一欄（ContractValueofOpenInterest）
+ const kD=k(/^日期$|^date$/i),kC=k(/^商品名稱$|^contract ?code$|^contract$/i)||k(/商品|contract/i),kW=k(/身份|identity|^item$/i),kN=k(/多空未平倉口數淨額/)||K.find(x=>/^open.?interest\W*net\W*$/i.test(x))||K.find(x=>/open.?interest.*net/i.test(x)&&!/value|金額/i.test(x));
  if(DEBUG)console.log('三大法人期貨 OpenAPI 欄位：'+K.join('、'));
  if(!kN||!kW||!kC){console.log('三大法人期貨 OpenAPI 欄位對不上：'+K.join('、'));return F}
  for(const o of R){if(!/外資|Foreign/i.test(o[kW]||'')||!/^(臺股期貨|台股期貨|TX|TXF)$/i.test((o[kC]||'').trim()))continue;const v=nz(o[kN]);if(v!=null)F[ymdIso(o[kD])]=v}
- if(!Object.keys(F).length)console.log('三大法人期貨 OpenAPI 找不到臺股期貨的外資那一列：'+[...new Set(R.map(o=>o[kC]))].slice(0,15).join('、'));
+ if(!Object.keys(F).length)console.log('三大法人期貨 OpenAPI 找不到臺股期貨的外資那一列：商品 '+[...new Set(R.map(o=>o[kC]))].slice(0,15).join('、')+'；身份 '+[...new Set(R.map(o=>o[kW]))].slice(0,6).join('、'));
+ else console.log('三大法人期貨 OpenAPI 欄位：日期 '+kD+'、商品 '+kC+'、身份 '+kW+'、淨額 '+kN);
  return F}
 async function oi(){const d=twNow(),a=new Date(d.getTime()-14*864e5);let T={},F={};
  try{T=await oiTotal(a,d)}catch(e){console.log('全市場未平倉解析失敗：'+e.message)}
