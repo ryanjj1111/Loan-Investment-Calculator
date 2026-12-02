@@ -433,7 +433,7 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const chip=(n,t,cl,id)=>n?`<button class="tmchip ${cl}" onclick="const e=document.getElementById('${id}');if(e){if(e.tagName=='DETAILS')e.open=true;e.scrollIntoView({behavior:'smooth',block:'center'})}">${t} ${n}</button>`:'';
  const none=!nO&&!R.near.length&&!R.watch.length&&!miss.length;
  const chips=none?'':`<div class=tmchips>${chip(nO,'下單','tc-o','tmO')}${chip(R.near.length,'接近','tc-n','tmN')}${chip(R.watch.length,'注意','tc-w','tmW')}</div>`;
- const body=`${st}${typeof bsWarn=='function'?bsWarn():''}${chips}${ms}${none?`<div class=tmnone>${ic('tick')}明天沒有要下的單</div>`:''}${!nO&&!none&&!done.length?`<div class=tmnone>${ic('tick')}明天沒有要下的單</div>`:''}${ord}${nr}${wt}${cap}${ck}
+ const body=`${st}${typeof bsWarn=='function'?bsWarn():''}${typeof tokWarn=='function'?tokWarn():''}${chips}${ms}${none?`<div class=tmnone>${ic('tick')}明天沒有要下的單</div>`:''}${!nO&&!none&&!done.length?`<div class=tmnone>${ic('tick')}明天沒有要下的單</div>`:''}${ord}${nr}${wt}${cap}${ck}
  <div class=asbtn style="margin-top:8px"><button class=aiq onclick="aiOpen({q:'pre'})">🤖 盤前問 AI</button></div>`;
  const sum=none?'明天沒有要做的事':[miss.length?`沒照做 ${miss.length}`:'',nO?`下單 ${nO}`:'',R.near.length?`接近 ${R.near.length}`:'',R.watch.length?`注意 ${R.watch.length}`:''].filter(Boolean).join('｜');
  return`<div class="stal tmbox">${fold('tmr',`📅 明天要做的事${D.final?'':' <span class=wn>暫定</span>'}`,sum,body)}</div>`}

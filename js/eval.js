@@ -1,6 +1,7 @@
 // ================= 🔍 評估新股票（2026-11-13）=================
 // App 先給結論：策略矩陣（只列【選什麼】沒有 ❌ 的策略，依證據等級排序）→ 選一個策略的完整檢核與第 1 批買進試算 → 結論（⛔／⏳／✅）。
-// 兩種開法：從股票（輸入代號，最多 3 檔、同一個策略）、從策略（全市場今天【選什麼】沒有 ❌、【何時買】成立的股票）。
+// 三種開法：從股票（輸入代號，最多 3 檔、同一個策略）、從策略（全市場今天【選什麼】沒有 ❌、【何時買】成立的股票）、
+// 📰 週報候選（2026-12-02，wk-cand.js：財報情報週報的全部候選，每檔標符合或最接近的策略）。
 // 不建論點、不記交易；問 AI、建立規劃中論點在 PR 乙。
 const EV_GR=[['pre','有初步證據'],['neu','中性'],['few','樣本太少'],['none','沒有回測']];
 // 按鈕上的策略名稱：括號裡的補充說明省略
@@ -61,15 +62,16 @@ function evCard(c,st){const r=evCheck(c,st),b=evBuy(c,st),ic={ok:'✅',wait:'⏳
   ${by}<details><summary>完整條件（${esc(st.id)}）</summary>${grp}</details><div class=asbtn>${go}<button onclick="evAsk('${c}')">🤖 ${EV_ASK[r.v]}</button>${typeof wlBtn=='function'?wlBtn(c,st.id):''}</div>${r.v!='ok'?`<div class=h>策略還在測試；判斷不是 ✅ 也可以問 AI。AI 回覆後建立的論點會標「規則外觀察」，績效另外算。</div>`:''}<div id="evAi_${c}"></div></div>`}
 function evRender(){const L=evOn(),c0=EV.codes[0];let h=`<div class=ovh><button onclick="asClose()">✕</button><div><b>🔍 評估</b></div></div>
  <div class=h>App 先用策略規則判斷；判斷不了的再問 AI。不建論點、不記交易。</div>
- <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button><button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button></div>`;
+ <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button><button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button>${typeof wkHtml=='function'?`<button class="${EV.mode=='wk'?'pri':''}" onclick="evSet('mode','wk')">📰 週報候選</button>`:''}</div>`;
  if(!evOn().length){asOvOpen(h+stEmptyHtml());return}
- if(typeof wlHtml=='function'&&(EV.mode=='strat'||!EV.codes.length))h+=wlHtml();
+ if(typeof wlHtml=='function'&&(EV.mode=='strat'||EV.mode=='stock'&&!EV.codes.length))h+=wlHtml();
  if(EV.mode=='stock'){h+=evCodeIn();
   if(EV.codes.length){const M=evMatrix(c0),fit=M.filter(x=>x.fit),no=M.filter(x=>!x.fit);if(!EV.sid||!L.some(s=>s.id==EV.sid))EV.sid=(fit[0]||M[0]||{st:{}}).st.id||'';
    h+=`<div class=sub>${esc(c0)} ${esc(nameOf(c0))} 適合哪個策略（【選什麼】沒有 ❌；依證據等級排序）</div>${fit.length?fit.map(x=>`<div class=tmr><button class="${EV.sid==x.st.id?'pri':''}" onclick="evSet('sid','${x.st.id}')">${esc(x.st.id+' '+evNm(x.st))}</button> <span class=h>${evGrS(x.st.id)?esc(evGrS(x.st.id))+'｜':''}選什麼 ✅ ${x.r.sel.ok}／${x.r.sel.n}${x.r.sel.pend?`，${x.r.sel.pend} 項要補`:''}</span></div>`).join(''):'<div class=wn>目前沒有策略的【選什麼】適合這檔。</div>'}
    ${no.length?`<details ${EV.all?'open':''} ontoggle="EV.all=this.open?1:0"><summary class=h>不適合：${no.map(x=>esc(x.st.id)).join('、')}</summary>${no.map(x=>`<div class=tmr><button class="${EV.sid==x.st.id?'pri':''}" onclick="evSet('sid','${x.st.id}')">${esc(x.st.id+' '+evNm(x.st))}</button> <span class=h>${evGrS(x.st.id)?esc(evGrS(x.st.id))+'｜':''}❌ ${esc(x.r.sel?x.r.sel.badT.map(t=>t.replace(/〔.〕/g,'')).join('、'):'沒有【選什麼】')}</span></div>`).join('')}</details>`:''}`;
    const st=stStrat(S,EV.sid);if(st){if(evGr(st.id)&&evRank(st.id)>=2)h+=`<div class=wn>${esc(st.id)} 的證據等級是「${esc(evGrN(st.id))}」；新資金建議優先給證據等級較高的策略。</div>`;h+=EV.codes.map(c=>evCard(c,st)).join('')}}
   else h+='<div class=h>輸入代號或名字。最多 3 檔，用同一個策略比較。</div>';h+=evPlanHtml()}
+ else if(EV.mode=='wk')h+=wkHtml();
  else{const st=stStrat(S,EV.sid)||L[0];if(st)EV.sid=st.id;
   h+=`<div class=chips>${L.map(s=>`<button class="${EV.sid==s.id?'pri':''}" onclick="evSet('sid','${s.id}');EV.scan=null;evRender()">${esc(s.id+' '+evNm(s))}${evGrS(s.id)?` <small>${esc(evGrS(s.id))}</small>`:''}</button>`).join('')}</div>
   <label class=ck><input type=checkbox ${EV.tech?'checked':''} onchange="evSet('tech',this.checked?1:0)">只看科技類（電子、半導體、光電、電腦、通信、資訊服務、數位雲端）</label>

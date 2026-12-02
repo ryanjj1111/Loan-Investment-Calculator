@@ -42,12 +42,19 @@ async function cbBranch(g){const r=await cbApi(g,'git/ref/heads/'+CB_BR);if(r.ok
  const rp=await cbApi(g,'');if(!rp.ok)throw new Error(cbErr(rp));const b=await cbApi(g,'git/ref/heads/'+encodeURIComponent(rp.j.default_branch));if(!b.ok)throw new Error(cbErr(b));
  const c=await cbApi(g,'git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/'+CB_BR,sha:b.j.object.sha})});if(!c.ok&&c.s!=422)throw new Error(cbErr(c))}
 // 雲端那份：沒有 → null
-async function cbGet(g){const r=await cbApi(g,`contents/${CB_PATH}?ref=${CB_BR}`);if(r.s==404)return null;if(!r.ok)throw new Error(cbErr(r));
+async function cbGet(g,ref){const r=await cbApi(g,`contents/${CB_PATH}?ref=${encodeURIComponent(ref||CB_BR)}`);if(r.s==404)return null;if(!r.ok)throw new Error(cbErr(r));
  let t=r.j.content&&r.j.encoding=='base64'?new TextDecoder().decode(cbU8(r.j.content)):'';
  if(!t){const b=await cbApi(g,'git/blobs/'+r.j.sha);if(!b.ok)throw new Error(cbErr(b));t=new TextDecoder().decode(cbU8(b.j.content))}   // 超過 1 MB 的檔案要另外讀
  let f=null;try{f=JSON.parse(t)}catch(e){}return{sha:r.j.sha,f}}
 async function cbSend(g,text,sha){const r=await cbApi(g,'contents/'+CB_PATH,{method:'PUT',body:JSON.stringify({message:`投資帳本雲端備份（${cbNow()}）`,content:cbB64(new TextEncoder().encode(text)),branch:CB_BR,sha:sha||undefined})});
  if(!r.ok){const e=new Error(cbErr(r));e.cf=/另一台/.test(e.message);throw e}return r.j.content.sha}
+
+// 舊版本（2026-12-02）：app-backup 分支裡這個檔案的提交紀錄，近 14 天每天留最後一份
+const CB_VDAYS=14;
+async function cbVers(g){const since=new Date(Date.now()-CB_VDAYS*864e5).toISOString(),L=[];
+ for(let p=1;p<=3;p++){const r=await cbApi(g,`commits?sha=${CB_BR}&path=${encodeURIComponent(CB_PATH)}&since=${since}&per_page=100&page=${p}`);if(r.s==404||r.s==409)break;if(!r.ok)throw new Error(cbErr(r));const a=r.j||[];L.push(...a);if(a.length<100)break}
+ const day={};for(const x of L){const t=(x.commit&&(x.commit.committer||x.commit.author)||{}).date;if(!t)continue;const d=new Date(t),k=d.toLocaleDateString('sv-SE');if(!day[k]||day[k].t<t)day[k]={sha:x.sha,t}}
+ return Object.keys(day).sort().reverse().map(k=>({d:k,...day[k]}))}
 
 // ---- 4) 自動備份
 let cbBusy=false,cbTm=null;
@@ -84,18 +91,20 @@ window.cbOpen=()=>{const c=cbCfg(),b=typeof bsCfg=='function'?bsCfg():{},hasK=!!
  <div class=h>整份資料用<b>只有你知道的密碼</b>加密，存到你自己的私人 repo（repo 裡只有亂碼）。內容有變就自動備份，不用再手動匯出；換手機時填 repo、金鑰、密碼，按「從雲端還原」。</div>
  <label>私人 repo（帳號/名稱）<input id=cbRepo value="${esc(b.repo||'')}" placeholder="例如 yourname/us-stock-agent" autocomplete=off></label>
  <label>GitHub 金鑰（fine-grained token）<input id=cbTok type=password value="${b.tok?'••••••••':''}" placeholder="github_pat_…" autocomplete=off></label>
+ ${typeof bsExpIn=='function'?bsExpIn('cbExp'):''}
  <div class=h>和「📡 晨報同步」共用同一個 repo 與金鑰，在這裡改兩邊都會改。${tipI('金鑰的權限和晨報同步一樣：Repository access 只選這個私人 repo，Permissions 只開 Contents：Read and write。備份檔存在 repo 的 app-backup 分支（backup/settings.enc.json），不動 main，也不會觸發排程。','GitHub 金鑰')}</div>
  ${hasK?`<label class=ck style="margin-top:8px"><input type=checkbox id=cbAuto ${c.on?'checked':''} onchange="cbAutoSet(this.checked)">自動備份</label>`:`<label>備份密碼（至少 8 個字）<input id=cbPw type=password autocomplete=new-password></label>
  <label>再輸入一次<input id=cbPw2 type=password autocomplete=new-password></label>
  <div class=h><b class=wn>密碼忘了就打不開雲端備份</b>，請記在密碼管理工具；「⬇️ 匯出設定檔」還是可以用。換手機還原時用同一個密碼。</div>`}
  <div class=asbtn style="margin-top:8px">${hasK?'<button class=pri onclick="cbRun(1)">立即備份</button>':'<button class=pri onclick="cbEnable()">啟用並備份</button>'}<button onclick="cbRestore()">從雲端還原</button>${hasK?'<button onclick="cbForget()">這台不再備份</button>':''}</div>
+ ${hasK?`<details class=cbvd style="margin-top:6px" ontoggle="if(this.open)cbVerList()"><summary class=h>還原到之前的版本（近 ${CB_VDAYS} 天）</summary><div id=cbVer></div></details>`:''}
  <div id=cbSt style="margin-top:8px">${cbStat()}</div>
  <div class=h style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px">這台裝置：舊月份的收盤價存了 <span id=pxcN>…</span> 個月，打開時不用重新下載。<button class=lk onclick="pxcRe()">重新下載</button>${tipI('月底過 7 天以上的月份收盤價不會再變，下載一次就存在這台；換手機或清掉瀏覽器資料只是重新下載一次，資產曲線不受影響。網站修正過舊資料時，按「重新下載」。','舊月份收盤價')}</div>`);
  if(typeof pxcN=='function')pxcN().then(n=>{const e=$('pxcN');if(e)e.textContent=n})};
 window.pxcRe=async()=>{const e=$('pxcN');if(e)e.textContent='下載中…';const n=await pxcClear();if($('pxcN'))$('pxcN').textContent=n;toast('已重新下載舊月份收盤價',0)};
 // 先存 repo、金鑰（和晨報同步共用；不會打開晨報的自動上傳）
 function cbSaveGh(){const t=$('cbTok').value.trim(),repo=$('cbRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,'');
- if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast('repo 名稱要是「帳號/名稱」');return null}const o={repo};if(t&&!/^•+$/.test(t))o.tok=t;if(repo!==bsCfg().repo)o.hash='';bsPut(o);if(typeof bsPaint=='function')bsPaint();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast('repo 名稱要是「帳號/名稱」');return null}const o={repo},nt=t&&!/^•+$/.test(t);if(nt)o.tok=t;if(repo!==bsCfg().repo)o.hash='';if($('cbExp')&&typeof bsExpPut=='function')bsExpPut(o,nt,$('cbExp').value);bsPut(o);if(typeof bsPaint=='function')bsPaint();
  const g=cbGh();if(!g)toast('還缺 GitHub 金鑰');return g}
 window.cbEnable=async()=>{const g=cbSaveGh();if(!g)return;const pw=$('cbPw').value,pw2=$('cbPw2').value;
  if(pw.length<8){toast('密碼至少 8 個字');return}if(pw!==pw2){toast('兩次輸入的密碼不一樣');return}
@@ -106,16 +115,21 @@ window.cbEnable=async()=>{const g=cbSaveGh();if(!g)return;const pw=$('cbPw').val
  cbPaint('產生鑰匙…');if(!raw){salt=crypto.getRandomValues(new Uint8Array(16));raw=await cbDerive(pw,salt,CB_IT)}
  cbPut({on:true,k:cbB64(raw),salt:cbB64(salt),it:CB_IT,sha:cur?cur.sha:'',hash:'',ok:'',err:'',cf:0});await cbRun(1);cbOpen();cbPaint()};
 window.cbOver=async()=>{if(!confirm('用這台的資料覆蓋雲端那份？另一台裝置之後的修改會被這份取代（雲端舊版本仍留在 repo 的紀錄裡）。'))return;await cbRun(0,1);cbOpen()};
-window.cbRestore=async()=>{const g=$('cbRepo')?cbSaveGh():cbGh();if(!g)return;cbPaint('讀取雲端…');let cur;try{cur=await cbGet(g)}catch(e){cbPaint();toast('⚠️ '+(e.message||e));return}
+// ref：舊版本的提交（空白＝最新一份）
+window.cbRestore=async ref=>{const g=$('cbRepo')?cbSaveGh():cbGh();if(!g)return;cbPaint('讀取雲端…');let cur,head;try{head=await cbGet(g);cur=ref?await cbGet(g,ref):head}catch(e){cbPaint();toast('⚠️ '+(e.message||e));return}
  if(!cur||!cur.f){cbPaint();toast(cur?'雲端的檔案不是投資帳本的備份':'雲端還沒有備份');return}
  let o=null;const c=cbCfg();if(c.k)try{o=await cbUnseal(cur.f,cbU8(c.k))}catch(e){}
  if(!o){const pw=($('cbPw')&&$('cbPw').value)||prompt('輸入雲端備份的密碼');if(!pw){cbPaint();return}cbPaint('解密中…');try{o=await cbUnseal(cur.f,pw)}catch(e){cbPaint();toast('⚠️ '+(e.message||e));return}}
  let raw;try{raw=JSON.parse(o.text)}catch(e){cbPaint();toast('⚠️ 雲端備份內容壞掉了');return}
  const f=cur.f,older=f.edited&&S.edited&&f.edited<S.edited;
- if(!confirm(`還原雲端備份（${cbT(f.at)} 備份，${(raw.trades||[]).length} 筆交易）？\n${older?`⚠️ 雲端這份的最後修改（${cbT(f.edited)}）比這台的資料（${cbT(S.edited)}）舊。\n`:''}這台的資料會整份取代，取代前會自動存還原點（可以在「🤖 AI 討論 → 📥 貼上回覆 → 還原點」復原）。`)){cbPaint();return}
+ if(!confirm(`還原${ref?'舊版本的':''}雲端備份（${cbT(f.at)} 備份，${(raw.trades||[]).length} 筆交易）？\n${older?`⚠️ 雲端這份的最後修改（${cbT(f.edited)}）比這台的資料（${cbT(S.edited)}）舊。\n`:''}這台的資料會整份取代，取代前會自動存還原點（可以在「🤖 AI 討論 → 📥 貼上回覆 → 還原點」復原）。`)){cbPaint();return}
  if(typeof rpSave=='function')await rpSave('雲端還原前');impApply(raw,'cloud');
- cbPut({on:true,k:cbB64(o.raw),salt:cbB64(o.salt),it:+f.it||CB_IT,sha:cur.sha,hash:sig(),ok:new Date().toISOString(),err:'',cf:0});ls('lch',sig());ls('lcx',new Date().toISOString());ls('lcxk','cloud');
- asClose();cbPaint();bkUpd();toast('✅ 已從雲端還原',0)};
+ // 還原舊版本：雲端最新一份還是之後的資料，所以記成「有新的修改」，稍後自動把這份備份成最新
+ const now=new Date().toISOString();cbPut({on:true,k:cbB64(o.raw),salt:cbB64(o.salt),it:+f.it||CB_IT,sha:head?head.sha:cur.sha,hash:ref?'':sig(),ok:now,err:'',cf:0});if(!ref){ls('lch',sig());ls('lcx',now);ls('lcxk','cloud')}
+ asClose();cbPaint();bkUpd();if(ref)cbQueue();toast(ref?'✅ 已還原到 '+cbT(f.at)+' 的版本，稍後會備份成雲端最新一份':'✅ 已從雲端還原',0)};
+window.cbVerList=async()=>{const e=$('cbVer');if(!e)return;const g=$('cbRepo')?cbSaveGh():cbGh();if(!g)return;e.innerHTML='<span class=h>讀取中…</span>';let V;try{V=await cbVers(g)}catch(x){e.innerHTML=`<span class=wn>${esc(x.message||x)}</span>`;return}
+ if(!V.length){e.innerHTML=`<span class=h>近 ${CB_VDAYS} 天沒有備份</span>`;return}
+ e.innerHTML=`<div class=h>近 ${CB_VDAYS} 天每天最後一份；還原前會先存還原點，還原後這份會變成雲端最新的。</div>`+V.map((v,i)=>`<div class=cbvr><span>${esc(v.d)} ${new Date(v.t).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit'})}${i==0?' <span class=h>（最新）</span>':''}</span><button class=lk onclick="cbRestore(${i==0?'':`'${v.sha}'`})">還原</button></div>`).join('')};
 window.cbAutoSet=v=>{cbPut({on:!!v});cbPaint();if(v)cbQueue();toast(v?'已開啟自動備份':'已關閉自動備份',0)};
 window.cbForget=()=>{if(!confirm('這台不再雲端備份？會清掉這台存的鑰匙；雲端那份不會刪掉，之後要還原或重新啟用都要再輸入密碼。'))return;ls(CB_KEY,null);clearTimeout(cbTm);cbTm=null;cbOpen();cbPaint();bkUpd();toast('這台已停止雲端備份',0)};
 window.cbRun=cbRun;

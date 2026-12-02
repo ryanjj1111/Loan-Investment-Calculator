@@ -30,7 +30,7 @@ python3 tools/test/us-fetch-test.py
 ```
 
 ## 結構
-- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心）、`asset-*`、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）。
+- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心）、`asset-*`、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）。
 - `tools/fetch-*`：抓資料；`.github/workflows/`：排程；`catchup.yml` 補跑過期資料。
 
 ## 畫面慣例

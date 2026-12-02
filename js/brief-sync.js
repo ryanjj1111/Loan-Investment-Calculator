@@ -89,6 +89,18 @@ window.addEventListener('pagehide',()=>{if(bsTm&&bsOn()){clearTimeout(bsTm);bsRu
 setTimeout(()=>{if(bsOn())bsRun(false)},4000);
 
 // ---- 4) 畫面
+// GitHub 金鑰到期提醒（2026-12-02）：晨報同步和雲端備份共用同一把金鑰；App 讀不到金鑰本身的到期日，存金鑰時記下（預設 90 天後），
+// 到期前 14 天在「明天要做的事」提醒，過期後改成警告。到期日只存在這個瀏覽器（lcbs 的 exp）。
+const BS_EXPW=14;
+const bsAdd=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
+const bsExpIn=id=>{const c=bsCfg();return`<label>金鑰到期日<input id=${id} type=date value="${esc(c.exp||'')}"></label><div class=h>照 GitHub 上那把金鑰的 Expiration 填；到期前 ${BS_EXPW} 天會在「明天要做的事」提醒。</div>`};
+// 新貼了金鑰、到期日又沒改：先設成 90 天後
+function bsExpPut(o,newTok,val){const c=bsCfg();o.exp=val||'';if(newTok&&(!val||val===c.exp)){o.exp=bsAdd(TODAY,90);toast('金鑰到期日先設成 90 天後（'+o.exp+'），和 GitHub 上的不同請再改')}return o}
+function bsExpDays(){const c=bsCfg();if(!c.tok||!c.exp)return null;return Math.round((Date.parse(c.exp)-Date.parse(TODAY))/864e5)}
+function tokWarn(){const c=bsCfg();if(!c.tok)return'';const d=bsExpDays();
+ if(d==null)return`<div class=h style="margin:4px 0">🔑 GitHub 金鑰還沒填到期日（晨報同步、雲端備份共用）<button class=lk onclick="bsOpen()">填寫 ›</button></div>`;
+ if(d<0)return`<div class=bad style="margin:4px 0">🔑 GitHub 金鑰已在 ${esc(c.exp)} 過期：晨報同步和雲端備份都停了。到 GitHub 產生新金鑰，貼到「📡 晨報同步」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;
+ if(d<=BS_EXPW)return`<div class=wn style="margin:4px 0">🔑 GitHub 金鑰 ${d} 天後到期（${esc(c.exp)}）：到期後晨報同步和雲端備份都會停。先到 GitHub 產生新金鑰，貼到「📡 晨報同步」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;return''}
 // 資產頁「📅 明天要做的事」最上面：上傳失敗、或論點改了但還沒傳上去超過 3 天，才顯示
 function bsWarn(){if(!bsOn())return'';const c=bsCfg(),R=bsBuild(S,nameOf),pend=bsHash(R.body+R.hold+R.strat)!==c.hash,ok=c.ok?Date.parse(c.ok):0;
  if(c.err&&pend)return`<div class=wn style="margin:4px 0">📡 晨報同步失敗：${esc(c.err)} <button class=lk onclick="bsOpen()">設定 ›</button></div>`;
@@ -102,12 +114,13 @@ window.bsOpen=()=>{const c=bsCfg();asOvOpen(`<div class=ovh><button onclick="asC
  <label class=ck style="margin-top:8px"><input type=checkbox id=bsOn ${c.on?'checked':''}>自動上傳</label>
  <label>私人 repo（帳號/名稱）<input id=bsRepo value="${esc(c.repo||'')}" placeholder="例如 yourname/us-stock-agent" autocomplete=off></label>
  <label>GitHub 金鑰（fine-grained token）<input id=bsTok type=password value="${c.tok?'••••••••':''}" placeholder="github_pat_…" autocomplete=off></label>
- <div class=h>金鑰只存在這個瀏覽器，不在設定檔裡，匯出備份也不會帶出去；換手機或電腦要重新貼一次。${tipI('到 GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token：Repository access 選 Only select repositories，只選晨報用的私人 repo；Permissions 只開 Contents：Read and write（不要開 Workflows）；Expiration 建議 90 天，到期 App 會顯示上傳失敗，再產生一個貼上。這把金鑰能改那個 repo 裡的所有檔案（GitHub 沒辦法限制到單一檔案），所以只貼在自己的裝置上。','GitHub 金鑰')}</div>
+ ${bsExpIn('bsExp')}
+ <div class=h>金鑰只存在這個瀏覽器，不在設定檔裡，匯出備份也不會帶出去；換手機或電腦要重新貼一次。${tipI('到 GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token：Repository access 選 Only select repositories，只選晨報用的私人 repo；Permissions 只開 Contents：Read and write（不要開 Workflows）；Expiration 建議 90 天，到期日填在上面，App 到期前會提醒；到期後再產生一個貼上。這把金鑰能改那個 repo 裡的所有檔案（GitHub 沒辦法限制到單一檔案），所以只貼在自己的裝置上。','GitHub 金鑰')}</div>
  <div class=asbtn style="margin-top:8px"><button class=pri onclick="bsSave()">儲存並上傳</button><button onclick="bsPrev()">預覽要上傳的內容</button>${c.tok?'<button onclick="bsForget()">清除金鑰</button>':''}</div>
  <div id=bsSt style="margin-top:8px">${bsStat()}</div><pre id=bsPv style="display:none;white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto;background:var(--soft);padding:6px;border-radius:6px"></pre>`)};
 window.bsSave=()=>{const t=$('bsTok').value.trim(),repo=$('bsRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,'');
  if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast('repo 名稱要是「帳號/名稱」');return}
- const o={on:$('bsOn').checked,repo};if(t&&!/^•+$/.test(t))o.tok=t;if(repo!==bsCfg().repo)o.hash='';bsPut(o);bsPaint();if(bsOn())bsRun(true);else toast(o.on?'還缺 repo 或金鑰':'已關閉自動上傳')};
+ const o={on:$('bsOn').checked,repo},nt=t&&!/^•+$/.test(t);if(nt)o.tok=t;if(repo!==bsCfg().repo)o.hash='';bsExpPut(o,nt,$('bsExp').value);bsPut(o);bsPaint();if(bsOn())bsRun(true);else toast(o.on?'還缺 repo 或金鑰':'已關閉自動上傳')};
 window.bsForget=()=>{const c=bsCfg();delete c.tok;c.on=false;ls(BS_KEY,JSON.stringify(c));bsOpen();bsPaint();toast('已清除這個瀏覽器裡的金鑰')};
 window.bsPrev=()=>{const R=bsBuild(S,nameOf),e=$('bsPv');e.textContent=bsMd(R.body,'預覽')+'\n\n---- holdings.json ----\n'+R.hold+'\n---- strategies.md ----\n'+bsSgMd(R.strat,'預覽');e.style.display='block'};
 window.bsRun=bsRun;

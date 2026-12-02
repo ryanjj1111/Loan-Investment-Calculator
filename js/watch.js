@@ -46,7 +46,7 @@ window.wlPlanGo=(c,sid,nsid)=>{const w=wlAll().find(x=>x.c==c&&x.sid==sid);if(!w
  const dr=w.draft||{},st=nsid==ST_U?null:stStrat(S,nsid),T=stNewThesis(S,{code:c,sid:nsid,status:'plan'});if(st)T.sver=st.ver;
  T.why=String(dr.why||w.note||'');T.wrongIf=String(dr.wrongIf||'');if(dr.risk)T.riskNote=String(dr.risk);
  if(Array.isArray(dr.pillars)&&dr.pillars.length)T.pillars=dr.pillars.slice(0,3).map(p=>({t:String(p.t||''),chk:String(p.chk||'')}));
- if(Array.isArray(dr.peers)&&dr.peers.length)T.peers=dr.peers.slice(0,5);T.src0=sid==WL_X?'tool':'watch';if(w.px0!=null)T.wpx0=w.px0;
+ if(Array.isArray(dr.peers)&&dr.peers.length)T.peers=dr.peers.slice(0,5);T.src0=w.src=='weekly'?'weekly':sid==WL_X?'tool':'watch';if(w.wk)T.wk=w.wk;if(w.px0!=null)T.wpx0=w.px0;
  if(st&&typeof evCheck=='function'){try{const r=evCheck(c,st);if(r.v!='ok')T.ovr={d:TODAY,v:r.v,why:r.why}}catch(e){}}
  S.theses.push(T);S.watch=wlAll().filter(x=>x!==w);asClose();stOpen.add(T.id);stFilter='all';if(stTab!='th'){stTab='th';ls('lcst','th')}setWs('st');upd();
  toast(`已建立規劃中論點 ${T.id}（${c} ${nameOf(c)}）${T.ovr?'，標「規則外觀察」':''}：請補停損、分批，確認草稿`,0)};
