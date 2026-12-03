@@ -141,4 +141,8 @@ function usPasteApply(A,pos,partial){const old=usClean(A?A.items:[]),O={};for(co
  const cash=pos&&usNum(pos.cash)!=null?usNum(pos.cash):(A?usNum(A.cash):null),after={name:A?A.name:(pos&&pos.account)||'',cash,items:usClean(items)};
  return{after,diff:A?usDiff(A,after):after.items.map(x=>`${x.n} 新增 ${x.q} 股`).concat(cash!=null?[`現金 ${cash}`]:[]),px,bad}}
 
-if(typeof module!='undefined'&&module.exports)module.exports={US_V,usThemeCols,usNum,usCode,usC,usQ,usDays,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usAuto,usExpDay,usWeekdays,US_MAC,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usPasteApply,US_NOTAG};
+// 貼上截圖時要寫入的手填現價（2026-12-03）：截圖上的現價可能是盤前、盤後或夜間時段（2026-12-06 起）的成交價，不是正常盤收盤價。
+// 預設只寫入沒有自動收盤價的代號（auto＝prices.json 的 px）；all＝true 才連有自動價的也用截圖價
+function usPastePx(px,auto,all){const o={};for(const n in px||{})if(all||!(auto&&auto[n]!=null))o[n]=px[n];return o}
+
+if(typeof module!='undefined'&&module.exports)module.exports={US_V,usThemeCols,usNum,usCode,usC,usQ,usDays,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usAuto,usExpDay,usWeekdays,US_MAC,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usPasteApply,usPastePx,US_NOTAG};

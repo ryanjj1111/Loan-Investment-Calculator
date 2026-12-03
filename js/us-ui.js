@@ -253,11 +253,11 @@ function usThemeHtml(grp,T,fx,tot){const C=usThemeCols(grp,usEtfGrp(),T,fx,tot,5
 const US_PASTE_TIP=n=>`請把這張券商庫存截圖整理成下面的 JSON，只輸出 JSON：
 - 金額都用美元；股數保留小數。
 - 看不清楚的欄位不要寫，不要猜。截圖裡沒有的代號不要補。
-- cost 是成本總額；畫面只有均價就改填 avg。看不到成本就不要寫 cost（寫 0 代表公司給的股票，例如 RSU）。price 是現價，cash 是美元現金，畫面有才填。
+- cost 是成本總額；畫面只有均價就改填 avg。看不到成本就不要寫 cost（寫 0 代表公司給的股票，例如 RSU）。price 是畫面上的現價，cash 是美元現金，畫面有才填。
 - date 填截圖的日期。
 {"format":"投資帳本 v1","positions":[{"market":"US","account":"${n||'帳戶名稱'}","date":"YYYY-MM-DD","cash":0,"items":[{"code":"代號","qty":10,"cost":1500,"price":160}]}]}`;
 const usCopy=(t,msg)=>{const ok=()=>toast(msg,0),fb=()=>{const e=document.createElement('textarea');e.value=t;document.body.appendChild(e);e.select();try{document.execCommand('copy')}catch(x){}e.remove();ok()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb()};
-window.usPaste=(id,txt)=>{USP={id:id||'',txt:txt||'',partial:0,pos:null,err:'',map:[]};asOvOpen(usPasteHtml());if(txt)usPasteRun()};
+window.usPaste=(id,txt)=>{USP={id:id||'',txt:txt||'',partial:0,allPx:0,pos:null,err:'',map:[]};asOvOpen(usPasteHtml());if(txt)usPasteRun()};
 function usPasteHtml(){const p=USP,A=(S.us&&S.us.accts)||[];
  return`<div class=ovh><button onclick="asClose()">✕</button><b>📥 貼上 AI 整理的截圖</b></div>
  <div class=h>① 把券商 App 的庫存截圖和下面這段說明一起交給 AI（Claude、Gemini、ChatGPT 都可以）② 把 AI 回的 JSON 貼到這裡 ③ 看過差異再套用。</div>
@@ -268,8 +268,13 @@ function usPasteHtml(){const p=USP,A=(S.us&&S.us.accts)||[];
  ${p.pos?`<label class=asl><input type=checkbox ${p.partial?'checked':''} onchange="USP.partial=this.checked?1:0;usPasteRun()"> 截圖只截到一部分：只更新出現的代號，其他不動</label>
   ${p.pos.map((po,i)=>{const m=p.map[i],Ac=m.id=='new'?null:A.find(a=>a.id==m.id),r=usPasteApply(Ac,po,p.partial);return`<div class=asth><b>${esc(po.account||'（沒寫帳戶名稱）')}</b>${po.date?` <span class=h>${esc(po.date)}</span>`:''}
    <label>更新到 <select onchange="USP.map[${i}].id=this.value;usPasteRe()">${A.map(a=>`<option value="${esc(a.id)}" ${m.id==a.id?'selected':''}>${esc(a.name||a.id)}</option>`).join('')}<option value="new" ${m.id=='new'?'selected':''}>＋新增帳戶「${esc(po.account||'新帳戶')}」</option></select></label>
-   ${r.diff.length?r.diff.map(t=>`<div class=asl>・${esc(t)}</div>`).join(''):'<div class="asl ok">沒有變動</div>'}${Object.keys(r.px).length?`<div class=h>帶入現價：${Object.keys(r.px).map(n=>esc(n)+' '+r.px[n]).join('、')}</div>`:''}${r.bad.length?`<div class=wn>${r.bad.map(esc).join('；')}</div>`:''}</div>`}).join('')}
+   ${r.diff.length?r.diff.map(t=>`<div class=asl>・${esc(t)}</div>`).join(''):'<div class="asl ok">沒有變動</div>'}${(()=>{const ks=Object.keys(r.px);if(!ks.length)return'';const use=usPastePx(r.px,USDT.px&&USDT.px.px,p.allPx),skip=ks.filter(n=>!(n in use));
+    return`${Object.keys(use).length?`<div class=h>帶入現價（沒有自動收盤價的代號）：${Object.keys(use).map(n=>esc(n)+' '+use[n]).join('、')}</div>`:''}${skip.length?`<div class=h>不帶入截圖現價（用自動收盤價）：${skip.map(esc).join('、')}</div>`:''}`})()}${r.bad.length?`<div class=wn>${r.bad.map(esc).join('；')}</div>`:''}</div>`}).join('')}
+  ${p.pos.some((po,i)=>Object.keys(usPasteApply(null,po,0).px).some(usAutoPx))?`<label class=asl><input type=checkbox ${p.allPx?'checked':''} onchange="USP.allPx=this.checked?1:0;usPasteRe()"> 有自動收盤價的代號也改用截圖上的現價</label>
+  <div class=h>建議不要勾：截圖上的現價可能是盤前、盤後或夜間時段的成交價，不是正常盤收盤價；App 的市值和漲跌都以正常盤收盤為準。</div>`:''}
   <div class=asbtn><button class=pri onclick="usPasteDo()">✅ 套用（${p.partial?'只更新出現的代號':'整個帳戶覆寫'}）</button></div><div class=h>套用前會存還原點；套用後美股那一格會有「↩ 復原這次貼上」。</div>`:''}`}
+// 截圖現價只寫入沒有自動收盤價的代號，見 us-engine.js 的 usPastePx（2026-12-03）
+const usAutoPx=n=>{const P=USDT.px&&USDT.px.px;return!!(P&&P[n]!=null)};
 const usPasteRe=()=>{const b=$('asOvB'),h=b.scrollTop;b.innerHTML=usPasteHtml();b.scrollTop=h};
 window.usPasteRun=()=>{const p=USP,r=aiExtract(p.txt);p.err='';p.pos=null;if(r.err){p.err=r.err;usPasteRe();return}
  const L=(Array.isArray(r.j&&r.j.positions)?r.j.positions:[]).filter(x=>x&&Array.isArray(x.items)&&(!x.market||String(x.market).toUpperCase()=='US'));
@@ -281,7 +286,7 @@ window.usPasteDo=()=>{const p=USP;if(!p||!p.pos)return;const ids=p.map.map(m=>m.
  const snap=JSON.stringify({accts:us.accts,px:us.px,pxd:us.pxd,pxa:us.pxa,log:us.log||[]}),names=[];let nd=0;
  p.pos.forEach((po,i)=>{let A=p.map[i].id=='new'?null:us.accts.find(a=>a.id==p.map[i].id);const r=usPasteApply(A,po,p.partial),isNew=!A;
   if(!A){let nm=String(po.account||'').trim()||'新帳戶';while(us.accts.some(a=>a.name==nm))nm+='（2）';A=usAcctDef(usNewId(us),nm);us.accts.push(A)}
-  A.items=r.after.items;A.cash=r.after.cash;A.upd=TODAY;const d=aiDate(po.date)||TODAY;for(const n in r.px){us.px[n]=r.px[n];us.pxd[n]=d>TODAY?TODAY:d;us.pxa[n]='截圖'}
+  A.items=r.after.items;A.cash=r.after.cash;A.upd=TODAY;const d=aiDate(po.date)||TODAY,PX=usPastePx(r.px,USDT.px&&USDT.px.px,p.allPx);for(const n in PX){us.px[n]=PX[n];us.pxd[n]=d>TODAY?TODAY:d;us.pxa[n]='截圖'}
   const D=isNew?[`貼上新增帳戶，${A.items.length} 檔`]:r.diff.map(t=>'貼上：'+t);nd+=D.length;us.log=D.map(t=>({dt:TODAY,acct:A.id,t})).concat(us.log||[]).slice(0,100);names.push('「'+A.name+'」')});
  usHistSync();save();USUNDO={snap,names:names.join('、')};USP=null;AV='us';ls('lcav','us');asClose();toast(nd?`已套用：${nd} 項變動`:'沒有變動，更新日記為今天',0)};
 window.usUndo=()=>{if(!USUNDO)return;try{const o=JSON.parse(USUNDO.snap);Object.assign(S.us,o);save();USUNDO=null;asCalc();toast('已復原這次貼上',0)}catch(e){toast('復原失敗，請用還原點',0)}};

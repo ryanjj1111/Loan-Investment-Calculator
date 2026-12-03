@@ -118,6 +118,12 @@ def last_closed_us(now=None, cal=None):
         day -= dt.timedelta(days=1)
     return None
 
+def post_window(day, cal=None):
+    # 某個正常盤交易日（美東日期字串）的盤後時段，用「美東當天第幾分鐘」表示：[正常盤收盤, 20:00)
+    cal = cal if cal is not None else _cal()
+    hh, mm = map(int, ((cal.get('usEarly') or {}).get(day) or '16:00').split(':'))
+    return hh * 60 + mm, 20 * 60
+
 # ---------- 價格來源轉接層：每個來源回傳 {代號: (日期, 收盤, 前一日收盤)}
 def _col(df, y, field='Close'):
     # 從 yf.download 的結果取一檔的欄位。新版 yfinance 用 group_by='ticker' 時，只抓一檔也會是兩層欄位（代號, 欄位），
@@ -232,6 +238,12 @@ def fetch_prices(symbols, exp='auto', first=None, retry=None, pause=None, wait=3
         st['why'] = f'只抓到 {cov:.0%}（不到 90%），這次不採用'; return st
     fresh = not exp or d == exp
     old = load('prices.json')
+    if old and exp and old.get('d') == exp and old.get('ok') and d < exp:
+        # 現有的檔案已經是預期交易日的收盤（之前的排程抓到了），這次 Yahoo 給舊的只是暫時現象：不覆蓋、不算失敗（2026-12-03）。
+        # 例：台灣 10:00 左右（美東 21:00）Yahoo 的個股日線一度只到前一天，指數卻正常
+        print(f'這次抓到 {d}，但現有的價格檔已經是 {exp} 的收盤，保留現有的')
+        st.update(ok=True, d=exp, n=old.get('n', len(old.get('px') or {})), why='')
+        return st
     if old and old.get('d', '') > d:
         st['why'] = f'抓到的日期 {d} 比現有的 {old.get("d")} 舊，不覆蓋'
     elif old and old.get('d') == d and old.get('px') == px:
@@ -362,7 +374,9 @@ def fetch_mkt_us():
     out['tradeDate'] = max(days) if days else None
     out['ok'] = bool(exp) and out['tradeDate'] == exp and len(out['idx']) == len(IDX)
     print(f"指數：{ {k: v['tradeDate'] for k, v in out['idx'].items()} }，預期 {exp}，{'正常' if out['ok'] else '⚠️ 資料未更新'}")
-    # 財報剛公布（前一個交易日盤後）：整個範圍裡有公布的都抓延長時段最後價格，寫清楚基準（正常盤收盤）與美東時間
+    # 財報剛公布（前一個交易日盤後）：整個範圍裡有公布的都抓盤後時段最後價格，寫清楚基準（正常盤收盤）與美東時間
+    # 只取盤後時段：正常盤收盤（提早收盤日依 holidays.json 的 usEarly）到美東 20:00。
+    # 2026-12-06 起美東 21:00～24:00 是夜間時段，屬於下一個交易日，不能算進這一天的盤後。
     ev = (load('events.json') or {}).get('earn') or {}
     post = [s for s, e in ev.items() if e.get('d') == exp and e.get('t') == 'post']
     out['post'] = {}
@@ -371,12 +385,13 @@ def fetch_mkt_us():
             ym = {s.replace('.', '-'): s for s in post}
             h = yf.download(list(ym), period='5d', interval='5m', prepost=True, auto_adjust=False, group_by='ticker', progress=False)
             from zoneinfo import ZoneInfo
+            aft_rng = post_window(exp, cal)
             for y, s in ym.items():
                 try:
                     c = _col(h, y).dropna()
                     c.index = c.index.tz_convert(ZoneInfo('America/New_York'))
-                    reg = c[[i.strftime('%Y-%m-%d') == exp and (i.hour, i.minute) < (16, 0) for i in c.index]]
-                    aft = c[[i.strftime('%Y-%m-%d') == exp and (i.hour, i.minute) >= (16, 0) for i in c.index]]
+                    reg = c[[i.strftime('%Y-%m-%d') == exp and i.hour * 60 + i.minute < aft_rng[0] for i in c.index]]
+                    aft = c[[i.strftime('%Y-%m-%d') == exp and aft_rng[0] <= i.hour * 60 + i.minute < aft_rng[1] for i in c.index]]
                     base = (load('prices.json') or {}).get('px', {}).get(s) if (load('prices.json') or {}).get('d') == exp else None
                     base = base or (float(reg.iloc[-1]) if len(reg) else None)
                     if base and len(aft):

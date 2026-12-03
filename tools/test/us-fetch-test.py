@@ -114,5 +114,20 @@ eq([n1, n2], [2, 2], '寫入的天數（10/30、11/02；11/02、11/03，11/04 �
 eq(oct_, {'codes': ['AAA'], 'd': {'2026-10-30': [10.0]}}, '10 月一個檔')
 eq(nov, {'codes': ['AAA', 'BBB', 'CCC'], 'd': {'2026-11-02': [11.5, 20.0, None], '2026-11-03': [12.0, None, 30.0]}}, '11 月：新的代號加進 codes、同一天以新的為準、缺的是 null')
 
+# 現有的檔案已經是預期日期、這次 Yahoo 給舊的（2026-12-03 台灣 10:00 的狀況）：不覆蓋、不算失敗
+reset({'d': '2026-12-02', 'ok': True, 'n': 100, 'px': {s: 12.0 for s in SY}})
+st = M.fetch_prices(SY, '2026-12-02', src({s: row('2026-12-01') for s in SY}), src({s: row('2026-12-01') for s in SY}), pause)
+eq([st['ok'], st['d'], st['why'], cur().get('d'), cur().get('px', {}).get('S0')], [True, '2026-12-02', '', '2026-12-02', 12.0], '現有的已是預期日期 → 保留、ok')
+reset({'d': '2026-12-02', 'ok': False, 'px': {s: 12.0 for s in SY}})
+st = M.fetch_prices(SY, '2026-12-03', src({s: row('2026-12-01') for s in SY}), src({s: row('2026-12-01') for s in SY}), pause)
+eq(st['ok'], False, '現有的也不是預期日期 → 照樣回報失敗')
+
+# 財報後盤後價格的時段（2026-12-03）：只取正常盤收盤到美東 20:00；21:00 起是夜間時段，屬於下一個交易日
+cal = {'usEarly': {'2026-11-27': '13:00'}}
+eq(M.post_window('2026-12-07', cal), (16 * 60, 20 * 60), '一般交易日：16:00～20:00')
+eq(M.post_window('2026-11-27', cal), (13 * 60, 20 * 60), '提早收盤日：13:00～20:00')
+lo, hi = M.post_window('2026-12-07', cal)
+eq([lo <= 19 * 60 + 55 < hi, lo <= 21 * 60 + 5 < hi, lo <= 15 * 60 + 55 < hi], [True, False, False], '19:55 算盤後；21:05（夜間時段）、15:55（正常盤）不算')
+
 print('全部通過' if not fails else f'{fails} 項失敗')
 sys.exit(1 if fails else 0)

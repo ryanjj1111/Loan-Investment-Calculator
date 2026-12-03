@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -115,6 +115,9 @@ eq([P1.after.items,P1.after.cash,P1.px],[[{n:'AAA',q:12,c0:1250},{n:'BBB',q:2.5,
 eq(P1.diff,['AAA 10 → 12 股','AAA 成本 1000 → 1250','FFF 新增 1 股','CCC 移除（原 3 股）','現金 1234.56 → 900'],'貼上：差異清單');
 const P2=E.usPasteApply(US.accts[0],{items:[{code:'AAA',qty:12}]},true);eq([P2.after.items.map(x=>x.n+':'+x.q),P2.after.cash,P2.diff],[['AAA:12','BBB:2.5','CCC:3'],1234.56,['AAA 10 → 12 股']],'貼上（只更新出現的代號）：其他不動、現金沒帶就不動');
 eq(E.usPasteApply(US.accts[0],{cash:1234.56,items:US.accts[0].items.map(x=>({code:x.n,qty:x.q}))},false).diff,[],'貼同一份 → 沒有變動');
+eq(E.usPastePx({AAA:131,ZZZ:9.5},{AAA:130},false),{ZZZ:9.5},'截圖現價：有自動收盤價的不帶（可能是延長時段價格），沒有的才帶');
+eq(E.usPastePx({AAA:131,ZZZ:9.5},{AAA:130},true),{AAA:131,ZZZ:9.5},'截圖現價：勾「全部用截圖價」才連有自動價的也帶');
+eq(E.usPastePx({AAA:131},null,false),{AAA:131},'截圖現價：讀不到自動價格檔時照帶');
 eq(E.usPasteApply(null,{account:'新帳戶',items:[{code:'GGG',qty:3,cost:30},{code:'',qty:1},{code:'HHH'}]},false).bad,['有一筆沒有代號','HHH 沒有股數'],'貼上：缺代號、缺股數會列出來');
 ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
 console.log(`\n${n-bad}／${n} 通過`);process.exit(bad?1:0);
