@@ -238,6 +238,12 @@ def fetch_prices(symbols, exp='auto', first=None, retry=None, pause=None, wait=3
         st['why'] = f'只抓到 {cov:.0%}（不到 90%），這次不採用'; return st
     fresh = not exp or d == exp
     old = load('prices.json')
+    if old and exp and old.get('d') == exp and old.get('ok') and d < exp:
+        # 現有的檔案已經是預期交易日的收盤（之前的排程抓到了），這次 Yahoo 給舊的只是暫時現象：不覆蓋、不算失敗（2026-12-03）。
+        # 例：台灣 10:00 左右（美東 21:00）Yahoo 的個股日線一度只到前一天，指數卻正常
+        print(f'這次抓到 {d}，但現有的價格檔已經是 {exp} 的收盤，保留現有的')
+        st.update(ok=True, d=exp, n=old.get('n', len(old.get('px') or {})), why='')
+        return st
     if old and old.get('d', '') > d:
         st['why'] = f'抓到的日期 {d} 比現有的 {old.get("d")} 舊，不覆蓋'
     elif old and old.get('d') == d and old.get('px') == px:
