@@ -67,4 +67,11 @@ const fin=await B.E.cbUnseal((await B.E.cbGet(B.E.cbGh())).f,PW);ok(JSON.parse(f
 const C=device({trades:[]});C.E.cbPut({on:true,k:E.cbB64(raw),salt:E.cbB64(salt),it:1000,sha:'',hash:''});const s2=GH.files[E.CB_BR][E.CB_PATH].sha;
 ok(await C.E.cbRun(0)===0&&GH.files[E.CB_BR][E.CB_PATH].sha===s2&&C.E.cbCfg().cf===1,'新裝置沒還原就自動備份：不會蓋掉雲端那份');
 
+// 4) 網路斷線（fetch 本身失敗）：在背景不算失敗、記成待傳；在前景顯示中文原因；之後成功會清掉（2026-12-04）
+const N=device(JSON.parse(JSON.stringify(S0)));N.E.cbPut({on:true,k:E.cbB64(raw),salt:E.cbB64(salt),it:1000,sha:GH.files[E.CB_BR][E.CB_PATH].sha,hash:''});
+N.ctx.fetch=async()=>{throw new TypeError('Failed to fetch')};vm.runInContext('fetch=globalThis.fetch',N.ctx);
+N.ctx.document.visibilityState='hidden';ok(await N.E.cbRun(0)===0&&!N.E.cbCfg().err&&N.E.cbCfg().pend===1,'背景連不上：不記錯誤、記成待傳');
+N.ctx.document.visibilityState='visible';ok(await N.E.cbRun(0)===0&&/連不上 GitHub/.test(N.E.cbCfg().err),'前景連不上：錯誤改成中文說明');
+N.ctx.fetch=fakeFetch;vm.runInContext('fetch=globalThis.fetch',N.ctx);ok(await N.E.cbRun(0)===1&&!N.E.cbCfg().err&&!N.E.cbCfg().pend,'恢復連線：備份成功、清掉錯誤與待傳');
+
 console.log(`\n${n-bad}/${n} 通過`);process.exit(bad?1:0);

@@ -93,12 +93,16 @@ setTimeout(()=>{if(bsOn())bsRun(false)},4000);
 // 到期前 14 天在「明天要做的事」提醒，過期後改成警告。到期日只存在這個瀏覽器（lcbs 的 exp）。
 const BS_EXPW=14;
 const bsAdd=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
-const bsExpIn=id=>{const c=bsCfg();return`<label>金鑰到期日<input id=${id} type=date value="${esc(c.exp||'')}"></label><div class=h>照 GitHub 上那把金鑰的 Expiration 填；到期前 ${BS_EXPW} 天會在「明天要做的事」提醒。</div>`};
-// 新貼了金鑰、到期日又沒改：先設成 90 天後
-function bsExpPut(o,newTok,val){const c=bsCfg();o.exp=val||'';if(newTok&&(!val||val===c.exp)){o.exp=bsAdd(TODAY,90);toast('金鑰到期日先設成 90 天後（'+o.exp+'），和 GitHub 上的不同請再改')}return o}
+// 2026-12-04：選好日期就自動記下（不用再按儲存）；到期日是選填，沒填就不提醒（GitHub 到期前約 7 天也會寄 email）。
+// App 讀不到到期日：GitHub 的回應有附，但不開放給網頁程式讀。
+let bsExpT=0;
+const bsExpIn=id=>{const c=bsCfg();bsExpT=0;return`<label>金鑰到期日（選填）<input id=${id} type=date value="${esc(c.exp||'')}" onchange="bsExpSet(this.value)"></label><div class=h>照 GitHub 上那把金鑰的 Expiration 選，選好就記下；到期前 ${BS_EXPW} 天會在「明天要做的事」提醒。</div>`};
+window.bsExpSet=v=>{bsExpT=1;bsPut({exp:v||''});toast(v?'已記下金鑰到期日 '+v:'已清除金鑰到期日',0)};
+// 新貼了金鑰、這次也沒選日期：先設成 90 天後
+function bsExpPut(o,newTok,val){const c=bsCfg();o.exp=val||'';if(newTok&&!bsExpT&&(!val||val===c.exp)){o.exp=bsAdd(TODAY,90);toast('金鑰到期日先設成 90 天後（'+o.exp+'），和 GitHub 上的不同請再選')}return o}
 function bsExpDays(){const c=bsCfg();if(!c.tok||!c.exp)return null;return Math.round((Date.parse(c.exp)-Date.parse(TODAY))/864e5)}
 function tokWarn(){const c=bsCfg();if(!c.tok)return'';const d=bsExpDays();
- if(d==null)return`<div class=h style="margin:4px 0">🔑 GitHub 金鑰還沒填到期日（晨報同步、雲端備份共用）<button class=lk onclick="bsOpen()">填寫 ›</button></div>`;
+ if(d==null)return'';   // 沒填到期日：不提醒（選填）
  if(d<0)return`<div class=bad style="margin:4px 0">🔑 GitHub 金鑰已在 ${esc(c.exp)} 過期：晨報同步和雲端備份都停了。到 GitHub 產生新金鑰，貼到「📡 晨報同步」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;
  if(d<=BS_EXPW)return`<div class=wn style="margin:4px 0">🔑 GitHub 金鑰 ${d} 天後到期（${esc(c.exp)}）：到期後晨報同步和雲端備份都會停。先到 GitHub 產生新金鑰，貼到「📡 晨報同步」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;return''}
 // 資產頁「📅 明天要做的事」最上面：上傳失敗、或論點改了但還沒傳上去超過 3 天，才顯示
