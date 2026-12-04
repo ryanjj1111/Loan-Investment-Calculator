@@ -11,7 +11,8 @@ const URLS = [['上市', 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L'], 
 const KEEP_PAST = 7;   // 開完之後再留幾天（晨報「昨天法說」要用）
 
 // 欄位名稱兩家不一定一樣、還可能有空白（證交所「主旨 」），用多個名稱找
-const pick = (o, ...names) => { for (const [k, v] of Object.entries(o)) { const kk = k.replace(/\s/g, ''); if (names.some(n => kk === n || (n instanceof RegExp && n.test(kk)))) return String(v ?? '').trim() } return '' };
+const ent = t => t.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+const pick = (o, ...names) => { for (const [k, v] of Object.entries(o)) { const kk = k.replace(/\s/g, ''); if (names.some(n => kk === n || (n instanceof RegExp && n.test(kk)))) return ent(String(v ?? '')).trim() } return '' };
 // 民國或西元日期 → YYYY-MM-DD（115/12/03、1151203、2026-12-03、20261203）
 export function rocIso(v) {
   const s = String(v || '').trim(); let m = /(\d{2,4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/.exec(s);
@@ -41,7 +42,8 @@ export function parseConf(o, mkt = '') {
   const where = m ? m[1].replace(/[。，,]$/, '').slice(0, 40) : '';
   // 主辦：主旨「受邀參加元大證券舉辦…」；沒有「受邀」就是公司自己辦
   m = /受邀(?:參加|出席)?\s*(.+?)(?:所?舉辦|主辦|之|舉行|的|於)/.exec(subj) || /受邀(?:參加|出席)?\s*(.+?(?:證券|投顧|投信|金控|銀行|集團|Securities|Capital))/.exec(subj) || /受邀(?:參加|出席)?\s*(.+?)(?:所?舉辦|主辦|之|舉行)/.exec(B);
-  const host = m ? m[1].replace(/^由/, '').slice(0, 30) : /受邀/.test(text) ? '受邀' : '公司自辦';
+  let host = m ? m[1].replace(/^由/, '').trim().slice(0, 30) : /受邀/.test(text) ? '受邀' : '公司自辦';
+  if (/說明會|法說|^本公司|^公司$/.test(host)) host = '受邀';   // 「受邀參加法人說明會」沒寫主辦
   const ann = rocIso(pick(o, '發言日期', 'Date', 'AnnouncementDate')) || '';
   const cancel = /取消|延期|暫停/.test(subj) && !/取消.*限制/.test(subj);
   const fix = /更正|補充|修正/.test(subj);
