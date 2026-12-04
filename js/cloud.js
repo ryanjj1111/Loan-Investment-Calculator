@@ -4,9 +4,10 @@
 // 加密：密碼 → PBKDF2-SHA256（60 萬次）→ AES-GCM 256。repo 裡只有亂碼，沒有密碼解不開；只有備份時間是明碼。
 // 密碼本身不存；這個瀏覽器只存由密碼推導出來的鑰匙（localStorage 的 lccb，和資料本身放在同一個地方），不在設定檔裡，匯出也不會帶出去。
 // repo 與 GitHub 金鑰沿用「📡 晨報同步」的設定（同一個私人 repo、同一把金鑰）。
-// 存在 repo 的 app-backup 分支（不動 main、不會觸發排程）；內容有變才傳：停手 1 分鐘後上傳、兩次至少隔 10 分鐘，離開 App 時把還沒傳的補傳。
+// 存在 repo 的 app-backup 分支（不動 main、不會觸發排程）；內容有變才傳：停手 20 秒後上傳、兩次至少隔 10 分鐘。
+// 2026-12-04：打開 App（或切回 App）時有還沒備份的修改就在前景馬上傳；離開 App 時的補傳如果被手機暫停（背景連不上網路），不算失敗，回到 App 再傳。
 // 兩台裝置：上傳時比對雲端版本，被另一台更新過就不覆蓋，改成提醒你選「還原雲端那份」或「用這台覆蓋」。
-const CB_KEY='lccb',CB_BR='app-backup',CB_PATH='backup/settings.enc.json',CB_IT=600000,CB_WAIT=60000,CB_GAP=10*60e3;
+const CB_KEY='lccb',CB_BR='app-backup',CB_PATH='backup/settings.enc.json',CB_IT=600000,CB_WAIT=20000,CB_GAP=10*60e3;
 
 // ---- 1) 加密、解密（純函式，測試用）
 const cbB64=u8=>{let b='';for(let i=0;i<u8.length;i+=8192)b+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(b)};
@@ -64,15 +65,22 @@ async function cbRun(force,over){const c=cbCfg(),g=cbGh();if(!c.on||!c.k||!g||cb
  cbBusy=true;clearTimeout(cbTm);cbTm=null;cbPaint('上傳中…');
  try{let sha=c.sha;if(over){const cur=await cbGet(g);sha=cur?cur.sha:''}if(!sha)await cbBranch(g);
   const text=await cbSeal(JSON.stringify(S),cbU8(c.k),cbU8(c.salt),c.it||CB_IT,{at:new Date().toISOString(),edited:S.edited||''});
-  const ns=await cbSend(g,text,sha),now=new Date().toISOString();cbPut({sha:ns,hash:h,ok:now,err:'',cf:0});
+  const ns=await cbSend(g,text,sha),now=new Date().toISOString();cbPut({sha:ns,hash:h,ok:now,err:'',cf:0,pend:0});
   ls('lcx',now);ls('lch',h);ls('lcxk','cloud');if(force||over)toast('✅ 已加密備份到雲端',0);return 1}
- catch(e){cbPut({err:String(e.message||e),errAt:new Date().toISOString(),cf:e.cf?1:0});if(force||over)toast('⚠️ 雲端備份失敗：'+(e.message||e));return 0}
+ catch(e){const net=cbNet(e);
+  if(net&&document.visibilityState=='hidden'&&!force&&!over){cbPut({pend:1});return 0}   // 切到背景被手機暫停：不算失敗，回到 App 再傳
+  const m=net?'連不上 GitHub（網路斷線，或 App 切到背景時被手機暫停）；回到 App 會自動再傳':String(e.message||e);
+  cbPut({err:m,errAt:new Date().toISOString(),cf:e.cf?1:0,pend:net?1:0});if(force||over)toast('⚠️ 雲端備份失敗：'+m);return 0}
  finally{cbBusy=false;cbPaint();if(typeof bkUpd=='function')bkUpd()}}
 // save() 每次存檔都會呼叫
 function cbQueue(){if(!cbOn()||cbBusy)return;const c=cbCfg();if(c.cf||(sig()===c.hash&&!c.err))return;clearTimeout(cbTm);const last=c.ok?Date.parse(c.ok):0;cbTm=setTimeout(()=>{cbTm=null;cbRun(0)},Math.max(CB_WAIT,last+CB_GAP-Date.now()))}
-// 離開 App（切到別的 App、關掉分頁）：還沒傳的馬上傳
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&cbTm&&cbOn())cbRun(0)});
-setTimeout(()=>{if(cbOn()){cbQueue();cbPaint()}},5000);
+// fetch 本身失敗（不是 GitHub 回錯誤）：網路斷線，或 App 在背景被手機暫停
+const cbNet=e=>e instanceof TypeError||/Failed to fetch|Load failed|NetworkError|network/i.test(String(e&&e.message||e));
+// 打開 App、切回 App：有還沒備份的修改（或上次沒傳成功），3 秒後在前景上傳，不等 10 分鐘間隔
+function cbSoon(){if(!cbOn()||cbBusy)return;const c=cbCfg();if(c.cf||sig()===c.hash&&!c.err&&!c.pend)return;clearTimeout(cbTm);cbTm=setTimeout(()=>{cbTm=null;cbRun(0)},3000)}
+// 離開 App（切到別的 App、關掉分頁）：還沒傳的先試著傳；被暫停的話，回到 App 再傳
+document.addEventListener('visibilitychange',()=>{if(!cbOn())return;if(document.visibilityState=='hidden'){if(cbTm)cbRun(0)}else cbSoon()});
+setTimeout(()=>{if(cbOn()){cbSoon();cbPaint()}},4000);
 
 // ---- 5) 畫面
 // 頁面下方備份狀態用
