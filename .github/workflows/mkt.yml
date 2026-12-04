@@ -1,4 +1,5 @@
 # 投資晨報用的台股市場面資料：台指期夜盤、集中市場融資餘額 → data/mkt/tw.json（公開資料，不含任何個人持股）
+# 台股法說會行事曆（全市場）→ data/mkt/tw-conf.json（2026-12-04）
 # 美股指數與財報後盤後價格由「美股收盤價」流程一起抓（data/mkt/us.json）
 name: 市場面資料
 on:
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['tools/fetch-mkt.mjs', '.github/workflows/mkt.yml']
+    paths: ['tools/fetch-mkt.mjs', 'tools/fetch-conf.mjs', '.github/workflows/mkt.yml']
 permissions:
   contents: write
 concurrency:
@@ -26,6 +27,12 @@ jobs:
           node-version: 20
       - name: 抓台指期夜盤與融資餘額
         run: node tools/fetch-mkt.mjs
+        env:
+          MKT_DEBUG: ${{ github.event_name == 'push' && '1' || '' }}
+      - name: 抓台股法說會行事曆
+        # 重大訊息一次只有一個發言日，每次執行都併進舊清單；抓不到不影響上面的資料存檔
+        run: node tools/fetch-conf.mjs
+        continue-on-error: true
         env:
           MKT_DEBUG: ${{ github.event_name == 'push' && '1' || '' }}
       - name: 存檔
