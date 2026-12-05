@@ -68,6 +68,7 @@ function aaStock(c){const T=aaThOf(c),st=T?stStrat(S,T.sid):(AA.sid?stStrat(S,AA
  if(o.guide&&o.guide.d)L.push(`法說指引（${o.guide.d}）：營收${olDirN(o.guide.rev)}、毛利率${olDirN(o.guide.gm)}${o.guide.note?'｜'+o.guide.note:''}`);
  const at=(S.attr||{})[c]||{},th=at.theme&&(S.themes||{})[at.theme];
  const ab=[['growth','結構性成長'],['cyc','景氣循環'],['lead','產業龍頭']].filter(([k])=>at[k]!=null&&at[k]!=='').map(([k,n])=>n+(+at[k]?'：是':'：否'));if(at.theme)ab.push(`主題：${at.theme}${th&&th.st?'（'+olDirN(th.st)+(th.d?'，'+th.d:'')+(th.note?'，'+th.note:'')+'）':'（狀態還沒填）'}`);if(ab.length)L.push('股票屬性：'+ab.join('、'));
+ if((q=='eval'||q=='buy'||q=='review')&&typeof scLine=='function'){const sl=scLine(c);if(sl)L.push(sl)}
  const nx=aaNext(c);if(nx.length)L.push('接下來的資料公布日：'+nx.join('；'));
  if(T){const lg=(T.exLog||[]).slice(-4);if(lg.length)L.push('過去的出場決定：'+lg.map(x=>`${x.d} ${x.lb||''} ${EX_KN[x.k]||x.k}${x.n?'（'+x.n+'）':''}${x.aiV?`［當時 AI：${x.aiV}］`:''}`).join('；'));
   const rv=(T.aiRev||[]).slice(-3);if(rv.length)L.push('之前 AI 的看法：'+rv.map(x=>`${x.d} ${x.rule||''}：${x.view}${x.ai?'（'+x.ai+'）':''}`).join('；'))}
@@ -123,16 +124,21 @@ ${sk.length?sk.join('\n'):'（這個月沒有）'}
  if(q=='eval')return aaEvAsk(ex);
  if(q=='free')return`【我的問題】\n${ex||'（請在 App 裡填寫問題）'}\n\n要匯回 App 的內容只能有 outlook（前瞻資料）和 events（之後的日期）。`;return''}
 // 回答規則依問題類型（2026-11-12）：原本 5 條都是為出場寫的，買進、復盤也套同一套
-const AA_R0='三種來源分開標：【App】上面 App 給的數字、【查到】你查到的（附來源和日期）、【推論】你自己的推論。',AA_REPS='EPS 預估只輸出寫明機構、日期、數字的；未具名來源不要輸出。查不到就寫查不到，不要推算。';
+const AA_R0='三種來源分開標：【App】上面 App 給的數字、【查到】你查到的（附來源和日期）、【推論】你自己的推論。',AA_RSC='有「族群劇本」那一行時：劇本是背景，不能推翻策略規則，也不能拿來放寬條件；只回答這檔和劇本一致或不一致、哪個象限對它最不利。',AA_REPS='EPS 預估只輸出寫明機構、日期、數字的；未具名來源不要輸出。查不到就寫查不到，不要推算。';
 const AA_RQ={exit:['先寫最不利於續抱的解讀，再寫另一面。','不建議放寬停損或延後出場；認為規則不適用時，只能引用策略原文或指出資料錯誤。',AA_REPS,'決定由我做，不用替我選「照規則賣出／不適用／不照做」。'],
- buy:['先寫最不利於買進的解讀，再寫另一面。','不建議放寬條件，也不要用「快符合了」代替符合；【不買】成立就是不買。',AA_REPS,'manual 的 ok 只能是 true（符合）、false（不符合）、null（查不到），每一筆都要附 src；App 只顯示，不會替我勾。','決定由我做。'],
- review:['先寫照規則的看法，再寫例外。','已平倉的論點不到 20 筆，不評論策略有沒有效；不提出策略修改。',AA_REPS,'決定由我做。'],
+ buy:['先寫最不利於買進的解讀，再寫另一面。','不建議放寬條件，也不要用「快符合了」代替符合；【不買】成立就是不買。',AA_REPS,'manual 的 ok 只能是 true（符合）、false（不符合）、null（查不到），每一筆都要附 src；App 只顯示，不會替我勾。',AA_RSC,'決定由我做。'],
+ review:['先寫照規則的看法，再寫例外。','已平倉的論點不到 20 筆，不評論策略有沒有效；不提出策略修改。',AA_REPS,AA_RSC,'決定由我做。'],
  fill:[AA_REPS,'每一項寫年度、共識值或單一機構；和 App 現有資料差 15% 以上的另外列出；查不到的寫查過哪裡。'],
  free:[AA_REPS,'決定由我做。'],
  pre:['只查隔夜消息有沒有改變清單上任何一項；不重算 App 的數字，不建議新的買賣。','不建議放寬停損、延後出場或取消照規則的單；規則是收盤確認、隔天開盤執行。','消息要附來源和時間（台灣時間）；查不到就寫查不到。','決定由我做。'],
- eval:['App 的判斷是照策略規則算的；策略還在測試，可以質疑資料和規則的適用前提，但不要用「快符合了」代替符合；【不買】成立就是不買，除非指出資料錯誤。','先寫最不利於買進的解讀，再寫另一面。',AA_REPS,'theses 只能是規劃中論點，只放 code、strategy、why、wrongIf、risk；停損、分批、條件由 App 算，不要輸出 stop、plan、met。','manual 的 ok 只能是 true（符合）、false（不符合）、null（查不到），每一筆都要附 src；App 只顯示，不會替我勾。','決定由我做。'],
+ eval:['App 的判斷是照策略規則算的；策略還在測試，可以質疑資料和規則的適用前提，但不要用「快符合了」代替符合；【不買】成立就是不買，除非指出資料錯誤。','先寫最不利於買進的解讀，再寫另一面。',AA_REPS,'theses 只能是規劃中論點，只放 code、strategy、why、wrongIf、risk；停損、分批、條件由 App 算，不要輸出 stop、plan、met。','manual 的 ok 只能是 true（符合）、false（不符合）、null（查不到），每一筆都要附 src；App 只顯示，不會替我勾。',AA_RSC,'決定由我做。'],
  strat:['每一項修改都要標 dir（loosen 放寬／tighten 收緊）和 basis（logic 邏輯／limit 硬限制／test 事前登記的測試），沒有依據的不要提。','放寬的修改（停損變寬、條件變鬆、上限變大）只適用之後新建的部位；大盤從高點回檔 10% 以上的期間不放寬。','不接受「用同一段歷史資料再調一次參數」當依據；要測的寫成「待回測」，不要直接改。','已平倉的論點不到 20 筆時，不用勝率判斷策略好壞。','決定由我做。']};
-const aaRules=q=>'【回答規則】\n'+[AA_R0].concat(AA_RQ[q]||AA_RQ.free).map((t,i)=>`${i+1}. ${t}`).join('\n');
+const aaRules=q=>'【回答規則】\n'+[AA_AF[q]?AA_R0.replace(/。$/,'；照【回答格式】用表格欄位標，句子裡不用再標。'):AA_R0].concat(AA_RQ[q]||AA_RQ.free).map((t,i)=>`${i+1}. ${t}`).join('\n');
+// 回答的版型（2026-12-05）：手機上好讀。只規定順序和放法，不改上面要查的內容
+const AA_AF={eval:['每檔一個小標題「代號 名稱」，下面一張表：項目｜App｜查到（來源、日期）｜差異。只列這次有查的項目。','反方：最多 3 點，每點一行，用【推論】開頭。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
+ buy:['每檔一個小標題「代號 名稱」，下面一張表：條件｜App 判斷｜查到（來源、日期）｜結果。只列 ❌、⏳、❔ 和這次有查的條件。','反方：最多 3 點，每點一行，用【推論】開頭。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
+ review:['「不照做」「不適用」逐筆一張表：日期｜論點｜原因現在還成立嗎｜來源。','違反規則：有才列，每項一行；沒有就寫「沒有」。','前瞻資料一張表：代號｜法人 EPS 預估（機構、日期）｜主題狀態｜來源。','劇本：一張表：主題｜持有代號｜最可能象限的記號｜風險格的記號（上面沒有族群劇本就省略）。']};
+const aaAnsFmt=q=>AA_AF[q]?'【回答格式】照這個順序，不要加其他段落，不寫結語：\n'+['開頭三行（照【要你做的事】最後一段）。'].concat(AA_AF[q],['最後是 ```json 區塊（照【輸出格式】）。']).map((t,i)=>`${i+1}. ${t}`).join('\n')+`\n${q=='review'?'表格以外 400 字以內':'每檔表格以外 250 字以內'}；同一個數字只寫一次。`:'';
 // 每種問題可以匯回 App 的欄位；匯入端也用同一張表檢查（ai-import.js）
 const AA_QK={exit:['review','outlook','events'],buy:['manual','outlook','events'],review:['outlook','themes','events'],fill:['outlook','themes','events'],free:['outlook','events'],strat:['strategies'],pre:['events'],eval:['theses','manual','outlook','events']};
 function aaFmt(snap){const q=AA.q,y=+TODAY.slice(0,4),CS=new Set(q=='strat'||q=='pre'?[]:aaCodes()),Ts=(S.theses||[]).filter(T=>q!='strat'&&q!='pre'&&T.status!='exit'&&(CS.has(cU(T.code))||T.id==AA.th)).map(T=>{const st=stStrat(S,T.sid);return`${T.id} ${cU(T.code)} ${T.sid} v${T.sver||(st&&st.ver)||''}`});
@@ -189,14 +195,14 @@ function aaText(){const snap=aaSnap(),q=AA.q,P=[q=='strat'?`【投資帳本｜${
  if(q=='fill'){let t=typeof ckAiText=='function'?ckAiText():'';const k=t.indexOf('最後請用');if(k>0)t=t.slice(0,k).trim();P.push(t||'目前沒有待補資料。');P.push(aaAsk());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
  P.push(aaMarket());if(q=='review')P.push(aaPortfolio());if((q=='review'||q=='free')&&!AA.nous&&typeof usAskBrief=='function'){const u=usAskBrief(AA.amt);if(u)P.push(u)}const C=aaCodes();
  if(!C.length&&q!='free')P.push('（這個範圍沒有股票）');for(const c of C)P.push(aaStock(c));
- P.push(aaAsk());P.push(aaRules(q));P.push(aaFmt(snap));return P.filter(Boolean).join('\n\n')}
+ P.push(aaAsk());P.push(aaRules(q));P.push(aaAnsFmt(q));P.push(aaFmt(snap));return P.filter(Boolean).join('\n\n')}
 
 // ---------- 畫面（在 ai-import.js 的 🤖 AI 討論面板「📋 問 AI」分頁）
 function aaInit(o){o=o||{};if(o.th&&o.rule)AA_CTX={from:'exit',th:o.th,rule:o.rule};else if(o.from=='trade'||o.from=='eval'){}else if(o.q)AA_CTX=null;const al=aaAlertCodes();let codes=o.codes?o.codes.map(cU):[];if(o.th&&!codes.length){const T=stThesis(S,o.th);if(T)codes=[cU(T.code)]}
  const q=o.q||(al.length?'exit':'review');AA=Object.assign({},AA,{q,th:o.th||'',rule:o.rule||'',sid:o.sid||'',free:'',codes,scope:q=='eval'?'pick':codes.length?(codes.length==1?'one':'pick'):q=='review'?'all':q=='exit'&&al.length?'alert':'all'})}
 window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule=''}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
 window.aaPick=(c,on)=>{AA.codes=AA.codes.filter(x=>x!=c);if(on)AA.codes.push(c);aaRender()};
-function aaRender(){const el=$('aiAsk');if(!el)return;const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
+function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
  const T=AA.th?stThesis(S,AA.th):null,x=T&&AA.rule?exRules(stStrat(S,T.sid)).find(z=>z.key==AA.rule):null;
  const scs=Object.entries(AA_SC).filter(([k])=>k!='one'||AA.codes.length==1).map(([k,v])=>`<option value="${k}" ${AA.scope==k?'selected':''}>${v}${k=='alert'?'（'+al.length+' 檔）':k=='all'?'（'+aaActive().length+' 檔）':k=='one'?'：'+nm(AA.codes[0]):''}</option>`).join('');
  el.innerHTML=`${AA_CTX&&AA_CTX.from=='trade'&&AT_DRAFT?`<div class=stal style="margin-bottom:6px">從交易表單來的（${esc(cU(AT_DRAFT.c))} ${esc(nameOf(AT_DRAFT.c))}）<button class=lk onclick="aaBackTrade()">↩ 不匯入，回到交易表單</button></div>`:''}<div class=h>按「📋 複製」後貼到任何 AI 對話（Claude、Gemini…）。AI 用「投資帳本 v1」回覆後，切到「📥 貼上回覆」匯入；匯入前都會先預覽。</div>
