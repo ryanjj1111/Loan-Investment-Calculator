@@ -86,6 +86,7 @@ body.simple .pro{display:none!important}body:not(.simple) .simp{display:none!imp
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}.hdr h2{text-align:left;margin:6px 0}.hdr .seg{margin:0;flex:0 0 auto}.hdr .seg button{font-size:12px;padding:4px 10px}
 .top{flex-wrap:wrap}.top .seg button{white-space:nowrap}.segs{display:flex;gap:6px;flex-wrap:wrap}#rngS button{min-width:34px}
 #cvi{font-size:11.5px;min-height:17px;margin:2px 0;display:flex;flex-wrap:wrap;gap:1px 6px;align-items:center;color:var(--tx2)}#cvi .x{margin-left:auto;cursor:pointer;color:var(--mut);padding:0 6px;font-size:13px}
+.secT{font-size:13px;font-weight:600;color:var(--tx2);margin:12px 4px 4px}.cdg{grid-column:1/-1}.cdg>summary{font-size:12.5px;font-weight:600;color:var(--tx2);cursor:pointer;margin:4px 0 0}.cdg>.cd{margin-top:4px}#sNow>summary{cursor:pointer}
 .lg span{cursor:pointer;white-space:nowrap;display:inline-block;user-select:none}.lg .lgh{cursor:default;margin-left:8px;color:var(--tx2)}.lg .lgh .ib{margin-left:1px}.lg span.off{opacity:.35;text-decoration:line-through}
 .verdict{background:var(--pris);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.7;margin-top:6px}
 .gs{font-size:12px;color:var(--mut);background:var(--soft2);border:1px dashed var(--line2);border-radius:6px;padding:6px;cursor:pointer;align-self:end}
@@ -264,8 +265,8 @@ details>summary{transition:color .15s}
  <div id="warn" class="bad" style="margin-top:6px;font-size:12px"></div>
 </div>
 
-<div class="tabs pro lw"><button id="tbS" onclick="tab('S')">📋 結算</button><button id="tbR" onclick="tab('R')">🛡️ 風險</button><button id="tbY" onclick="tab('Y')">📅 還款明細</button><button id="tbF" onclick="tab('F')">⚙️ 設定</button></div>
-<div class="h pro lw" style="margin:-8px 4px 0;text-align:right;line-height:1"><span class="ib" role="button" tabindex="0" data-tn="四個分頁怎麼用" data-tt="平常：📋 結算（每月或有買賣後）→ 🛡️ 風險看虧損上限；📅 還款明細看每月本金與利息；⚙️ 設定只在信貸條件或配置改變時調整。">ⓘ</span></div>
+<div class="tabs pro lw"><button id="tbF" onclick="tab('F')">⚙️ 試算</button><button id="tbR" onclick="tab('R')">🛡️ 風險</button><button id="tbY" onclick="tab('Y')">📅 還款明細</button><button id="tbS" onclick="tab('S')">📚 結算紀錄</button></div>
+<div class="h pro lw" style="margin:-8px 4px 0;text-align:right;line-height:1"><span class="ib" role="button" tabindex="0" data-tn="四個分頁怎麼用" data-tt="借錢前：⚙️ 試算填信貸條件和配置，看划不划算 → 🛡️ 風險看壞情況撐不撐得住 → 📅 還款明細看每月本金與利息。&#10;借錢後：每月 11 日起用「🗓️ 月結精靈」結算，📚 結算紀錄看歷次結果，也可以臨時結算一次；⚙️ 試算只在信貸條件或配置改變時調整。">ⓘ</span></div>
 
 <div id="pgF" class="lw">
  <div class="p" id="ctl"></div>
@@ -275,16 +276,21 @@ details>summary{transition:color .15s}
 <div id="pgY" class="lw">
  <div class="p"><b>📅 年度明細（萬元，信貸年度）</b><span class="ib" role="button" tabindex="0" data-tn="年度明細" data-tt="點一年看每個月的本金與利息。&#10;淨效益來自「最新預測」：有結算紀錄時從最新一次實際結算往後推，沒有時用目前設定從撥款日推。">ⓘ</span><div class="w"><table><thead><tr><th>年</th><th>期間</th><th>信貸月付</th><th>本金</th><th>利息</th><th>信貸餘額</th><th>比定投</th><th>比不投資</th><th>定投收益</th></tr></thead><tbody id="tb"></tbody></table></div></div>
 
- <div class="p"><b>🧾 每月剩餘本金（各月 15 日扣款後，元）</b><span class="ib" role="button" tabindex="0" data-tn="信貸本金餘額" data-tt="依「結算月份」起列 12 個月。實際數字以銀行對帳單為準，有差異請在結算區填「剩餘本金(覆寫)」。">ⓘ</span>
+ <div class="p"><b>🧾 每月剩餘本金（各月 15 日扣款後，元）</b><span class="ib" role="button" tabindex="0" data-tn="信貸本金餘額" data-tt="依「結算月份」起列 12 個月。實際數字以銀行對帳單為準，有差異請在「📚 結算紀錄 → 現在結算一次 → 修正」填「剩餘本金」。">ⓘ</span>
   <div class="w"><table><thead><tr><th>月份</th><th>已繳期數</th><th>信貸本金餘額</th></tr></thead><tbody id="liab"></tbody></table></div></div>
 </div>
 
 <div id="pgR" class="lw">
+ <div class="secT">🔔 現在要注意的</div>
  <div class="p"><b>🧯 虧損上限（停損）</b> <span class="ib" role="button" tabindex="0" data-tn="虧損上限" data-tt="設定這筆借款最多能接受虧多少。虧損＝「比不投資」為負的金額（借錢投資比「完全不借」少了多少錢）。用掉一定比例時，依下方「應對規則」①②③ 提醒；觸發後要不要買回由你自己判斷。">ⓘ</span>
   <div class="g" id="slIn"></div>
   <div class="h" id="slHint" style="margin-top:4px"></div>
   <div class="cd" id="slOut"></div>
  </div>
+ <div class="p"><b>📏 應對規則</b> <span class="ib" role="button" tabindex="0" data-tn="應對規則" data-tt="每條規則可開關、改門檻、改你自己的應對動作。「目前」用最新一次結算判斷（還沒結算時用計畫值，部分規則需結算後才能判斷）；「情境」為選定情境中第一次觸發的月份。結算頁儲存前也會列出觸發的規則。">ⓘ</span>
+  <div id="rulesEd"></div>
+  <div class="g" id="rbw" style="margin-top:6px"></div></div>
+ <div class="secT">🛟 如果發生壞事（壓力測試）</div>
  <div class="p"><b>🛡️ 壓力情境</b> <span class="ib" role="button" tabindex="0" data-tn="壓力情境" data-tt="模擬壞事發生時會怎樣：市場下跌、配息縮水、升息、收入中斷或減薪、突發支出。家庭每月現金不夠付「固定支出＋信貸月付」時，依序動用：口袋緩衝 → 帳戶現金 → 被動 → 主動 → 撥款前原有持股（＝被迫賣股，含交易成本）。從最新一次結算（沒有時從撥款日）往後推。">ⓘ</span>
   <div class="g" id="pkw"></div>
   <div class="sub">選擇情境（點選後可修改下方參數）</div><div class="chips" id="scChips"></div>
@@ -292,28 +298,30 @@ details>summary{transition:color .15s}
  </div>
  <div class="p"><b>📊 情境比較</b> <span class="ib" role="button" tabindex="0" data-tn="情境比較" data-tt="紅底欄＝目前選定的情境，也會以紅色虛線畫在上方圖表。&#10;最大回撤：帳戶總值（含撥款前原有部位）從高點的最大跌幅，括號內為真實淨資產最多少掉的金額。&#10;被迫賣股：為了付生活費與月付而賣出的股票金額。&#10;可撐月數：帳戶現金＋被動＋原有被動＋口袋緩衝 ÷（固定支出＋月付）。&#10;點表頭可以切換情境。">ⓘ</span><div class="w" style="margin-top:4px"><table class="sct" id="scT"></table></div></div>
  <div class="p"><b>🧯 安全邊際（以選定情境的其他條件計算）</b><div class="cd" id="scM"></div></div>
- <div class="p"><b>📏 應對規則</b> <span class="ib" role="button" tabindex="0" data-tn="應對規則" data-tt="每條規則可開關、改門檻、改你自己的應對動作。「目前」用最新一次結算判斷（還沒結算時用計畫值，部分規則需結算後才能判斷）；「情境」為選定情境中第一次觸發的月份。結算頁儲存前也會列出觸發的規則。">ⓘ</span>
-  <div id="rulesEd"></div>
-  <div class="g" id="rbw" style="margin-top:6px"></div></div>
 </div>
 
 <div id="pgS" class="lw">
- 
- <div class="p"><b>🎯 結算（金額單位：萬元）</b>
-  <div class="st">① 日期、現金與現價</div><div class="g" id="s1"></div>
+ <div class="p"><b>📚 結算紀錄</b> <span class="ib" role="button" tabindex="0" data-tn="結算紀錄" data-tt="結算＝把這一天的持股市值、現金、剩餘本金存成一筆紀錄：信貸圖上多一個點，「實際績效」卡片也會更新。&#10;平常每月 11 日起用「🗓️ 月結精靈」結算：會先帶你對股數、現金、配息，最後一步存結算。月中想臨時看一次，按「📋 現在結算一次」。&#10;現金和「📊 資產」頁的「更新交割帳戶餘額」是同一組，在那裡改就好。&#10;第一次結算後，「原始計畫」線就固定下來。">ⓘ</span>
+  <div id="sTop" style="margin-top:4px;font-size:13px"></div>
+  <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="msOpen()">🗓️ 開月結精靈</button><button onclick="sNowOpen()">📋 現在結算一次</button></div>
+ </div>
+ <details class="p" id="sNow"><summary><b>📋 現在結算一次</b> <span class="h">（金額單位：萬元）</span></summary>
+  <div class="st">① 日期與現金</div><div class="g" id="s1"></div>
   <div class="h" style="margin-top:4px" id="s1h"></div>
   <div class="sub">持股與現價</div><div class="h" id="sPxNote"></div>
   <details id="sAdv" style="margin-top:6px"><summary>修正（通常不用填）</summary><div class="g" id="s3"></div></details>
   <div class="st">② 結果與儲存</div>
   <div class="cd" id="sres"></div>
   <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="snap()">💾 儲存本次結算</button><button onclick="freshCur()">＋開新一期</button></div>
-  <div class="h" style="margin-top:6px">真實淨資產、Alpha 怎麼算 <span class="ib" role="button" tabindex="0" data-tn="真實淨資產與 Alpha" data-tt="真實淨資產＝(股票＋現金)−剩餘本金−累計已繳月付金−開辦費(口袋付)−淨入金−外部費用。&#10;Alpha＝真實淨資產−「沒借錢估計值」（撥款前股票×(1＋0050同期報酬)＋撥款前現金）。">ⓘ</span></div>
-  <details id="ldW" style="margin-top:8px"><summary>出入金紀錄（口袋轉入、提領、外部費用時才需要）<span class="ib" role="button" tabindex="0" data-tn="出入金紀錄" data-tt="金額單位萬元，跨期累計。入金：從口袋轉進追蹤帳戶的新資金。出金：從追蹤帳戶提領出去。外部費用：用口袋支付、與這筆投資相關的成本（例如股利所得稅、若用口袋提前還款）。">ⓘ</span></summary>
+  <div class="h" style="margin-top:6px">真實淨資產、比不投資怎麼算 <span class="ib" role="button" tabindex="0" data-tn="真實淨資產與比不投資" data-tt="真實淨資產＝(股票＋現金)−剩餘本金−累計已繳月付金−開辦費(口袋付)−淨入金−外部費用。&#10;Alpha＝真實淨資產−「沒借錢估計值」（撥款前股票×(1＋0050同期報酬)＋撥款前現金）。">ⓘ</span></div>
+ </details>
+ <div class="p"><div style="display:flex;justify-content:space-between;align-items:center"><b>歷次結算</b><button onclick="expCsv()">⬇️ 匯出 CSV</button></div>
+  <div class="w"><table><thead><tr><th>日期</th><th>被動</th><th>主動</th><th>現金</th><th>股息</th><th>剩餘本金</th><th>真實淨資產</th><th>比不投資</th><th>比定投</th><th>XIRR</th><th>被動/主動/0050</th><th>備註</th><th></th></tr></thead><tbody id="snaps"></tbody></table></div></div>
+ <div class="p">
+  <details id="ldW"><summary>出入金紀錄（口袋轉入、提領、外部費用時才需要）<span class="ib" role="button" tabindex="0" data-tn="出入金紀錄" data-tt="金額單位萬元，跨期累計。入金：從口袋轉進追蹤帳戶的新資金。出金：從追蹤帳戶提領出去。外部費用：用口袋支付、與這筆投資相關的成本（例如股利所得稅、若用口袋提前還款）。">ⓘ</span></summary>
   <div class="row r-lg h"><span>日期</span><span>類型</span><span>金額</span><span>備註</span><span></span></div>
   <div id="ledger"></div><button onclick="addRow('ledger')">＋新增一筆</button></details>
  </div>
- <div class="p"><div style="display:flex;justify-content:space-between;align-items:center"><b>📚 歷次結算</b><button onclick="expCsv()">⬇️ 匯出 CSV</button></div>
-  <div class="w"><table><thead><tr><th>日期</th><th>被動</th><th>主動</th><th>現金</th><th>股息</th><th>剩餘本金</th><th>真實淨資產</th><th>比不投資</th><th>比定投</th><th>XIRR</th><th>被動/主動/0050</th><th>備註</th><th></th></tr></thead><tbody id="snaps"></tbody></table></div></div>
 </div>
 
 <div id="pgA" class="asw">
@@ -467,15 +475,15 @@ details>summary{transition:color .15s}
 <li><b>提醒</b>（資產頁「今日 → 📅 明天要做的事」；2026-11-30 起 🧭 策略按鈕上不再顯示數字）：個股或族群超過上限、持有超過預計期間、跌破停損價、達到目標價、已出場還沒選原因、條件待確認、事件到期；每月 11 日起檢查上月營收（月營收於次月 10 日前公告）；財報公布後檢查（一般產業：第一季 5/15、第二季 8/14、第三季 11/14、年報 3/31 前）。</li></ul></details>
 
 <details class="gds" id="g5"><summary>💰 信貸（結算、風險、還款明細、設定）</summary>
-<ul><li><b>分頁</b>（2026-11-10 起）：📋 結算（每月或有買賣後）→ 🛡️ 風險（虧損上限分段、壓力情境、應對規則）→ 📅 還款明細（每年一列，點開看每個月的本金、利息、剩餘本金；回填 Excel 的本金餘額也在這裡）→ ⚙️ 設定（原本的「試算」：信貸條件、資金配置、現金流、撥款前狀態、稅費、情境；每段可收合並記住）。</li></ul>
+<ul><li><b>分頁</b>（2026-12-06 起照「借錢前 → 借錢後」排）：⚙️ 試算（信貸條件、資金配置、現金流、撥款前狀態、稅費、情境；每段可收合並記住）→ 🛡️ 風險（上面是現在要注意的：虧損上限、應對規則；下面是壓力測試：壓力情境、情境比較、安全邊際）→ 📅 還款明細（每年一列，點開看每個月的本金、利息、剩餘本金）→ 📚 結算紀錄（開月結精靈、臨時結算一次、歷次結算、出入金紀錄）。還沒結算過時打開信貸頁會停在「試算」，結算過之後停在上次看的分頁。</li></ul>
 <h3>這頁在算什麼</h3>
-<ul><li>只追蹤放信貸資金的帳戶（股票＋交割現金），回答：<b>借錢投資，比不借錢多賺還是多賠？</b>收入與固定支出只用來檢查每個月付不付得起、壓力情境下會不會被迫賣股。三個分頁：🔮 試算、🛡️ 風險、📋 結算。</li>
-<li>上方的「📋 信貸重點卡片」可以收合成一行摘要；每張卡片標題旁的 ⓘ 可以看說明。</li></ul>
+<ul><li>只追蹤放信貸資金的帳戶（股票＋交割現金），回答：<b>借錢投資，比不借錢多賺還是多賠？</b>收入與固定支出只用來檢查每個月付不付得起、壓力情境下會不會被迫賣股。</li>
+<li>上方的「📋 信貸重點卡片」可以收合成一行摘要，裡面分「🕘 現在」和「🔮 預測（到期）」兩組，各自可以收合；還沒結算過時「預測」排前面。每張卡片標題旁的 ⓘ 可以看說明。</li></ul>
 <h3>圖表：借錢投資 vs 每月定投</h3>
 <ul><li>同樣 7 年、每月同樣拿出月付金，比較三種做法——<b>借錢投資</b>：借錢一次投入、每月還款；<b>不投資</b>：不借錢，錢放著；<b>每月定投</b>：不借錢，每月定期定額（年報酬＝設定裡的「定期定額報酬率」）。</li>
 <li>圖上兩條線都是和「不投資」比：<b>借錢投資</b>線＝比不投資多賺多少；<b>每月定投</b>線＝定投收益；0 那條線就是不投資。兩條線中間塗色的部分＝<b>比定投</b>＝借錢比每月定投多賺多少。不借錢時你本來就會定期定額，所以<b>主要看比定投</b>（圖上方那一列的第一個數字），大於 0 代表借錢比慢慢投入好；借錢輸給定投時，塗色會換成警告色。</li>
 <li>虛線「原始計畫」是第一次結算前的預測，圓點是實際結算，「停損線」是虧損上限；風險分頁會多一條「壓力情境」虛線。各條線的顏色看圖下方的圖例。按住圖表左右拖動看各月數值；「1 年｜3 年｜全部」切換範圍；點圖例開關線；📌 固定讓圖表停在畫面上方。</li></ul>
-<h3>第一次設定（⚙️ 設定）</h3>
+<h3>第一次設定（⚙️ 試算）</h3>
 <ol><li><b>信貸條件</b>：金額、年期、撥款日、開辦費（預設從撥款金額扣除）；利率是依期數的時間軸，優惠期或調整就新增一列。</li>
 <li><b>資金配置</b>：保留現金、被動、主動合計等於可投入金額，🔒 鎖定的欄位不會被改動；被動 ETF 比例合計 100%，可用「📊 被動 ETF 歷史參考」帶入歷史報酬（歷史不代表未來）。</li>
 <li><b>每月現金流</b>：收入、固定支出都是時間軸，金額有變就新增一筆「從某月起」，不要改舊的。</li>
@@ -487,9 +495,10 @@ details>summary{transition:color .15s}
 <ul><li><b>虧損上限（停損）</b>：最多能虧貸款金額的幾 %（預設 20%）。虧損＝A 為負的金額（已含已付利息、開辦費、交易成本與股利稅）。<b>分段</b>（2026-11-10 依回測 v5 改）：① 用掉 50% 停止加碼 → ② 75% 主動部位減半 → ③ 100% 主動全出（被動先不動）→ ④ 150% 被動也出。<b>買回時機</b>：觸發 ②～④ 賣出後，0050 收盤站上半年線就提醒買回；買回後按「已買回，重新起算」，虧損上限從那天的狀態重新算。回測（2013～2019 每年起算的 7 年期）：舊的「用完一次全出、不買回」有 2 次最後鎖在 −60 萬；分段＋買回最差的一次和不設規則一樣。</li>
 <li><b>壓力情境</b>：輕度（跌 20%）、中度（跌 35%、配息縮水、升息 0.5、減薪 10%）、嚴重（類 2008：跌 45%、升息 1、失業 6 個月）、自訂。可調跌幅、下跌與回升月數、主動與債券倍數、升息、收入中斷、減薪、突發支出。現金不夠時依序動用：口袋緩衝 → 帳戶現金 → 被動 → 主動 → 撥款前持股（被迫賣股）。情境比較表列出最低真實淨資產、最大回撤、被迫賣股金額、何時觸及停損線等；安全邊際列出最大可承受跌幅與最長可承受收入中斷。</li>
 <li><b>應對規則</b>：虧損上限 ①②③、帳戶回撤、安全存量不足、槓桿過高、比定投連續為負、XIRR 低於信貸成本、逢低加碼時機（基準 ETF 近期高點在這裡填）、利率上升；每條都可開關、改門檻、改應對動作。再平衡容許偏離也在這裡設定。</li></ul>
-<h3>📋 結算（哪天都可以，同一個月可以多次）</h3>
-<ol><li><b>結算日期自動跟著今天</b>；要結過去的日期（例如月底）就手動改，會標「📌 固定」，按「回到今天」恢復。現金如果是在結算日之前填的，會用之後的買賣、配息推算到結算日，並在結果區提醒你照 App 今天的餘額更新。</li>
-<li>填<b>主動帳戶現金、被動帳戶現金</b>（照券商 App 的交割帳戶餘額，合計就是追蹤帳戶現金）。現價已自動帶入（要改到 📊 資產的持股明細表），被動、主動市值自動計算。</li>
+<h3>📚 結算紀錄（哪天都可以結算，同一個月可以多次）</h3>
+<ol><li><b>平常用「🗓️ 月結精靈」</b>（每月 11 日起，「📊 資產 → 今日」或「📚 結算紀錄」都能開）：依序對股數、現金、配息，最後一步存結算。月中想臨時看一次，在「📚 結算紀錄」按「📋 現在結算一次」，下面 1～5 是那裡的欄位。</li>
+<li><b>結算日期自動跟著今天</b>；要結過去的日期（例如月底）就手動改，會標「📌 固定」，按「回到今天」恢復。現金如果是在結算日之前填的，會用之後的買賣、配息推算到結算日，並在結果區提醒你照 App 今天的餘額更新。</li>
+<li><b>主動帳戶現金、被動帳戶現金</b>在「📊 資產」頁的「更新交割帳戶餘額」填（照券商 App 的交割帳戶餘額，合計就是追蹤帳戶現金），結算用的是同一組。現價已自動帶入（要改到 📊 資產的持股明細表），被動、主動市值自動計算。</li>
 <li>自動處理：還沒交割（T+2）的買賣、已除息還沒發放的股利、還沒退回的手續費折讓（選每月退回時）；有發生時結果區會列出金額。</li>
 <li>「修正（通常不用填）」：剩餘本金（以銀行為準時）、市值覆寫、本期淨買進覆寫（沒記交易時）。口袋轉入、提領、外部費用記在「出入金紀錄」。</li>
 <li>看結果（比定投、比不投資、年化報酬、被動／主動 vs 0050、再平衡、應對規則），按「💾 儲存本次結算」，圖上出現結算點。</li>
@@ -504,7 +513,7 @@ details>summary{transition:color .15s}
 <details class="gds" id="g6"><summary>🔁 固定流程</summary>
 <ul><li><b>每天盤後（約 2 分鐘）</b>：在分析對話請 AI 用「投資帳本 v1」格式輸出今天的紀錄 →「🤖 AI 討論 → 📥 貼上回覆」選檔或貼上 → 看預覽 → 確認；或直接用「＋記交易」。要不要匯出備份看匯入後的詢問。</li>
 <li><b>每週</b>：把券商 App 的庫存截圖給 AI，請它一起輸出庫存核對（check），貼上後逐檔比對股數，抓漏記或重複記。</li>
-<li><b>每月</b>：11 日起依提醒檢查上月營收（一鍵記仍成立／有疑慮）；到 💰 信貸 → 📋 結算存一期；匯出設定檔到雲端硬碟。</li>
+<li><b>每月</b>：11 日起依提醒檢查上月營收（一鍵記仍成立／有疑慮）；用「🗓️ 月結精靈」結算存一期；匯出設定檔到雲端硬碟。</li>
 <li><b>每季</b>：財報公布後依提醒檢查論點；到 🧭 策略看「主動部位有沒有贏 0050」。</li></ul></details>
 
 <details class="gds" id="g7"><summary>💾 資料與備份</summary>
@@ -533,33 +542,33 @@ details>summary{transition:color .15s}
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261206a"></script>
-<script src="data/stocks.js?v=20261206a"></script>
-<script src="js/theme.js?v=20261206a"></script>
-<script src="js/icons.js?v=20261206a"></script>
-<script src="js/tip.js?v=20261206a"></script>
-<script src="js/engine.js?v=20261206a"></script>
-<script src="js/ui.js?v=20261206a"></script>
-<script src="js/strategy-engine.js?v=20261206a"></script>
-<script src="js/asset-engine.js?v=20261206a"></script>
-<script src="js/us-engine.js?v=20261206a"></script>
-<script src="js/prices.js?v=20261206a"></script>
-<script src="js/check.js?v=20261206a"></script>
-<script src="js/outlook.js?v=20261206a"></script>
-<script src="js/strategy-ui.js?v=20261206a"></script>
-<script src="js/order.js?v=20261206a"></script>
-<script src="js/asset-ui.js?v=20261206a"></script>
-<script src="js/us-ui.js?v=20261206a"></script>
-<script src="js/eval.js?v=20261206a"></script>
-<script src="js/ai-import.js?v=20261206a"></script>
-<script src="js/ai-ask.js?v=20261206a"></script>
-<script src="js/back.js?v=20261206a"></script>
-<script src="js/watch.js?v=20261206a"></script>
-<script src="js/season.js?v=20261206a"></script>
-<script src="js/month.js?v=20261206a"></script>
-<script src="js/brief-sync.js?v=20261206a"></script>
-<script src="js/cloud.js?v=20261206a"></script>
-<script src="js/wk-cand.js?v=20261206a"></script>
-<script src="js/scen.js?v=20261206a"></script>
-<script src="js/main.js?v=20261206a"></script>
+<script src="data/etf-ref.js?v=20261206b"></script>
+<script src="data/stocks.js?v=20261206b"></script>
+<script src="js/theme.js?v=20261206b"></script>
+<script src="js/icons.js?v=20261206b"></script>
+<script src="js/tip.js?v=20261206b"></script>
+<script src="js/engine.js?v=20261206b"></script>
+<script src="js/ui.js?v=20261206b"></script>
+<script src="js/strategy-engine.js?v=20261206b"></script>
+<script src="js/asset-engine.js?v=20261206b"></script>
+<script src="js/us-engine.js?v=20261206b"></script>
+<script src="js/prices.js?v=20261206b"></script>
+<script src="js/check.js?v=20261206b"></script>
+<script src="js/outlook.js?v=20261206b"></script>
+<script src="js/strategy-ui.js?v=20261206b"></script>
+<script src="js/order.js?v=20261206b"></script>
+<script src="js/asset-ui.js?v=20261206b"></script>
+<script src="js/us-ui.js?v=20261206b"></script>
+<script src="js/eval.js?v=20261206b"></script>
+<script src="js/ai-import.js?v=20261206b"></script>
+<script src="js/ai-ask.js?v=20261206b"></script>
+<script src="js/back.js?v=20261206b"></script>
+<script src="js/watch.js?v=20261206b"></script>
+<script src="js/season.js?v=20261206b"></script>
+<script src="js/month.js?v=20261206b"></script>
+<script src="js/brief-sync.js?v=20261206b"></script>
+<script src="js/cloud.js?v=20261206b"></script>
+<script src="js/wk-cand.js?v=20261206b"></script>
+<script src="js/scen.js?v=20261206b"></script>
+<script src="js/main.js?v=20261206b"></script>
 </body></html>
