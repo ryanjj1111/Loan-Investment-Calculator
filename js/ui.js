@@ -54,6 +54,7 @@ const INFO={
  nle:'假設沒有借錢：逐檔明細時＝期初股數 × 各檔現價＋期初持股的配息＋撥款前現金；直接填總額時＝撥款前股票照同期對照基準 ETF 漲跌＋撥款前現金。Alpha 就是真實淨資產減去這個值。',
  perfP:'這次結算時點的被動、主動部位撥款以來時間加權報酬，與對照基準 ETF 同期報酬比較。'};
 const CARDS=[['health','健康燈號'],['alpha','實際績效'],['risk','距離停損線'],['cf','月現金流'],['dep','建倉進度'],['perf','被動／主動 vs 基準'],['lev','槓桿・可撐月數'],['fc','期末淨效益'],['be','划算門檻'],['early','提前清償'],['mn','最低真實淨資產']];
+const CARD_NOW=['alpha','risk','cf','dep','perf','lev'],CARD_FC=['fc','be','early','mn'];
 const LINES=[['l_plan','原始計畫','var(--c8)','dash'],['l_af','借錢投資','var(--pri)','line'],['l_b','不借、每月定投','var(--c2)','line'],['l_ao','中間塗色＝比定投多賺','var(--pri)','fill'],['l_sc','壓力情境','var(--bad)','dash'],['l_sl','停損線','var(--bad)','line'],['l_pt','實際結算','var(--tx)','dot']];
 const RULES={loss1:['虧損上限 ①','已用掉虧損上限的(%)'],loss2:['虧損上限 ②（主動減半）','已用掉虧損上限的(%)'],loss3:['虧損上限 ③（主動全出）','已用掉虧損上限的(%)'],loss4:['虧損上限 ④（被動也出）','已用掉虧損上限的(%)'],rebuy:['買回時機','基準 ETF 收盤站上幾日均線（120＝半年線）'],dd:['帳戶回撤','帳戶總值從高點回落達(%)'],cash:['安全存量不足','現金＋被動可撐月數低於(月)'],liq:['月付金保留','現金＋低風險標的可付信貸月付金的月數低於(月)'],lev:['槓桿過高','信貸餘額÷帳戶總值高於(%)'],cneg:['比定投連續為負','「比定投」連續為負達(次結算；情境以季計)'],xirr:['XIRR 低於信貸成本','連續低於信貸成本達(次結算)'],dip:['逢低加碼時機','基準 ETF 從近期高點回落達(%)'],rate:['利率上升','信貸利率達到(%)']};
 const SCF=[['市場',[['st','開始於撥款後第幾個月'],['dr','股市跌幅(%)：股票 ETF 與原有持股'],['dn','下跌期間(月)'],['rc','回升期間(月，0＝不回升)'],['ba','主動跌幅倍數'],['bb','債券 ETF 跌幅倍數'],['dc','壓力期間配息縮水(%)']]],['利率',[['ru','升息(百分點，從開始月起)']]],['收入與支出',[['il','收入中斷(月)'],['ic','減薪(%)'],['icm','減薪持續(月，0＝到期末)'],['sh','突發支出(萬，開始月一次)'],['fu','固定支出增加(元/月)']]]];
@@ -65,6 +66,8 @@ const fld=([k,l,t])=>`<label>${l}${inp(k,S[k],t||'n')}</label>`;
 // 結算的現金：主動、被動兩格，合計自動寫進「追蹤帳戶現金合計」（信貸計算用合計，數字不變）
 function cashIns(){const C=cashOf(S.cur),ph=k=>C&&C.old&&k=='ca'?` placeholder="舊資料合計 ${C.t}"`:'';const f=(k,l)=>`<label>${l}${inp('cur.'+k,S.cur[k],'o').replace('<input','<input'+ph(k))}</label>`;
  return f('ca','主動帳戶現金(萬)')+f('cp','被動帳戶現金(萬)')+(C&&C.old?`<div class=wn style="grid-column:1/-1;font-size:12px">舊資料只有現金合計 ${C.t} 萬，先全部算在主動帳戶；請分成兩格各填一次。</div>`:'')}
+// 結算用的現金＝資產頁「更新交割帳戶餘額」那兩格；這裡只顯示，不重複放輸入框
+function cashRO(){const a=num(S.cur.ca),p=num(S.cur.cp),c=num(S.cur.c),v=a==null&&p==null?(c==null?'還沒填':'合計 '+W2(c*1e4)+' 萬'):'主動 '+(a==null?'—':W2(a*1e4))+' 萬、被動 '+(p==null?'—':W2(p*1e4))+' 萬';return`<div style="grid-column:span 2;font-size:13px">帳戶現金：<b>${v}</b> <a href="#" onclick="setWs('as');return false" class=h>到資產頁修改 ›</a></div>`}
 function cashSync(){const a=num(S.cur.ca),p=num(S.cur.cp);if(a==null&&p==null){if(S.cur.ca===''&&S.cur.cp==='')S.cur.c='';return}S.cur.c=+((a||0)+(p||0)).toFixed(4)}
 const cf_=(k,l,t='o')=>`<label>${l}${inp('cur.'+k,S.cur[k],t)}</label>`;
 const del=(l,i)=>`<button onclick="delRow('${l}',${i})">✕</button>`;
@@ -101,7 +104,7 @@ function build(){
    <div class=h id=ahint style="margin-top:4px"></div>
    <div class=g style="margin-top:6px">${[['K','分批月數(含撥款月)'],['Ra','主動預期報酬(%)'],['cr','閒置現金利率(%)']].map(fld).join('')}</div>
    <div class=sub>被動 ETF（可增列；價格報酬＝淨值漲跌不含息；配息以季配估算；抵減＝適用股利 8.5% 抵減）</div><div class="row r-etf h"><span>名稱</span><span>比例%</span><span>價格報酬%</span><span>殖利率%</span><span>抵減</span><span></span></div>${S.etfs.map((e,i)=>`<div class="row r-etf">${inp('etfs.'+i+'.n',e.n,'s')}${inp('etfs.'+i+'.w',e.w)}${inp('etfs.'+i+'.p',e.p)}${inp('etfs.'+i+'.y',e.y)}<input type=checkbox data-p="etfs.${i}.c" data-t="b" ${+e.c?'checked':''}>${del('etfs',i)}</div>`).join('')}<button onclick="addRow('etfs')">＋新增 ETF</button> <span id=wsum class=h></span>${refHTML()}</details>`+
-  `<details ${dOpen("每月現金流（時間軸）",0)}><summary>每月現金流（時間軸）</summary><div class=h>每筆從該月起適用，直到下一筆為止。只用來檢查每月付不付得起信貸。</div><div class=sub>每月收入</div>${tlEd('sals','v','月實領(元)')}<div class=sub>每月固定支出（房貸、生活費、保險等合計）</div>${tlEd('livs','v','每月合計(元)')}</details>`+
+  `<details ${dOpen("每月現金流（時間軸）",1)}><summary>每月現金流（時間軸）</summary><div class=h>每筆從該月起適用，直到下一筆為止。只用來檢查每月付不付得起信貸。</div><div class=sub>每月收入</div>${tlEd('sals','v','月實領(元)')}<div class=sub>每月固定支出（房貸、生活費、保險等合計）</div>${tlEd('livs','v','每月合計(元)')}</details>`+
   `<details ${dOpen("撥款前狀態與對照基準",0)}><summary>撥款前狀態與對照基準</summary><div class=h>撥款前追蹤帳戶的持股與現金，是判斷「借錢多賺多少」的基準。</div>
    <div class=seg style="margin:6px 0"><button class="${S.initMode=='none'?'on':''}" onclick="setInitMode('none')">無（全新帳戶）</button><button class="${S.initMode=='total'?'on':''}" onclick="setInitMode('total')">直接填總額</button><button class="${S.initMode=='detail'?'on':''}" onclick="setInitMode('detail')">逐檔明細</button></div>
    ${S.initMode=='none'?`<div class=h style="margin:4px 0">信貸資金放在全新帳戶、沒有撥款前的持股與現金時選這個；借錢的效果就等於帳戶淨值。</div>`:''}
@@ -116,8 +119,8 @@ function build(){
    <div class=sub>其他</div><div class=tg>${tg('grow','原有部位成長（只影響真實淨資產底線檢查）')}</div><div class=h style="margin-top:4px">市場下跌、收入中斷等壓力測試請到「🛡️ 風險」分頁。</div></details>`+
   `<div style="margin-top:8px"><button onclick="resetPlan()">📌 以目前設定重設「原始計畫」線</button> <span class=h id=pinfo></span></div>`;
  if(op.length)document.querySelectorAll('#ctl details').forEach((d,i)=>{if(i<op.length)d.open=op[i]});
- $('s1').innerHTML=`<label>結算日期 ${S.cur.dtFix?`<span class=h>📌 固定</span> <a href="#" onclick="curToday();return false" class=h>回到今天</a>`:'<span class=h>（自動：今天）</span>'}${dIn('cur.dt',S.cur.dt,'結算日期')}</label>`+(usePx(S)?cashIns():`${cf_('x50',bmC(S)+' 價格(元)')}${cf_('p','被動部位市值(萬)')}${cf_('a','主動部位市值(萬)')}`+cashIns())+`<label style="grid-column:span 2">備註${inp('cur.note',S.cur.note,'s')}</label>`;
- {const s1T=usePx(S)?'現金照券商 App 上的交割帳戶餘額填寫；現價每個交易日收盤後自動帶入（要改到「📊 資產 → 持股明細表」），被動、主動市值自動計算（可在「修正」覆寫）。尚未交割的交易、尚未發放的股利、還沒退回的手續費折讓會自動處理。':'市值與現金照券商 App 抄；尚未交割的交易與尚未發放的股利會自動處理。建議在試算頁「撥款前狀態」改用逐檔明細，結算只要填各檔現價，借錢效果也會更準。';$('s1h').innerHTML=`<span class=h>現金與現價怎麼填</span>${tipI(s1T,'現金與現價怎麼填')}`}
+ $('s1').innerHTML=`<label>結算日期 ${S.cur.dtFix?`<span class=h>📌 固定</span> <a href="#" onclick="curToday();return false" class=h>回到今天</a>`:'<span class=h>（自動：今天）</span>'}${dIn('cur.dt',S.cur.dt,'結算日期')}</label>`+(usePx(S)?cashRO():`${cf_('x50',bmC(S)+' 價格(元)')}${cf_('p','被動部位市值(萬)')}${cf_('a','主動部位市值(萬)')}`+cashIns())+`<label style="grid-column:span 2">備註${inp('cur.note',S.cur.note,'s')}</label>`;
+ {const s1T=usePx(S)?'現金用「📊 資產」頁上方「更新交割帳戶餘額」那兩格（同一組欄位，照券商 App 的交割帳戶餘額填）；現價每個交易日收盤後自動帶入（要改到「📊 資產 → 持股明細表」），被動、主動市值自動計算（可在「修正」覆寫）。尚未交割的交易、尚未發放的股利、還沒退回的手續費折讓會自動處理。':'市值與現金照券商 App 抄；尚未交割的交易與尚未發放的股利會自動處理。建議在試算頁「撥款前狀態」改用逐檔明細，結算只要填各檔現價，借錢效果也會更準。';$('s1h').innerHTML=`<span class=h>現金與現價從哪裡來</span>${tipI(s1T,'現金與現價從哪裡來')}`}
  $('s3').innerHTML=cf_('rem','剩餘本金(萬)：以銀行為準時才填')+(usePx(S)?cf_('p','被動市值(萬)：漏填現價或有特殊部位時才填')+cf_('a','主動市值(萬)：漏填現價或有特殊部位時才填'):'')+cf_('bp','本期被動淨買進(萬)：沒記交易紀錄時才填')+cf_('ba','本期主動淨買進(萬)：沒記交易紀錄時才填');
  renderTrades();
  $('ledger').innerHTML=S.ledger.map((e,i)=>`<div class="row r-lg">${dIn('ledger.'+i+'.dt',e.dt||(e.m?e.m+'-01':''),'日期')}<select data-p="ledger.${i}.k" data-t="s">${[['in','入金'],['out','出金'],['cost','外部費用']].map(([v,t])=>`<option value=${v} ${e.k==v?'selected':''}>${t}</option>`).join('')}</select>${inp('ledger.'+i+'.a',e.a,'o')}${inp('ledger.'+i+'.n',e.n,'s')}${del('ledger',i)}</div>`).join('');
@@ -175,8 +178,8 @@ function simpleCtl(){const one=a=>a&&a.length==1;
  `<details open><summary>③ 每月與風險</summary><div class=g>${tlF('sals','每月收入(元)')}${tlF('livs','每月固定支出(元)')}${fld(['loss','虧損上限：貸款金額的(%)'])}${fld(['br','不借錢、每月定期定額的預期年報酬(%)'])}</div><div class=h id=lossH></div><div class=h style="margin-top:4px">收入與固定支出只用來檢查每月付不付得起信貸。</div></details>`}
 function sRebal(){const av=deposit(S)/1e4;let ex=(+S.Wp||0)+(+S.Wa||0)-av;if(ex>0){const r=Math.min(ex,+S.Wa||0);S.Wa=rr((+S.Wa||0)-r);ex-=r;if(ex>0)S.Wp=rr(Math.max(0,(+S.Wp||0)-ex))}S.Wc=rr(Math.max(0,av-(+S.Wp||0)-(+S.Wa||0)))}
 function applyUi(){if(typeof stApplyWs=='function')stApplyWs();document.body.classList.toggle('simple',isS());$('uiS').className=isS()?'on':'';$('uiP').className=isS()?'':'on';document.querySelectorAll('#rngS button').forEach(b=>b.className=(S.rng||'all')==b.dataset.r?'on':'');applyPin()}
-window.setUi=m=>{if(S.ui==m)return;S.ui=m;hi=null;if(m=='simple'){curT='F'}build();if(m=='simple')tab('F');else tab(ls('lct2')||'S');save()};
-window.pickUi=m=>{$('chz').style.display='none';S.ui=m;hi=null;build();tab(m=='simple'?'F':(ls('lct2')||'S'));save();if(m=='pro'&&ls('lcg')!='1')showGd()};
+window.setUi=m=>{if(S.ui==m)return;S.ui=m;hi=null;if(m=='simple'){curT='F'}build();if(m=='simple')tab('F');else tab(defTab());save()};
+window.pickUi=m=>{$('chz').style.display='none';S.ui=m;hi=null;build();tab(m=='simple'?'F':defTab());save();if(m=='pro'&&ls('lcg')!='1')showGd()};
 window.goPro=()=>{setUi('pro');tab('F');setTimeout(()=>$('ctl').scrollIntoView({behavior:'smooth',block:'start'}),60)};
 window.setRng=r=>{S.rng=r;hi=null;applyUi();save();draw()};
 window.clrHi=()=>{hi=null;draw()};
@@ -324,7 +327,12 @@ function calc(){
  {const l1=rule(S,'loss1'),l3=rule(S,'loss3');C.risk=cd('risk','距離停損線',B>0?(SL.rb<=0?'已超過虧損上限':'剩 '+W(SL.rb)+' 萬'+(SL.Y!=null?'（≈再跌 '+SL.Y.toFixed(1)+'%）':''))+'<br><small>已用 '+SL.used.toFixed(0)+'%｜上限 '+W(B)+' 萬'+(SL.Y==null?'｜尚未投入股市':'')+'<br>'+sSrc+'</small>':'未設定虧損上限',!(B>0)?'':(l3.on&&SL.used>=l3.th)||SL.rb<=0?'bad':(l1.on&&SL.used>=l1.th?'wn':'ok'))}
   const cR=rule(S,'cash');C.lev=cd('lev','槓桿・可撐月數',abc([['槓桿',lev.toFixed(1)+'%'],['可撐',(isFinite(emM)?emM.toFixed(1):'—')+' 個月']])+'<small>'+(L?'':'計畫｜')+(cR.on?'門檻 '+cR.th+' 個月':'')+'</small>',cR.on&&emM<cR.th?'bad':'');
  const setL=ss.map(o=>settle(S,o.s)).filter(Boolean),tNow=L?L.r.ts:Math.max(1,ym2t(S,TODAY.slice(0,7))),RN=ruleNow(setL,L?L.s:S.cur,emM,lev,aprE,tNow,sAf);
- $('cards').innerHTML=CARDS.filter(([k])=>k!='health'&&(!isS()||SIMPLE_CARDS.includes(k))).map(([k])=>(!hd[k]&&C[k])||'').join('');{const cs=$('cards').children;if(cs.length%2)cs[cs.length-1].style.gridColumn='span 2'}
+ if($('sTop'))$('sTop').innerHTML=L?`最近一次結算 <b>${esc(sDate(L.s))}</b>｜比定投 <b class="${L.r.ao<0?'dn':'up'}">${sg(L.r.ao)} 萬</b>｜比不投資 ${sg(L.r.af)} 萬<span class=h>｜共 ${(S.snaps||[]).length} 筆</span>`:'<span class=h>還沒有結算過。撥款、買進後，每月 11 日起用「🗓️ 月結精靈」結算（最後一步會存結算）；臨時想看可以按「📋 現在結算一次」。</span>';
+ if(isS()){$('cards').innerHTML=CARDS.filter(([k])=>k!='health'&&SIMPLE_CARDS.includes(k)).map(([k])=>(!hd[k]&&C[k])||'').join('');const cs=$('cards').children;if(cs.length%2)cs[cs.length-1].style.gridColumn='span 2'}
+ else{// 專業版分兩組：🕘 現在、🔮 預測；還沒結算過「預測」排前面。第一組預設展開，收合狀態依「有沒有結算過」分開記
+  const sf=hasSettle(),G=[['cgNow','🕘 現在',CARD_NOW],['cgFc','🔮 預測（到期）',CARD_FC]];if(!sf)G.reverse();
+  $('cards').innerHTML=G.map(([id,t,ks],gi)=>{const h=ks.map(k=>(!hd[k]&&C[k])||'').filter(Boolean);if(!h.length)return'';if(h.length%2)h[h.length-1]=h[h.length-1].replace('<div class=c>','<div class=c style="grid-column:span 2">');const key='lcd_'+id+(sf?1:0),v=ls(key),op=v==null?gi==0:v=='1';
+   return`<details class=cdg ${op?'open':''} ontoggle="ls('${key}',this.open?'1':'0');if(typeof asCardsSum=='function')asCardsSum()"><summary>${t}</summary><div class=cd>${h.join('')}</div></details>`}).join('')}
  // 健康燈號
  const red=[],yel=[];
  if(wf&&wf.base<0)red.push('有月份現金流為負');{const l3=rule(S,'loss3');if(B>0&&((l3.on&&SL.used>=l3.th)||SL.rb<=0))red.push('虧損已達上限');else if(B>0&&minA&&minA.af<=-B)red.push('預測會超過虧損上限（'+t2ym(S,minA.t)+'）')}if(RN.cash.hit)red.push('安全存量低於 '+cR.th+' 個月');
@@ -490,8 +498,11 @@ window.snap=()=>{const ce=curEff(),r=settle(S,ce);if(!r){alert('請先選結算�
  const first=!hasSettle(),c=clone(ce);delete c.h;delete c._mv;delete c._miss;delete c.dtFix;if(c._cashEst){c.cEst=c._cashEst.from;delete c._cashEst}if(usePx(S)){if(num(S.cur.p)==null)c.p_auto=1;}
  const dk=sDate(S.cur),i=S.snaps.findIndex(s=>sDate(s)==dk);if(i>=0){if(!confirm(dk+' 已有結算，要覆蓋嗎？'))return;S.snaps[i]=c}else S.snaps.push(c);
  if(first)S.plan.d=TODAY;save();calc();toast('已儲存 '+dk+' 結算',0)};
-window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=clone(s.pxs);if(s.p_auto){s.p='';s.a=''}delete s.p_auto;delete s.nleS;delete s.pxs;S.cur=Object.assign(clone(DEF.cur),s);build();upd()};
+window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=clone(s.pxs);if(s.p_auto){s.p='';s.a=''}delete s.p_auto;delete s.nleS;delete s.pxs;S.cur=Object.assign(clone(DEF.cur),s);build();upd();sNowOpen()};
 window.freshCur=()=>{S.cur=Object.assign(clone(DEF.cur),{dt:TODAY,m:TODAY.slice(0,7)});build();upd()};
+window.sNowOpen=()=>{const d=$('sNow');if(!d)return;d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),0)};
+// 打開信貸頁時停在哪個分頁：還沒結算過→試算（不停在空的結算紀錄）；結算過→上次看的分頁
+function defTab(){const v=ls('lct2');if(!hasSettle()&&(!v||v=='S'))return'F';return v||(hasSettle()?'S':'F')}
 window.tab=k=>{if(!['F','R','S','Y'].includes(k)||isS())k='F';curT=k;['F','R','S','Y'].forEach(x=>{const p=$('pg'+x),b=$('tb'+x);if(p)p.style.display=x==k?'':'none';if(b)b.className=x==k?'on':''});ls('lct2',k);calc()};
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 window.exp=()=>{dl('loan-calc-'+TODAY+'.json',JSON.stringify(S,null,1),'application/json');ls('lcx',new Date().toISOString());ls('lch',sig());ls('lcxk','file');bkUpd()};
