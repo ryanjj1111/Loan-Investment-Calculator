@@ -86,7 +86,7 @@ body.simple .pro{display:none!important}body:not(.simple) .simp{display:none!imp
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}.hdr h2{text-align:left;margin:6px 0}.hdr .seg{margin:0;flex:0 0 auto}.hdr .seg button{font-size:12px;padding:4px 10px}
 .top{flex-wrap:wrap}.top .seg button{white-space:nowrap}.segs{display:flex;gap:6px;flex-wrap:wrap}#rngS button{min-width:34px}
 #cvi{font-size:11.5px;min-height:17px;margin:2px 0;display:flex;flex-wrap:wrap;gap:1px 6px;align-items:center;color:var(--tx2)}#cvi .x{margin-left:auto;cursor:pointer;color:var(--mut);padding:0 6px;font-size:13px}
-.lg span{cursor:pointer;white-space:nowrap;display:inline-block;user-select:none}.lg span.off{opacity:.35;text-decoration:line-through}
+.lg span{cursor:pointer;white-space:nowrap;display:inline-block;user-select:none}.lg .lgh{cursor:default;margin-left:8px;color:var(--tx2)}.lg .lgh .ib{margin-left:1px}.lg span.off{opacity:.35;text-decoration:line-through}
 .verdict{background:var(--pris);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.7;margin-top:6px}
 .gs{font-size:12px;color:var(--mut);background:var(--soft2);border:1px dashed var(--line2);border-radius:6px;padding:6px;cursor:pointer;align-self:end}
 .r-in{display:grid;grid-template-columns:88px 80px 1fr 76px 84px 100px 30px;gap:3px;align-items:center;margin-bottom:3px}.r-in select,.r-in input{padding:4px;font-size:12.5px;width:100%}.r-in .w-n{font-size:12px;color:var(--tx2)}.r-in button{justify-self:end}
@@ -257,7 +257,6 @@ details>summary{transition:color .15s}
  <div class="lg" id="lg"></div>
 </div>
 <div class="p lw">
- <div class="h" style="text-align:center" id="cvh"></div>
  <div id="health"></div>
  <div class="verdict simp" id="verdict"></div>
  <details id="cardsD" class="cdd" open><summary id="cardsS">📋 信貸重點卡片</summary><div class="cd" id="cards"></div></details>
@@ -274,14 +273,14 @@ details>summary{transition:color .15s}
 </div>
 
 <div id="pgY" class="lw">
- <div class="p"><b>📅 年度明細（萬元，信貸年度）</b><span class="ib" role="button" tabindex="0" data-tn="年度明細" data-tt="點一年看每個月的本金與利息。&#10;淨效益來自「最新預測」：有結算紀錄時從最新一次實際結算往後推，沒有時用目前設定從撥款日推。">ⓘ</span><div class="w"><table><thead><tr><th>年</th><th>期間</th><th>信貸月付</th><th>本金</th><th>利息</th><th>信貸餘額</th><th>A 面額</th><th>B 定投收益</th><th>C 機會成本</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+ <div class="p"><b>📅 年度明細（萬元，信貸年度）</b><span class="ib" role="button" tabindex="0" data-tn="年度明細" data-tt="點一年看每個月的本金與利息。&#10;淨效益來自「最新預測」：有結算紀錄時從最新一次實際結算往後推，沒有時用目前設定從撥款日推。">ⓘ</span><div class="w"><table><thead><tr><th>年</th><th>期間</th><th>信貸月付</th><th>本金</th><th>利息</th><th>信貸餘額</th><th>比定投</th><th>比不投資</th><th>定投收益</th></tr></thead><tbody id="tb"></tbody></table></div></div>
 
- <div class="p"><b>🧾 回填 Excel：信貸本金餘額（各月 15 日，元）</b><span class="ib" role="button" tabindex="0" data-tn="信貸本金餘額" data-tt="依「結算月份」起列 12 個月。實際數字以銀行對帳單為準，有差異請在結算區填「剩餘本金(覆寫)」。">ⓘ</span>
+ <div class="p"><b>🧾 每月剩餘本金（各月 15 日扣款後，元）</b><span class="ib" role="button" tabindex="0" data-tn="信貸本金餘額" data-tt="依「結算月份」起列 12 個月。實際數字以銀行對帳單為準，有差異請在結算區填「剩餘本金(覆寫)」。">ⓘ</span>
   <div class="w"><table><thead><tr><th>月份</th><th>已繳期數</th><th>信貸本金餘額</th></tr></thead><tbody id="liab"></tbody></table></div></div>
 </div>
 
 <div id="pgR" class="lw">
- <div class="p"><b>🧯 虧損上限（停損）</b> <span class="ib" role="button" tabindex="0" data-tn="虧損上限" data-tt="設定這筆借款最多能接受虧多少。虧損＝A 面額為負的金額（借錢投資比「完全不借」少了多少錢）。用掉一定比例時，依下方「應對規則」①②③ 提醒；觸發後要不要買回由你自己判斷。">ⓘ</span>
+ <div class="p"><b>🧯 虧損上限（停損）</b> <span class="ib" role="button" tabindex="0" data-tn="虧損上限" data-tt="設定這筆借款最多能接受虧多少。虧損＝「比不投資」為負的金額（借錢投資比「完全不借」少了多少錢）。用掉一定比例時，依下方「應對規則」①②③ 提醒；觸發後要不要買回由你自己判斷。">ⓘ</span>
   <div class="g" id="slIn"></div>
   <div class="h" id="slHint" style="margin-top:4px"></div>
   <div class="cd" id="slOut"></div>
@@ -314,7 +313,7 @@ details>summary{transition:color .15s}
   <div id="ledger"></div><button onclick="addRow('ledger')">＋新增一筆</button></details>
  </div>
  <div class="p"><div style="display:flex;justify-content:space-between;align-items:center"><b>📚 歷次結算</b><button onclick="expCsv()">⬇️ 匯出 CSV</button></div>
-  <div class="w"><table><thead><tr><th>日期</th><th>被動</th><th>主動</th><th>現金</th><th>股息</th><th>剩餘本金</th><th>真實淨資產</th><th>Alpha面額</th><th>Alpha機會</th><th>XIRR</th><th>被動/主動/0050</th><th>備註</th><th></th></tr></thead><tbody id="snaps"></tbody></table></div></div>
+  <div class="w"><table><thead><tr><th>日期</th><th>被動</th><th>主動</th><th>現金</th><th>股息</th><th>剩餘本金</th><th>真實淨資產</th><th>比不投資</th><th>比定投</th><th>XIRR</th><th>被動/主動/0050</th><th>備註</th><th></th></tr></thead><tbody id="snaps"></tbody></table></div></div>
 </div>
 
 <div id="pgA" class="asw">
@@ -374,7 +373,7 @@ details>summary{transition:color .15s}
 <div class="simp"><h3>三個步驟</h3><ol><li><b>① 貸款</b>：金額、年期、年利率、撥款日、開辦費。</li>
 <li><b>② 投入</b>：被動、主動各投入多少（剩下的自動當保留現金）、分幾個月投入、主動預期報酬；被動 ETF 填比例與含息年報酬（股價漲幅＋配息），可增減。</li>
 <li><b>③ 每月與風險</b>：每月收入與固定支出（只用來檢查付不付得起）、最多能虧貸款的幾 %。</li></ol>
-<h3>怎麼看</h3><ul><li><b>A 面額</b>：借錢投資比「錢放著不投資」多賺多少。<b>C 機會成本</b>：比「每月定期定額」多賺多少，<b>主要看 C</b>。</li>
+<h3>怎麼看</h3><ul><li><b>比定投</b>：借錢投資比「不借錢、每月定期定額」多賺多少，<b>主要看這個</b>；圖上是兩條線中間塗色的部分。<b>比不投資</b>：比「錢放著不投資」多賺多少。</li>
 <li><b>划算門檻</b>：每年含息報酬至少要多少，借錢才比定期定額好。</li>
 <li><b>停損線</b>：A 跌到這條線，代表虧到你設定的上限（已含已付利息）。</li>
 <li>按住圖表左右拖動看各月數值；「1 年｜3 年｜全部」切換範圍；點圖例開關線。</li></ul>
@@ -472,32 +471,32 @@ details>summary{transition:color .15s}
 <h3>這頁在算什麼</h3>
 <ul><li>只追蹤放信貸資金的帳戶（股票＋交割現金），回答：<b>借錢投資，比不借錢多賺還是多賠？</b>收入與固定支出只用來檢查每個月付不付得起、壓力情境下會不會被迫賣股。三個分頁：🔮 試算、🛡️ 風險、📋 結算。</li>
 <li>上方的「📋 信貸重點卡片」可以收合成一行摘要；每張卡片標題旁的 ⓘ 可以看說明。</li></ul>
-<h3>圖表與 A／B／C 三條線</h3>
-<ul><li>同樣 7 年、每月同樣拿出月付金，比較三種做法——<b>甲</b>：借錢一次投入、每月還款；<b>乙</b>：不借錢，錢放著不投資；<b>丙</b>：不借錢，每月定期定額（年報酬＝機會成本報酬率）。</li>
-<li><b>A 面額＝甲−乙</b>（紫實線）、<b>B 定投收益＝丙−乙</b>（橘線）、<b>C 機會成本＝A−B＝甲−丙</b>（紫虛線）。不借錢時你本來就會定期定額，所以<b>主要看 C</b>，大於 0 代表借錢比慢慢投入好。</li>
-<li>灰虛線是原始計畫，綠點是實際結算，深紅實線是停損線；風險分頁會多一條紅虛線（選定的壓力情境）。按住圖表左右拖動看各月數值；「1 年｜3 年｜全部」切換範圍；點圖例開關線；📌 固定讓圖表停在畫面上方。</li></ul>
+<h3>圖表：借錢投資 vs 每月定投</h3>
+<ul><li>同樣 7 年、每月同樣拿出月付金，比較三種做法——<b>借錢投資</b>：借錢一次投入、每月還款；<b>不投資</b>：不借錢，錢放著；<b>每月定投</b>：不借錢，每月定期定額（年報酬＝設定裡的「定期定額報酬率」）。</li>
+<li>圖上兩條線都是和「不投資」比：<b>借錢投資</b>線＝比不投資多賺多少；<b>每月定投</b>線＝定投收益；0 那條線就是不投資。兩條線中間塗色的部分＝<b>比定投</b>＝借錢比每月定投多賺多少。不借錢時你本來就會定期定額，所以<b>主要看比定投</b>（圖上方那一列的第一個數字），大於 0 代表借錢比慢慢投入好；借錢輸給定投時，塗色會換成警告色。</li>
+<li>虛線「原始計畫」是第一次結算前的預測，圓點是實際結算，「停損線」是虧損上限；風險分頁會多一條「壓力情境」虛線。各條線的顏色看圖下方的圖例。按住圖表左右拖動看各月數值；「1 年｜3 年｜全部」切換範圍；點圖例開關線；📌 固定讓圖表停在畫面上方。</li></ul>
 <h3>第一次設定（⚙️ 設定）</h3>
 <ol><li><b>信貸條件</b>：金額、年期、撥款日、開辦費（預設從撥款金額扣除）；利率是依期數的時間軸，優惠期或調整就新增一列。</li>
 <li><b>資金配置</b>：保留現金、被動、主動合計等於可投入金額，🔒 鎖定的欄位不會被改動；被動 ETF 比例合計 100%，可用「📊 被動 ETF 歷史參考」帶入歷史報酬（歷史不代表未來）。</li>
 <li><b>每月現金流</b>：收入、固定支出都是時間軸，金額有變就新增一筆「從某月起」，不要改舊的。</li>
-<li><b>撥款前狀態</b>三選一：無（全新帳戶）／直接填總額／<b>逐檔明細</b>（最準：每一檔的部位、代號、股數、撥款日收盤價，選填券商成本）。另填撥款前現金、對照基準 ETF（預設 0050）、機會成本報酬率。</li>
+<li><b>撥款前狀態</b>三選一：無（全新帳戶）／直接填總額／<b>逐檔明細</b>（最準：每一檔的部位、代號、股數、撥款日收盤價，選填券商成本）。另填撥款前現金、對照基準 ETF（預設 0050）、定期定額報酬率（不借錢時月付金拿去定期定額的年報酬）。</li>
 <li><b>稅費與手續費</b>：所得稅級距、證交稅、手續費折數與最低收費（被動、主動同一家券商可勾選只填一組）。<b>折讓方式</b>：成交時直接打折，或「交易時收全額、每月退回」（填退款日，大概就好）——選每月退回時，資產頁的成本用全額手續費（和 App 一樣），信貸與策略用折讓後的實際成本，結算時還沒退回的折讓自動加回現金。</li>
 <li><b>情境</b>（預設收合）：提前清償（綁約內計違約金）、原有部位成長。</li></ol>
 <ul><li><b>原始計畫線</b>：還沒有結算紀錄前跟著設定自動更新；儲存第一次結算後凍結，可在試算頁手動重設。</li></ul>
 <h3>🛡️ 風險</h3>
 <ul><li><b>虧損上限（停損）</b>：最多能虧貸款金額的幾 %（預設 20%）。虧損＝A 為負的金額（已含已付利息、開辦費、交易成本與股利稅）。<b>分段</b>（2026-11-10 依回測 v5 改）：① 用掉 50% 停止加碼 → ② 75% 主動部位減半 → ③ 100% 主動全出（被動先不動）→ ④ 150% 被動也出。<b>買回時機</b>：觸發 ②～④ 賣出後，0050 收盤站上半年線就提醒買回；買回後按「已買回，重新起算」，虧損上限從那天的狀態重新算。回測（2013～2019 每年起算的 7 年期）：舊的「用完一次全出、不買回」有 2 次最後鎖在 −60 萬；分段＋買回最差的一次和不設規則一樣。</li>
 <li><b>壓力情境</b>：輕度（跌 20%）、中度（跌 35%、配息縮水、升息 0.5、減薪 10%）、嚴重（類 2008：跌 45%、升息 1、失業 6 個月）、自訂。可調跌幅、下跌與回升月數、主動與債券倍數、升息、收入中斷、減薪、突發支出。現金不夠時依序動用：口袋緩衝 → 帳戶現金 → 被動 → 主動 → 撥款前持股（被迫賣股）。情境比較表列出最低真實淨資產、最大回撤、被迫賣股金額、何時觸及停損線等；安全邊際列出最大可承受跌幅與最長可承受收入中斷。</li>
-<li><b>應對規則</b>：虧損上限 ①②③、帳戶回撤、安全存量不足、槓桿過高、機會成本連續為負、XIRR 低於信貸成本、逢低加碼時機（基準 ETF 近期高點在這裡填）、利率上升；每條都可開關、改門檻、改應對動作。再平衡容許偏離也在這裡設定。</li></ul>
+<li><b>應對規則</b>：虧損上限 ①②③、帳戶回撤、安全存量不足、槓桿過高、比定投連續為負、XIRR 低於信貸成本、逢低加碼時機（基準 ETF 近期高點在這裡填）、利率上升；每條都可開關、改門檻、改應對動作。再平衡容許偏離也在這裡設定。</li></ul>
 <h3>📋 結算（哪天都可以，同一個月可以多次）</h3>
 <ol><li><b>結算日期自動跟著今天</b>；要結過去的日期（例如月底）就手動改，會標「📌 固定」，按「回到今天」恢復。現金如果是在結算日之前填的，會用之後的買賣、配息推算到結算日，並在結果區提醒你照 App 今天的餘額更新。</li>
 <li>填<b>主動帳戶現金、被動帳戶現金</b>（照券商 App 的交割帳戶餘額，合計就是追蹤帳戶現金）。現價已自動帶入（要改到 📊 資產的持股明細表），被動、主動市值自動計算。</li>
 <li>自動處理：還沒交割（T+2）的買賣、已除息還沒發放的股利、還沒退回的手續費折讓（選每月退回時）；有發生時結果區會列出金額。</li>
 <li>「修正（通常不用填）」：剩餘本金（以銀行為準時）、市值覆寫、本期淨買進覆寫（沒記交易時）。口袋轉入、提領、外部費用記在「出入金紀錄」。</li>
-<li>看結果（A／B／C、年化報酬、被動／主動 vs 0050、再平衡、應對規則），按「💾 儲存本次結算」，圖上出現綠點。</li>
+<li>看結果（比定投、比不投資、年化報酬、被動／主動 vs 0050、再平衡、應對規則），按「💾 儲存本次結算」，圖上出現結算點。</li>
 <li>匯出設定檔備份。歷次結算可匯出 CSV；「回填 Excel」列出各月信貸本金餘額。</li></ol>
 <h3>怎麼看結果</h3>
-<ul><li><b>划算門檻</b>：所有部位每年含息報酬至少要多少，到期 C 才打平（紫點＝定期定額線，主要看這個）；灰點＝不投資線（A 打平）；三角形＝你的假設，在紫點右邊越遠越安全。門檻可能比信貸利率低，因為本金每月在還。</li>
-<li><b>實際績效</b>：最新結算的 A／B／C 與年化報酬（XIRR）；未滿 6 個月顯示期間報酬（短期換算成一年會被放大）。B 在初期接近 0 是正常的。</li>
+<ul><li><b>划算門檻</b>：所有部位每年含息報酬至少要多少，到期「比定投」才打平（刻度尺上的「定期定額線」，主要看這個）；「不投資線」＝「比不投資」打平；「你的假設」在定期定額線右邊越遠越安全。門檻可能比信貸利率低，因為本金每月在還。</li>
+<li><b>實際績效</b>：最新結算的比定投、比不投資、定投收益與年化報酬（XIRR）；未滿 6 個月顯示期間報酬（短期換算成一年會被放大）。定投收益在初期接近 0 是正常的。</li>
 <li><b>槓桿與安全存量</b>：信貸餘額 ÷ 帳戶總值；現金＋被動可撐幾個月的固定支出與月付。<b>提前清償比較</b>：提前還清 vs 持有到期的期末差額。</li>
 <li><b>健康燈號</b>：🔴 現金流為負、虧損達上限或預測會超過、安全存量不足；🟡 Alpha 為負、XIRR 低於信貸成本、資金配置合計不符或其他規則觸發；🟢 以上皆無。</li>
 <li>短期數字主要反映市場波動，判斷策略好壞建議看 1～2 年以上的趨勢。</li></ul></details>
@@ -521,7 +520,7 @@ details>summary{transition:color .15s}
 <ul><li><b>被動／主動部位</b>：投資方式的分類（ETF／個股），不是帳戶。</li>
 <li><b>券商成本</b>（畫面上簡稱「成本」）：撥款前持股用你填的券商 App 付出成本、手續費每月退回時用全額，用在「💼 損益總覽」，和券商 App 一致。<b>撥款後成本</b>：撥款前持股用撥款日收盤價、手續費用折讓後，用在信貸、策略、「📅 撥款後績效」。</li>
 <li><b>未實現損益</b>：市值 − 券商成本 − 預估賣出費用。有些券商 App 的報酬率用「扣股利前的成本」當分母，所以報酬率可能和 App 略有不同，損益金額會一致。</li>
-<li><b>A／B／C、划算門檻、vs 0050</b>：見「💰 信貸」與「📊 資產」。<b>年化報酬（XIRR）</b>考慮出入金時間點；未滿 6 個月顯示期間報酬。</li>
+<li><b>比定投、比不投資、划算門檻、vs 0050</b>：見「💰 信貸」與「📊 資產」。<b>年化報酬（XIRR）</b>考慮出入金時間點；未滿 6 個月顯示期間報酬。</li>
 <li><b>真實淨資產</b>＝（股票＋現金）−剩餘本金−累計已繳月付−開辦費（口袋付）−淨入金−外部費用。</li>
 <li><b>限制</b>：試算用固定報酬率，不代表未來；壓力情境是簡化模型；補充保費、股利稅以簡化方式估算（債券 ETF 配息的稅務屬性不同，建議每年用扣繳憑單校正）；盤中沒有即時價格；自動檢核只看公開資料、僅供參考，「千張大戶連 N 週上升」要累積 N+1 週的資料，「月營收創新高」是和近 3 年比較，「外資單日賣超前 5 大」是和資料庫裡已有的交易日比較。</li>
 <li><b>買進前的硬性檢查</b>（2026-11-23）：①策略有「暫停加碼」時，跌破第 1 批買價 −N% 會列在【不買】並判 ⛔；②停損價高於現價時寫「停損已觸發、還沒執行」，風險看未實現損益；③停損離現價不到 3% 時，建議股數改用策略預設停損（沒填用 15%）計算並提醒，評估、記交易、問 AI 用同一套股數，都受個股、主題、壓力虧損上限限制；④壓力虧損超過剩下的虧損額度時，所有買進 ⛔，到 75% 會提醒；信貸虧損用量到「停止加碼」門檻時停止加碼（S04 用原有資金除外）；⑤「近 3 個月法人 EPS 預估」只拿同一來源的前後兩筆比（有 FactSet 就用 FactSet），查不到就是 ⏳，月營收只當參考。</li><li><b>不照做對照</b>（策略 → 績效最下面）：每一次「不照做」和照規則在訊號日收盤賣出相比，現在差多少；停損連續幾天的不照做合併成一筆。</li><li>本工具僅供試算，非投資或稅務建議。</li></ul></details>
@@ -534,33 +533,33 @@ details>summary{transition:color .15s}
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261205a"></script>
-<script src="data/stocks.js?v=20261205a"></script>
-<script src="js/theme.js?v=20261205a"></script>
-<script src="js/icons.js?v=20261205a"></script>
-<script src="js/tip.js?v=20261205a"></script>
-<script src="js/engine.js?v=20261205a"></script>
-<script src="js/ui.js?v=20261205a"></script>
-<script src="js/strategy-engine.js?v=20261205a"></script>
-<script src="js/asset-engine.js?v=20261205a"></script>
-<script src="js/us-engine.js?v=20261205a"></script>
-<script src="js/prices.js?v=20261205a"></script>
-<script src="js/check.js?v=20261205a"></script>
-<script src="js/outlook.js?v=20261205a"></script>
-<script src="js/strategy-ui.js?v=20261205a"></script>
-<script src="js/order.js?v=20261205a"></script>
-<script src="js/asset-ui.js?v=20261205a"></script>
-<script src="js/us-ui.js?v=20261205a"></script>
-<script src="js/eval.js?v=20261205a"></script>
-<script src="js/ai-import.js?v=20261205a"></script>
-<script src="js/ai-ask.js?v=20261205a"></script>
-<script src="js/back.js?v=20261205a"></script>
-<script src="js/watch.js?v=20261205a"></script>
-<script src="js/season.js?v=20261205a"></script>
-<script src="js/month.js?v=20261205a"></script>
-<script src="js/brief-sync.js?v=20261205a"></script>
-<script src="js/cloud.js?v=20261205a"></script>
-<script src="js/wk-cand.js?v=20261205a"></script>
-<script src="js/scen.js?v=20261205a"></script>
-<script src="js/main.js?v=20261205a"></script>
+<script src="data/etf-ref.js?v=20261206a"></script>
+<script src="data/stocks.js?v=20261206a"></script>
+<script src="js/theme.js?v=20261206a"></script>
+<script src="js/icons.js?v=20261206a"></script>
+<script src="js/tip.js?v=20261206a"></script>
+<script src="js/engine.js?v=20261206a"></script>
+<script src="js/ui.js?v=20261206a"></script>
+<script src="js/strategy-engine.js?v=20261206a"></script>
+<script src="js/asset-engine.js?v=20261206a"></script>
+<script src="js/us-engine.js?v=20261206a"></script>
+<script src="js/prices.js?v=20261206a"></script>
+<script src="js/check.js?v=20261206a"></script>
+<script src="js/outlook.js?v=20261206a"></script>
+<script src="js/strategy-ui.js?v=20261206a"></script>
+<script src="js/order.js?v=20261206a"></script>
+<script src="js/asset-ui.js?v=20261206a"></script>
+<script src="js/us-ui.js?v=20261206a"></script>
+<script src="js/eval.js?v=20261206a"></script>
+<script src="js/ai-import.js?v=20261206a"></script>
+<script src="js/ai-ask.js?v=20261206a"></script>
+<script src="js/back.js?v=20261206a"></script>
+<script src="js/watch.js?v=20261206a"></script>
+<script src="js/season.js?v=20261206a"></script>
+<script src="js/month.js?v=20261206a"></script>
+<script src="js/brief-sync.js?v=20261206a"></script>
+<script src="js/cloud.js?v=20261206a"></script>
+<script src="js/wk-cand.js?v=20261206a"></script>
+<script src="js/scen.js?v=20261206a"></script>
+<script src="js/main.js?v=20261206a"></script>
 </body></html>
