@@ -34,7 +34,7 @@ const evPx=c=>{try{const P=pxNow(c);return P?P.v:null}catch(e){return null}};
 function evBuy(c,st){const px=evPx(c);if(px==null)return null;const sc=typeof stStopCalc=='function'?stStopCalc(st,c,px):null,stop=sc&&sc.v!=null?sc.v:null;
  const E=stExposure(S),pl=stPlanDef(st),f1=pl&&pl.length?(+pl[0].pct||100)/100:1,z=stBuyQty(S,c,st,px,stop,f1),all=stBuyQty(S,c,st,px,stop,1);
  const q=z?z.q:null,by=z?z.by:'',g=stGrpOf(S,c)[0],H=z?z.H:null,room=z?z.room:null,add=q?q*px:0,rg=z?z.gap:null;
- return{px,stop,stopT:sc&&sc.t,q,by,warn:z?z.warn:'',block:z?z.block:'',rwarn:z?z.rwarn:'',qAll:all&&all.q0,f1,batches:pl?pl.length:1,pct0:E.tot>0?(E.by[c]||0)/E.tot*100:0,pct1:E.tot>0?((E.by[c]||0)+add)/E.tot*100:0,cap:stCapStock(S,c),g,g0:g&&E.tot>0?(E.grp[g]||0)/E.tot*100:null,g1:g&&E.tot>0?((E.grp[g]||0)+add)/E.tot*100:null,gc:g?stCapGroup(S,g):null,dH:H&&H.q!=null&&q&&rg!=null?q*(px*rg/100)*H.q:null,room}}
+ return{px,stop,stopT:sc&&sc.t,q,by,warn:z?z.warn:'',block:z?z.block:'',rwarn:z?z.rwarn:'',qAll:all&&all.q0,f1,batches:pl?pl.length:1,pct0:E.tot>0?(E.by[c]||0)/E.tot*100:0,pct1:E.tot>0?((E.by[c]||0)+add)/E.tot*100:0,cap:stCapStock(S,c,st),g,g0:g&&E.tot>0?(E.grp[g]||0)/E.tot*100:null,g1:g&&E.tot>0?((E.grp[g]||0)+add)/E.tot*100:null,gc:g?stCapGroup(S,g,st):null,dH:H&&H.q!=null&&q&&rg!=null?q*(px*rg/100)*H.q:null,room}}
 const evOn=()=>(S.strategies||[]).filter(s=>+s.on).sort((a,b)=>evRank(a.id)-evRank(b.id)||(a.id<b.id?-1:1));
 // 策略矩陣：每個策略【選什麼】的狀態
 function evMatrix(c){return evOn().map(st=>{const r=evCheck(c,st);return{st,r,fit:!!r.sel&&r.sel.bad==0}})}
