@@ -74,4 +74,35 @@ C.push(sysCk('個股 −30% 比 0050 −12% × 1.5 多 → 不符合',{tx:88,px:
 C.push(sysCk('理由失效成立 → 不符合',{tx:88,px:85,bm:88,ry:[5,3,1,2,-1,-3]},false));
 C.push(sysCk('0050 反彈 +3%、個股 +1%：落後 2 點在容許內 → 符合',{tx:88,px:101,bm:103,ry:[5,3,1,2,1,3]},true));
 C.push(sysCk('大盤只跌 5% → 不符合',{tx:95,px:94,bm:95,ry:[5,3,1,2,1,3]},false));
+// ② 的基準改用同族群中位數（2026-12-07）：至少 5 檔有價格；不到 5 檔改比基準 ETF。虛構代號與數字
+function peerCk(name,o,want){ctx.__o=o;run(`{for(const k in CKM)delete CKM[k];const P0={'9999':100,'0050':100};for(let i=0;i<__o.peers.length;i++)P0['T'+i]=100;PXH={'2026-11-04':P0};
+ PXL={};__o.peers.forEach((v,i)=>PXL['T'+i]={v,d:'2026-11-10'});grpPeers=c=>({n:'測試族群',L:__o.peers.map((v,i)=>'T'+i)});
+ S={bm:'0050',outlook:{},trades:[],strategies:[{id:'S01',exit:'1. 理由失效：月營收年增率轉負連 2 個月，全部賣出'}],theses:[],px:{'9999':__o.px,'0050':__o.bm}};
+ CK={d:'2026-11-10',f:${JSON.stringify(F)},s:{'9999':${JSON.stringify(F)}.map(k=>({c:__o.px,ry:[5,3,1,2,1,3],rLag:0})[k]??null)},rM:'2026-10',mkt:{taiex:{c:88,hi250:100,m20:90,m60:95}}};
+ __r=exSys({id:'T1',code:'9999',sid:'S01',status:'hold',created:'2026-11-04'});delete globalThis.grpPeers;PXL=undefined}`);
+ const r=ctx.__r,got=r?[r.sys,/同族群/.test(r.bl)]:undefined,ok=JSON.stringify(got)===JSON.stringify(want);console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${JSON.stringify(want)}，得到 ${JSON.stringify(got)}｜${r&&r.txt}`}`);return ok}
+C.push(peerCk('同族群中位數 −20%、個股 −25%（0050 −5%）→ 用族群比，符合',{px:75,bm:95,peers:[78,80,80,82,85]},[true,true]));
+C.push(peerCk('同族群只有 4 檔有價格 → 改比 0050，不符合',{px:75,bm:95,peers:[78,80,82,85]},[false,false]));
+C.push(peerCk('同族群中位數 −5%、個股 −25% → 不符合',{px:75,bm:88,peers:[90,94,95,96,99,100]},[false,true]));
+// 系統性下跌停損（2026-12-07）：只套用到跟隨有填 sysStop 的版本的論點；三項都成立時停損改用均價 −N%，技術出場暫停
+function sysStopCk(name,o,want){ctx.__o=o;run(`{for(const k in CKM)delete CKM[k];PXH={'2026-11-04':{'9999':100,'0050':100}};PXL=undefined;
+ const ex='1. 理由失效：月營收年增率轉負連 2 個月，全部賣出\\n2. 趨勢轉弱：收盤跌破季線，全部賣出\\n3. 停損：跌破均價 −10%，全部賣出';
+ const v1={name:'測試',exit:ex,riskPct:'1'},v2=Object.assign({},v1,{sysStop:'20'});
+ S={bm:'0050',outlook:{},init:[],rules:[],events:[],strategies:[Object.assign({id:'S01',ver:2,hist:[{ver:1,date:'2026-10-01',reason:'初版',snap:v1},{ver:2,date:'2026-11-01',reason:'加系統性下跌停損',snap:v2}]},v2)],
+  theses:[{id:'T1',code:'9999',sid:'S01',sver:__o.sver,status:'hold',created:'2026-11-04',stop:'90'}],
+  trades:[{id:'x1',dt:'2026-11-04',k:'buy',ac:'a',n:'9999',q:1000,px:100,thesisId:'T1'}],px:{'9999':__o.px,'0050':__o.bm},pxd:{},pxa:{}};
+ CK={d:'2026-11-10',f:${JSON.stringify(F)},s:{'9999':${JSON.stringify(F)}.map(k=>({c:__o.px,ry:[5,3,1,2,1,3],rLag:0,m60:__o.px+5})[k]??null)},rM:'2026-10',mkt:{taiex:{c:__o.tx,hi250:100,m20:90,m60:95}}};
+ const A=stAlerts(S).filter(a=>a.th=='T1'&&/^(stop|exit|sys)$/.test(a.k));__r=A.map(a=>a.k+(a.sys?'@'+a.sys:'')).sort().join(',')}`);
+ const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
+C.push(sysStopCk('新版論點、系統性下跌、現價 85 → 只提醒停損改用 −20%（跌破季線、停損暫停）',{sver:2,px:85,bm:88,tx:88},'sys'));
+C.push(sysStopCk('新版論點、系統性下跌、現價 78（0050 −15%）→ 跌破均價 −20%（均價含手續費 100.14 → 80.11）',{sver:2,px:78,bm:85,tx:88},'stop@80.11'));
+C.push(sysStopCk('舊版論點（沒有 sysStop）→ 照原本停損價、跌破季線',{sver:1,px:85,bm:88,tx:88},'exit,stop'));
+C.push(sysStopCk('新版論點、大盤只跌 5%（不是系統性）→ 照原本規則',{sver:2,px:85,bm:95,tx:95},'exit,stop'));
+// 部位風險提醒用論點跟隨的版本的每筆風險（2026-12-07）：v1 每筆 5%、v2 每筆 1%；部位風險 3%
+function rkCk(name,sver,want){ctx.__v=sver;run(`{const v1={name:'測試',riskPct:'5'},v2={name:'測試',riskPct:'1'};
+ S={bm:'0050',outlook:{},init:[],rules:[],events:[],Wa:100,strategies:[Object.assign({id:'S01',ver:2,hist:[{ver:1,date:'2026-10-01',reason:'初版',snap:v1},{ver:2,date:'2026-11-01',reason:'調低每筆風險',snap:v2}]},v2)],
+  theses:[{id:'T1',code:'9999',sid:'S01',sver:__v,status:'hold',created:'2026-11-04',stop:'70'}],trades:[{id:'x1',dt:'2026-11-04',k:'buy',ac:'a',n:'9999',q:1000,px:100,thesisId:'T1'}],px:{'9999':100,'0050':100},pxd:{},pxa:{}};CK=null;
+ __r=stAlerts(S).some(a=>a.k=='risk')}`);const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
+C.push(rkCk('跟隨 v1（每筆 5%）→ 不提醒',1,false));
+C.push(rkCk('跟隨 v2（每筆 1%）→ 提醒',2,true));
 const bad=C.filter(x=>!x).length;console.log(`\n${C.length-bad}／${C.length} 通過`);if(bad)process.exit(1);
