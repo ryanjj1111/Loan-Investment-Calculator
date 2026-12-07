@@ -6,7 +6,7 @@
 const ST_CAP={stock:20,group:40};
 const ST_STATUS=[['plan','規劃中'],['hold','持有中'],['exit','已出場']];
 const ST_EXIT=[['invalid','理由失效'],['target','達到估值目標'],['stop','停損'],['timeout','超過持有期限'],['conv','轉換到其他策略'],['drop','放棄（沒買）'],['other','其他']];
-const ST_FIELDS=['name','logic','term','screen','entry','exit','holdMin','holdMax','capStock','capGroup','capStrat','stopPct','stopTech','riskPct','rr','addDays','addPx','addPxPct','addHalt'];
+const ST_FIELDS=['name','logic','term','screen','entry','exit','holdMin','holdMax','capStock','capGroup','capStrat','stopPct','stopTech','riskPct','rr','addDays','addPx','addPxPct','addHalt','sizeStop'];
 // 期別：買之前先決定打算持有多久，再選對應的策略
 const ST_TERM=[['短','短期（1～8 週）'],['中','中期（2～12 個月）'],['長','長期（1 年以上）']];
 const stTermN=k=>(ST_TERM.find(x=>x[0]==k)||['',''])[1];
@@ -129,21 +129,29 @@ function stRiskGate(S,sid){const now=Date.now();if(!ST_RG||now-ST_RG.t>800){let 
  if(!o.block&&l1&&l1.on&&use!=null&&use>=num(l1.th)){if(sid=='S04')o.warn=`信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）：停止加碼，S04 只能用原有資金`;else o.block=`停止加碼：信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）`}
  if(!o.block&&!o.warn&&r>=0.75)o.warn=`接近風險上限：壓力虧損 ${W(H.tot)}／剩下額度 ${W(H.cap)} 萬（${Math.round(r*100)}%），緩衝剩 ${W(H.cap-H.tot)} 萬`;
  return o}
-// 買進股數（2026-11-23，評估、記交易、問 AI 共用）：每筆風險算的股數 × 比例，再受個股、主題、壓力虧損剩餘額度限制
+// 買進股數（2026-11-23，評估、記交易、問 AI 共用）：每筆風險算的股數 × 比例，再受個股、主題、策略合計、【買多少】每批、壓力虧損剩餘額度限制
 // 停損離現價不到 3% 時，股數改用策略預設停損（沒填用 15%）算，避免停損太近讓股數暴增
+// 策略有填「算股數的停損距離至少 %」（sizeStop，2026-12-07）時，停損距離比它近就用它算股數；停損價本身不變
+// 上限一律把要用的策略（st）算進去：這檔還沒有論點時，也要套用這個策略的個股、主題上限（2026-12-07 修正）
 const ST_MIN_STOP=3,ST_DEF_STOP=15;
+// 【買多少】寫的每批上限：「每次加碼不超過該檔上限的 1/4」→ 個股上限 × 1/4；「每批不超過主動部位的 5%」→ 5%
+function stBatchCap(st,cap){const t=String(st&&st.entry||'');let m=t.match(/每(?:次|批)[^。；;\n]{0,8}?不超過(?:該檔|個股|這檔)?(?:的)?上限的\s*(\d+)\s*\/\s*(\d+)/);if(m&&cap&&+m[2])return cap*m[1]/m[2];
+ m=t.match(/每(?:次|批)[^。；;\n]{0,8}?不超過主動(?:部位|資本)?的\s*(\d+(?:\.\d+)?)\s*%/);return m?+m[1]:null}
 function stBuyQty(S,c,st,px,stop,frac){c=cU(c);px=num(px);if(!px||!st)return null;const E=stExposure(S);if(!(E.tot>0))return null;
  let gap=stop!=null&&stop<px?(1-stop/px)*100:null,warn='';const def=num(st.stopPct)||ST_DEF_STOP;
  if(gap==null){gap=def;warn=stop!=null&&stop>=px?`停損 ${stop} 不在現價之下，股數用預設停損 ${def}% 算`:''}
  else if(gap<ST_MIN_STOP){warn=`停損只離現價 ${gap.toFixed(1)}%，太近：股數改用預設停損 ${def}% 算`;gap=def}
  const rk=num(st.riskPct);if(!rk)return{q:null,warn:warn||'策略沒填每筆風險，算不出股數'};
- const base=E.tot*rk/100,q0=Math.floor(Math.floor(base/(px*gap/100))*(frac==null?1:frac));
- const g=stGrpOf(S,c)[0],L=[['每筆風險'+(frac!=null&&frac<1?' × 第 1 批比例':''),q0],['個股上限',Math.floor(Math.max(0,stCapStock(S,c)/100*E.tot-(E.by[c]||0))/px)]];
- if(g)L.push([`主題「${g}」上限`,Math.floor(Math.max(0,stCapGroup(S,g)/100*E.tot-(E.grp[g]||0))/px)]);
+ const ss=num(st.sizeStop),gs=ss&&gap<ss?ss:gap;
+ const base=E.tot*rk/100,q0=Math.floor(Math.floor(base/(px*gs/100))*(frac==null?1:frac)),cs=stCapStock(S,c,st);
+ const g=stGrpOf(S,c)[0],L=[['每筆風險'+(gs>gap?`（停損距離用 ${ss}% 算）`:'')+(frac!=null&&frac<1?' × 第 1 批比例':''),q0],['個股上限',Math.floor(Math.max(0,cs/100*E.tot-(E.by[c]||0))/px)]];
+ if(g)L.push([`主題「${g}」上限`,Math.floor(Math.max(0,stCapGroup(S,g,st)/100*E.tot-(E.grp[g]||0))/px)]);
+ const ca=num(st.capStrat);if(ca){const cc=new Set((S.theses||[]).filter(T=>T.sid==st.id&&T.status!='exit').map(T=>cU(T.code)));let v=0;for(const x of cc)v+=E.by[x]||0;L.push([`策略 ${st.id} 合計上限`,Math.floor(Math.max(0,ca/100*E.tot-v)/px)])}
+ const pb=stBatchCap(st,cs);if(pb)L.push(['【買多少】每批上限',Math.floor(pb/100*E.tot/px)]);
  let H=null;try{H=typeof asHeatCap=='function'?asHeatCap(S):null}catch(e){}const room=H&&H.cap!=null&&H.tot!=null?H.cap-H.tot:null;
  if(room!=null&&H.q)L.push(['壓力虧損剩餘',Math.floor(Math.max(0,room)/((px*gap/100)*H.q))]);
  const mn=L.reduce((a,b)=>b[1]<a[1]?b:a),rg=stRiskGate(S,st.id);
- return{q:rg.block?0:mn[1],by:rg.block?rg.block:mn[0],q0,gap,warn,block:rg.block||'',rwarn:rg.warn||'',H,room,g,E}}
+ return{q:rg.block?0:mn[1],by:rg.block?rg.block:mn[0],q0,gap,gs,cs,warn,block:rg.block||'',rwarn:rg.warn||'',H,room,g,E}}
 // 起算日的收盤價抓到後寫進論點，之後就固定
 function stBaseFix(S){let ch=0;for(const T of S.theses||[]){const B=stBase(S,T);if(!B||B.src!='收盤'||num(T.basePx)===B.px)continue;T.basePx=B.px;T.baseAuto=B.d+'|'+B.px;T.baseD=T.baseD||B.d;ch++}return ch}
 
@@ -186,11 +194,11 @@ function stExposure(S){const H=holdings(S).filter(o=>o.ac=='a'&&o.q>0);let mv=0;
  const grp={};for(const c in by){for(const g of stGrpOf(S,c))grp[g]=(grp[g]||0)+by[c]}
  const C=typeof cashAt=='function'?cashAt(S):null,cashA=C?Math.max(0,C.a):null,wa=(+S.Wa||0)*1e4,tot=cashA!=null?mv+cashA:Math.max(mv,wa);
  return{tot,mv,cashA,by,grp,noPx,baseSrc:cashA!=null?'市值＋主動現金':(wa>mv?'主動預算':'市值'),after:add=>cashA!=null?tot:Math.max(mv+(add||0),wa)}}
-// 上限：這檔股票有進行中的論點時，取所屬策略中最嚴格的；沒有就用預設 20% / 40%
-function stCapStock(S,c){let v=null;for(const T of S.theses||[]){if(T.status=='exit'||cU(T.code)!=c)continue;const st=stStrat(S,T.sid);if(st&&num(st.capStock)!=null)v=Math.min(v??Infinity,num(st.capStock))}return v??ST_CAP.stock}
+// 上限：這檔股票有進行中的論點時，取所屬策略中最嚴格的；買進試算再加上要用的策略（st）；都沒有就用預設 20% / 40%
+function stCapStock(S,c,st){c=cU(c);let v=st&&num(st.capStock)!=null?num(st.capStock):null;for(const T of S.theses||[]){if(T.status=='exit'||cU(T.code)!=c)continue;const st=stStrat(S,T.sid);if(st&&num(st.capStock)!=null)v=Math.min(v??Infinity,num(st.capStock))}return v??ST_CAP.stock}
 // 一檔股票屬於哪些族群：族群標籤 → 所屬主題（股票屬性）→ 族群分類的主要主題（data/groups.json，2026-11-30）→ 產業別 → 未分類
 function stGrpOf(S,c){c=cU(c);const T=((S.tags||{})[c]||[]).filter(Boolean);if(T.length)return T;const th=((S.attr||{})[c]||{}).theme;if(th)return[th];const g=typeof grpPrimOf=='function'?grpPrimOf(c):'';if(g)return[g];const i=typeof indOf=='function'?indOf(c):'';return[i||'未分類']}
-function stCapGroup(S,g){let v=null;for(const T of S.theses||[]){if(T.status=='exit')continue;if(!stGrpOf(S,T.code).includes(g))continue;const st=stStrat(S,T.sid);if(st&&num(st.capGroup)!=null)v=Math.min(v??Infinity,num(st.capGroup))}return v??ST_CAP.group}
+function stCapGroup(S,g,st){let v=st&&num(st.capGroup)!=null?num(st.capGroup):null;for(const T of S.theses||[]){if(T.status=='exit')continue;if(!stGrpOf(S,T.code).includes(g))continue;const st=stStrat(S,T.sid);if(st&&num(st.capGroup)!=null)v=Math.min(v??Infinity,num(st.capGroup))}return v??ST_CAP.group}
 
 // 檢查時點：月營收（次月 10 日前公告 → 每月 11 日起）；財報（一般產業 Q1 5/15、Q2 8/14、Q3 11/14、年報 3/31 前 → 截止日隔天起）
 function stRevDue(t){const y=+t.slice(0,4),m=+t.slice(5,7),d=+t.slice(8,10);const p=d>=11?[y,m]:(m==1?[y-1,12]:[y,m-1]);return p[0]+'-'+String(p[1]).padStart(2,'0')+'-11'}

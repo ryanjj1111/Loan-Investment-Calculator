@@ -21,6 +21,7 @@
 ```
 node tools/test/engine-test.mjs
 node tools/test/check-test.mjs
+node tools/test/size-test.mjs
 node tools/test/ai-text-test.mjs
 node tools/test/brief-sync-test.mjs
 node tools/test/cloud-test.mjs

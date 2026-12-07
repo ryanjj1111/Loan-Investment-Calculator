@@ -79,7 +79,7 @@ function aaBuyLine(c,T,st){const PN=pxNow(c),px=PN?PN.v:null;if(px==null)return'
  // 2026-11-23：和評估、記交易用同一套股數（停損太近用預設停損、受個股／主題／壓力虧損上限、風險上限擋下）
  const z=stBuyQty(S,c,st,px,stop,1),fq=AT_DRAFT&&cU(AT_DRAFT.c)==c?num(AT_DRAFT.q):null;
  if(z&&z.block&&fq==null)return`買進試算：⛔ ${z.block}，現在不能買`;const q=fq??(z?z.q:null);if(!q)return'';
- const add=q*px,cap=stCapStock(S,c),g=stGrpOf(S,c)[0],gv=g?(E.grp[g]||0):0,gc=g?stCapGroup(S,g):null,H=z&&z.H,dH=H&&H.q!=null&&z.gap!=null?q*(px*z.gap/100)*H.q:null;
+ const add=q*px,cap=stCapStock(S,c,st),g=stGrpOf(S,c)[0],gv=g?(E.grp[g]||0):0,gc=g?stCapGroup(S,g,st):null,H=z&&z.H,dH=H&&H.q!=null&&z.gap!=null?q*(px*z.gap/100)*H.q:null;
  return`買進試算（${fq!=null?'表單上的':'建議'} ${q.toLocaleString()} 股 × ${f2(px)}${stop!=null?`，停損 ${f2(stop)}`:''}${fq==null&&z?`，受限於${z.by}`:''}）：買進後這檔占主動 ${((E.by[c]||0)/E.tot*100).toFixed(1)}% → ${(((E.by[c]||0)+add)/E.tot*100).toFixed(1)}%（上限 ${cap}%）${g?`；主題「${g}」${(gv/E.tot*100).toFixed(1)}% → ${((gv+add)/E.tot*100).toFixed(1)}%（上限 ${gc}%）`:''}${dH!=null?`；壓力虧損 +${W2(dH)} 萬（目前 ${W2(H.tot)} 萬，剩下額度 ${W2(H.cap)} 萬）`:''}${z&&z.warn?`；⚠️ ${z.warn}`:''}${z&&z.block?`；⛔ ${z.block}`:z&&z.rwarn?`；⚠️ ${z.rwarn}`:''}`}
 // 月底復盤：這個月每一筆「不照做」「不適用」的原因
 function aaMonthSkips(){const d0=ckAddD(TODAY,-31),L=[];for(const T of S.theses||[])for(const x of T.exLog||[]){if(!x.d||x.d<d0||(x.k!='skip'&&x.k!='na'))continue;L.push(`- ${x.d} ${T.id} ${cU(T.code)} ${nameOf(T.code)}「${x.lb||x.key}」${EX_KN[x.k]||x.k}：${String(x.n||'（沒寫原因）').replace(/\n+/g,' ').slice(0,300)}`)}return L}
