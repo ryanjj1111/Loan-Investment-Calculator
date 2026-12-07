@@ -9,8 +9,12 @@ let PXL={},PXU='',pxBusy=0,pxErr='',IND={},HOL=null,GRPP=null;
 const indOf=c=>IND[cU(c)]||'';
 // 族群分類的主要主題（data/groups.json，週報同一套，2026-11-30）：沒填所屬主題的持股用它，不再直接退回產業別
 const grpPrimOf=c=>{if(!GRPP)return'';const t=GRPP.prim[cU(c)];return t&&GRPP.th[t]?GRPP.th[t]:''};
-// 只有台股持股裡有「沒有族群標籤、也沒填所屬主題」的才下載（檔案約 170 KB）
-const grpNeed=()=>{try{const A=S.attr||{},G=S.tags||{};return holdings(S).some(h=>h.q>0&&h.ac=='a'&&!(G[cU(h.n)]||[]).filter(Boolean).length&&!(A[cU(h.n)]||{}).theme)}catch(e){return false}};
+// 台股持股裡有「沒有族群標籤、也沒填所屬主題」的，或有持有中的論點（客觀檢查 ② 要比同族群）才下載（檔案約 170 KB）
+const grpNeed=()=>{try{const A=S.attr||{},G=S.tags||{};return(S.theses||[]).some(T=>T.status=='hold')||holdings(S).some(h=>h.q>0&&h.ac=='a'&&!(G[cU(h.n)]||[]).filter(Boolean).length&&!(A[cU(h.n)]||{}).theme)}catch(e){return false}};
+// 同族群的其他股票（客觀檢查 ② 的基準，2026-12-07）：族群分類的主要主題；沒有就用產業別；不含自己
+const GRP_BY={};
+function grpPeers(c){c=cU(c);let k='',n='',src=null;if(GRPP&&GRPP.prim[c]){k='g|'+GRPP.prim[c];n=GRPP.th[GRPP.prim[c]]||GRPP.prim[c];src=GRPP.prim}else if(IND[c]){k='i|'+IND[c];n=IND[c];src=IND}if(!k)return null;
+ if(!GRP_BY[k]){const v=k.slice(2),L=[];for(const x in src)if(src[x]==v)L.push(x);GRP_BY[k]=L}return{n,L:GRP_BY[k].filter(x=>x!=c)}}
 // 族群標籤空白時，族群自動用所屬主題、再來是產業別（stGrpOf），所以新論點不再自動寫入標籤
 function asTagDef(c){}const PXH={},pxMon=new Set();
 const pxTw=()=>new Date(Date.now()+8*36e5);
@@ -42,7 +46,7 @@ async function pxcClear(){try{const db=await pxcDB();await new Promise(ok=>{cons
 async function pxHist(){const need=new Set();const add=d=>{if(d&&/^\d{4}-\d{2}/.test(d))need.add(d.slice(0,7))};add(S.dd);for(const x of S.trades||[])if(x.k=='buy'||x.k=='sell')add(x.dt);for(const T of S.theses||[])if(+T.useInit&&num(T.basePx)==null)add(T.baseD||T.created);
  // 資產趨勢、出場條件（持有期間最高收盤）：撥款日到這個月的每個月都讀，包含曾經持有、已出清的股票
  if(S.dd&&/^\d{4}-\d{2}/.test(S.dd)){let m=S.dd.slice(0,7);const e=TODAY.slice(0,7);for(let k=0;k<36&&m<=e;k++){need.add(m);const[y,mo]=m.split('-').map(Number);m=mo==12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0')}}
- const keep=pxCodes();for(const x of S.trades||[])if(cU(x.n))keep.add(cU(x.n));if(hasInit(S))for(const r of S.init)if(cU(r.n))keep.add(cU(r.n));let got=0;const old=pxOldM();for(const m of need){if(pxMon.has(m))continue;pxMon.add(m);const c=m<old?await pxcGet(m):null,j=c||await pxGet('px/'+m+'.json');if(!j||!j.codes||!j.d)continue;if(!c&&m<old)pxcPut(m,j);
+ const keep=pxCodes();for(const x of S.trades||[])if(cU(x.n))keep.add(cU(x.n));for(const T of S.theses||[])if(T.status=='hold'){const P=grpPeers(T.code);if(P)for(const x of P.L)keep.add(x)}if(hasInit(S))for(const r of S.init)if(cU(r.n))keep.add(cU(r.n));let got=0;const old=pxOldM();for(const m of need){if(pxMon.has(m))continue;pxMon.add(m);const c=m<old?await pxcGet(m):null,j=c||await pxGet('px/'+m+'.json');if(!j||!j.codes||!j.d)continue;if(!c&&m<old)pxcPut(m,j);
   const ix=[];j.codes.forEach((c,i)=>{if(keep.has(c))ix.push([c,i])});for(const d in j.d){const a=j.d[d],o=PXH[d]||(PXH[d]={});for(const[c,i]of ix)if(a[i]!=null)o[c]=a[i]}got++}
  if(got)calc()}
 // 直接從證交所網站抓上市收盤價（網站允許網頁直接讀取）

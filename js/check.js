@@ -396,10 +396,11 @@ function exEval(T){const st=stStrat(S,T.sid);if(!st||!CK)return[];const L=exRule
   // 「或」的條件：找出是哪一段成立，提醒只寫那一段
   if(r&&r.v===true){for(const p of ckN(t).split(/,或者?/)){const P=ckParse(p);if(!P)continue;CKX=X;const o=ckRun(P,m,k);if(o&&o.v===true){hit=o.why;break}}}}}
   return Object.assign({},x,{r,hit})})}
-// 系統性下跌的三項客觀檢查（2026-11-24）：停損、出場條件觸發時顯示，只是資訊，不改任何規則。
-// 「系統性下跌模式」（三項都成立時停損怎麼處理）登記在待回測 v7，年底復盤再決定。
-// ① 加權離 250 日高點 ≤ −10%（〈策略說明與依據〉對系統性下跌的定義）
-// ② 起算後個股落後基準 ETF 不超過「基準跌幅的一半」，最少容許 5 個百分點（基準 −12% → 個股 ≥ −18%，即 1.5 倍；基準 +3% → 個股 ≥ −2%）
+// 系統性下跌的三項客觀檢查（2026-11-24）：停損、出場條件觸發時顯示。
+// 策略版本有填「系統性下跌停損」（sysStop，2026-12-07）的論點，三項都成立時停損改用均價 −N%（exSysStop）；其他論點只是資訊。
+// ① 加權離 250 日高點 ≤ −10%
+// ② 起算後個股落後基準不超過「基準跌幅的一半」，最少容許 5 個百分點（基準 −12% → 個股 ≥ −18%，即 1.5 倍；基準 +3% → 個股 ≥ −2%）
+//    基準＝同族群（族群分類的主要主題，沒有就用產業別）其他股票同期間報酬的中位數，至少 5 檔有價格；不到 5 檔用基準 ETF（2026-12-07）
 // ③ 理由失效沒有成立
 const EX_SYS={dd:-10,k:0.5,min:5};
 function exSys(T){if(!T)return null;const c=cU(T.code),bm=bmC(S),pxm=S.px||{},pc=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'%',ic=v=>v===true?'✓':v===false?'✗':'—';
@@ -407,16 +408,30 @@ function exSys(T){if(!T)return null;const c=cU(T.code),bm=bmC(S),pxm=S.px||{},pc
  // 起算：補記的論點用起算價；其他用第一批買進（沒有就用建立日）那天的收盤，和基準 ETF 同一天比
  const at=(cc,dd)=>{if(typeof PXH=='undefined'||!dd)return null;let v=null,bd='';for(const k in PXH)if(k<=dd&&k>bd&&num(PXH[k][cc])!=null){bd=k;v=num(PXH[k][cc])}return v==null?null:v*(typeof ckAdjF=='function'?ckAdjF(cc,bd):1)};
  const B=typeof stBase=='function'?stBase(S,T):null,p=typeof stPerf=='function'?stPerf(S,T):{},d=B&&B.d||T.baseD||p.first||T.created||'',p0=B&&num(B.px)!=null?num(B.px):at(c,d),px=num(pxm[c]);
- const b0=at(bm,d),b1=num(pxm[bm]),r=p0&&px!=null?(px/p0-1)*100:null,rb=b0&&b1!=null?(b1/b0-1)*100:null;
+ const r=p0&&px!=null?(px/p0-1)*100:null,PB=exPeerRet(c,d);let rb=PB?PB.v:null,bl=PB?PB.lb:bm;
+ if(rb==null){const b0=at(bm,d),b1=num(pxm[bm]);rb=b0&&b1!=null?(b1/b0-1)*100:null;bl=bm}
  // 理由失效：自動判斷的有一條成立＝成立；全部自動判斷而且都沒成立（含起算前已知）＝沒成立；有要自己判斷的＝無法確認
  const st=stStrat(S,T.sid),IL=st&&typeof CK!='undefined'&&CK?exEval(T).filter(x=>/理由失效/.test(x.lb||'')):[];
  const inv=!IL.length?null:IL.some(x=>x.r&&x.r.v===true)?true:IL.every(x=>x.r&&(x.r.v===false||x.r.pre))?false:null,nd=IL.filter(x=>x.r&&x.r.v==null&&!x.r.pre).length,mn=IL.filter(x=>!x.r).length;
  const o1=g==null?null:g<=EX_SYS.dd,o2=r==null||rb==null?null:r>=rb-Math.max(EX_SYS.min,rb<0?-rb*EX_SYS.k:0),o3=inv==null?null:!inv,O=[o1,o2,o3];
  const sys=O.includes(false)?false:O.includes(null)?null:true;
- const p1=g==null?'大盤：資料不足':`加權離一年高點 ${pc(g)} ${ic(o1)}`,p2=o2==null?`相對 ${bm}：資料不足`:`起算後 個股 ${pc(r)}、${bm} ${pc(rb)} ${ic(o2)}`;
+ const p1=g==null?'大盤：資料不足':`加權離一年高點 ${pc(g)} ${ic(o1)}`,p2=o2==null?`相對 ${bl}：資料不足`:`起算後 個股 ${pc(r)}、${bl} ${pc(rb)} ${ic(o2)}`;
  const p3=!st?'理由失效：不歸類，看論點寫的錯了的條件 —':inv===true?'理由失效成立 ✗':inv===false?'理由失效沒有成立 ✓':`理由失效：${[nd?'資料不足':'',mn?'要自己判斷':''].filter(Boolean).join('、')||'無法判斷'} —`;
- return{g,r,rb,inv,o:O,sys,d,txt:`${p1}｜${p2}｜${p3}`,res:sys===true?'符合系統性下跌':sys===false?'不符合系統性下跌':'無法完整判斷'}}
-const EX_SYS_TIP='停損或出場條件觸發時的三項客觀檢查，只是資訊，不改規則：\n① 加權離 250 日高點 ≤ −10%\n② 論點起算後，個股落後基準 ETF 不超過基準跌幅的一半，最少容許 5 個百分點（沒有比大盤跌得多太多；基準 −12% 時個股要 ≥ −18%）\n③ 理由失效沒有成立\n三項都 ✓ 才算「系統性下跌」。按「不照做」時會一起記下，年底用不照做對照表檢討這種情況該怎麼處理。';
+ return{g,r,rb,bl,inv,o:O,sys,d,txt:`${p1}｜${p2}｜${p3}`,res:sys===true?'符合系統性下跌':sys===false?'不符合系統性下跌':'無法完整判斷'}}
+const EX_SYS_TIP='停損或出場條件觸發時的三項客觀檢查：\n① 加權離 250 日高點 ≤ −10%\n② 論點起算後，個股落後同族群中位數不超過它跌幅的一半，最少容許 5 個百分點（沒有比同族群跌得多太多；同族群 −12% 時個股要 ≥ −18%）。同族群＝族群分類的主要主題，沒有就用產業別；有價格的不到 5 檔時改比基準 ETF\n③ 理由失效沒有成立\n三項都 ✓ 才算「系統性下跌」。論點跟隨的策略版本有填「系統性下跌停損」時，停損改用均價 −N%，跌破停損價、跌破均線、從高點回落的出場先暫停；其他論點只是資訊。按「不照做」時會一起記下，年底用不照做對照表檢討。';
+// ② 的基準：同族群其他股票從起算日（取那天或之前最近一個有基準 ETF 價格的交易日）到現在的報酬中位數；至少 5 檔才用
+const EX_PEER_MIN=5;
+function exPeerRet(c,d){if(!d||typeof PXH=='undefined'||typeof grpPeers!='function'||typeof PXL=='undefined')return null;const P=grpPeers(c);if(!P||!P.L.length)return null;
+ const bm=bmC(S);let bd='';for(const k in PXH)if(k<=d&&k>bd&&PXH[k][bm]!=null)bd=k;if(!bd)return null;const R=[];
+ for(const x of P.L){const v0=num(PXH[bd][x]),o=PXL[x],v1=o?num(o.v):null;if(!v0||v1==null)continue;R.push((v1/(v0*(typeof ckAdjF=='function'?ckAdjF(x,bd):1))-1)*100)}
+ if(R.length<EX_PEER_MIN)return null;R.sort((a,b)=>a-b);const n=R.length,v=n%2?R[(n-1)/2]:(R[n/2-1]+R[n/2])/2;return{v,n,lb:`同族群「${P.n}」中位數（${n} 檔）`}}
+// 系統性下跌停損（2026-12-07）：論點跟隨的策略版本有填 sysStop、三項客觀檢查都 ✓ 時，停損改用均價 −N%；
+// 停損類的出場和技術出場（跌破月線／季線／半年線、從高點回落）先暫停。只看論點跟隨的版本，所以舊論點維持原本的停損
+const EX_SUSP=x=>!/理由失效|停損/.test(x.lb||'')&&/跌破(?:月線|季線|半年線)|回落/.test(x.cond||'');
+const exSysOff=(x,SY)=>!!SY&&(/停損/.test(x.lb||'')||EX_SUSP(x));
+function exSysStop(T){if(!T||T.status!='hold'||typeof stVerSnap!='function')return null;const V=stVerSnap(S,T),pct=V?num(V.sysStop):null;if(!pct||pct<=0)return null;
+ const X=exCtx(T);if(X.avg==null)return null;const Y=exSys(T);if(!Y||Y.sys!==true)return null;return{pct,avg:X.avg,px:+(X.avg*(1-pct/100)).toFixed(2),Y}}
+const exSysTxt=SY=>`系統性下跌：停損改用 −${SY.pct}%（均價 ${f2(SY.avg)} 元 → ${f2(SY.px)} 元）；跌破停損價、跌破均線、從高點回落的出場先暫停`;
 function exSysHtml(T,cls){const X=exSys(T);if(!X)return'';return`<div class=${cls||'r3'}>🧭 客觀檢查：${esc(X.txt)} → <b>${esc(X.res)}</b>${typeof tipI=='function'?tipI(EX_SYS_TIP,'客觀檢查'):''}</div>`}
 // 出場訊號的決定（2026-11-10 起三選一）：exAck[key]＝{d,k,n}
 //   sell＝照規則賣出（記賣出時自動寫入）；na＝這條不適用（一直有效，不算進照規則比例）；skip＝不照做＋原因
@@ -449,25 +464,25 @@ const exBtns=(id,key)=>`<button class=ckmb onclick="exDecide('${id}','${key}','s
 // 個股頁、完整論點：出場條件卡
 function ckExitHtml(T,st){if(!st||T.status!='hold')return'';const L=exRules(st);if(!L.length)return'';
  if(!CK)return`<div class="asck ckc"><b>🚪 出場條件</b><div class=h>${ckErr?'讀不到自動檢核資料。':'資料讀取中…'}</div></div>`;
- const E=exEval(T),X=exCtx(T);
+ const E=exEval(T),X=exCtx(T),SY=exSysStop(T);
  const p=stPerf(S,T),rm=typeof stRmul=='function'?stRmul(T,p.ret):null;
- return`<div class="asck ckc"><b>🚪 出場條件</b> <span class=h>策略均價 ${X.avg!=null?f2(X.avg):'—'}${X.peak!=null?`｜持有期間最高 ${f2(X.peak)}`:''}${num(T.risk0)?`｜進場停損 ${f2(num(T.stop0))}（每股風險 ${f1(num(T.risk0))}%${T.rec0=='補記'?'，補記':''}）${rm!=null?`，目前 ${rm>=0?'+':''}${rm.toFixed(2)}R`:''}`:''}</span>${tipI('🔴 成立（照規則處理）\n✓ 沒有成立\n⏸ 起算前就已知、等新資料\n⏳ 資料不足\n❔ 要自己判斷','圖示')}${E.some(x=>x.r&&x.r.v===true)||(typeof stStopBroken=='function'&&stStopBroken(num(T.stop),num((S.px||{})[cU(T.code)])))?exSysHtml(T,'h'):''}${E.map(x=>{const r=x.r,ic=(exAckOf(T,x.key)||{}).k=='na'?'🚫':!r?'❔':r.v===true?'🔴':r.pre?'⏸':r.v===false?'✓':'⏳';
-  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
+ return`<div class="asck ckc"><b>🚪 出場條件</b> <span class=h>策略均價 ${X.avg!=null?f2(X.avg):'—'}${X.peak!=null?`｜持有期間最高 ${f2(X.peak)}`:''}${num(T.risk0)?`｜進場停損 ${f2(num(T.stop0))}（每股風險 ${f1(num(T.risk0))}%${T.rec0=='補記'?'，補記':''}）${rm!=null?`，目前 ${rm>=0?'+':''}${rm.toFixed(2)}R`:''}`:''}</span>${tipI('🔴 成立（照規則處理）\n✓ 沒有成立\n⏸ 起算前就已知、等新資料；或系統性下跌期間暫停\n⏳ 資料不足\n❔ 要自己判斷','圖示')}${SY||E.some(x=>x.r&&x.r.v===true)||(typeof stStopBroken=='function'&&stStopBroken(num(T.stop),num((S.px||{})[cU(T.code)])))?exSysHtml(T,'h'):''}${SY?`<div class=wn>🧭 ${esc(exSysTxt(SY))}</div>`:''}${E.map(x=>{const r=x.r,off=exSysOff(x,SY),ic=(exAckOf(T,x.key)||{}).k=='na'?'🚫':off?'⏸':!r?'❔':r.v===true?'🔴':r.pre?'⏸':r.v===false?'✓':'⏳';
+  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
   ${exTrigHtml(T)}<div class=h style="margin-top:4px">自動判斷只看公開資料與你記的交易，僅供參考，不是投資建議。</div></div>`}
 
 // ---------- 今天的觸發價：和價格有關的出場規則，今天收盤到哪個價位就成立
 // 均線用最近一次檢核資料的均線估（今天的收盤會讓均線移動一點，所以標「約」）；均價、最高點、停損價、本益比上緣是精確的
-function exTrig(T){const st=stStrat(S,T.sid),c=cU(T.code),m0=CK?ckM(c):null,m=m0&&m0.jp?null:m0,X=exCtx(T),out=[];
+function exTrig(T){const st=stStrat(S,T.sid),c=cU(T.code),m0=CK?ckM(c):null,m=m0&&m0.jp?null:m0,X=exCtx(T),out=[],SY=exSysStop(T);
  const add=(px,dir,what,act,ap)=>{if(px!=null&&isFinite(px)&&px>0)out.push({px:+px.toFixed(2),dir,what,act,ap:!!ap})};
- if(num(T.stop)!=null)add(num(T.stop),'≤','論點停損價','全部賣出');
- for(const x of exRules(st)){if((exAckOf(T,x.key)||{}).k=='na')continue;for(const p of ckN(exNorm(x.cond)).split(/,或者?/)){if(/,且/.test(p))continue;let g;
+ if(SY)add(SY.px,'≤',`系統性下跌停損（均價 −${SY.pct}%）`,'全部賣出');else if(num(T.stop)!=null)add(num(T.stop),'≤','論點停損價','全部賣出');
+ for(const x of exRules(st)){if((exAckOf(T,x.key)||{}).k=='na'||exSysOff(x,SY))continue;for(const p of ckN(exNorm(x.cond)).split(/,或者?/)){if(/,且/.test(p))continue;let g;
   if((g=p.match(/^(?:收盤價?|股價)?跌破(月線|季線|半年線)(?:[−-](\d+(?:\.\d+)?)%)?$/))&&m){const ma=m[CK_MA[g[1]][0]];if(ma!=null)add(ma*(1-(+(g[2]||0))/100),'<',`跌破${g[1]}${g[2]?' −'+g[2]+'%':''}`,x.act,1)}
   else if((g=p.match(/^(?:現價|收盤價?|股價)?跌破(?:策略)?均價[−-](\d+(?:\.\d+)?)%$/))&&X.avg!=null)add(X.avg*(1-g[1]/100),'<',`跌破均價 −${g[1]}%`,x.act)
   else if((g=p.match(/^(?:從)?(?:持有期間)?(?:的)?最高(?:點|收盤)?回落(\d+(?:\.\d+)?)%(?:時)?$/))&&X.peak!=null)add(X.peak*(1-g[1]/100),'≤',`從最高點回落 ${g[1]}%`,x.act)
   else if(/^回到前高$/.test(p)&&(X.hi0??(m&&m.hi250))!=null)add(X.hi0??m.hi250,'≥','回到前高',x.act)
   else if(/^本益比(?:回)?到(?:近)?5年(?:本益比)?區間(?:的)?上緣$/.test(p)&&m&&m.pe>0&&m.peHi5)add(m.c*m.peHi5/m.pe,'≥','本益比到 5 年上緣',x.act)
   else if(/^股價淨值比到(?:近)?10年區間(?:的)?上1\/3$/.test(p)&&m&&m.pb>0&&m.pbQ&&m.pbQ[1]>0)add(m.c*m.pbQ[1]/m.pb,'≥','股價淨值比到近 10 年區間上 1/3',x.act)}}
- const px=(pxNow(c)||{}).v??(m&&m.c),U=[];for(const o of out){if(px!=null&&(o.dir=='≥'?px>=o.px:px<=o.px)&&o.what!='論點停損價')continue;// 已經過了的觸發價不列（那條規則已經成立）
+ const px=(pxNow(c)||{}).v??(m&&m.c),U=[];for(const o of out){if(px!=null&&(o.dir=='≥'?px>=o.px:px<=o.px)&&o.what!='論點停損價'&&!/^系統性下跌停損/.test(o.what))continue;// 已經過了的觸發價不列（那條規則已經成立）
  const d=U.find(u=>(u.dir=='≥')==(o.dir=='≥')&&Math.abs(u.px/o.px-1)<0.003);if(d){if(d.what=='論點停損價'){d.what=o.what+'（＝論點停損價）';d.act=o.act;d.ap=o.ap}else if(o.what=='論點停損價')d.what+='（＝論點停損價）';else d.what+='、'+o.what;continue}U.push(o)}
  U.forEach(o=>{o.gap=px?(o.px/px-1)*100:null;o.hit=o.gap!=null&&(o.dir=='≥'?o.gap<=0:o.gap>=0)});return U.sort((a,b)=>(b.hit-a.hit)||Math.abs(a.gap??99)-Math.abs(b.gap??99))}
 function exTrigHtml(T,n){const L=exTrig(T).slice(0,n||9);if(!L.length)return'';

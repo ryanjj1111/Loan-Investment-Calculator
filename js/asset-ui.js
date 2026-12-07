@@ -357,7 +357,7 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
  for(const a of A){if(a.k!='exit'&&a.k!='stop')continue;const T=stThesis(S,a.th);if(!T)continue;const c=cU(T.code),px=pxOf(c),x=a.key?(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==a.key):null,fr=a.k=='stop'?1:(x&&x.frac!=null?x.frac:1),q=Math.floor(qOf(T)*fr);
   // 跌破停損：今天（這個計畫日）已經寫了不照做 → 不列成下單，只在下面顯示「今天已決定不照做」
   const key=a.key||'stop',ak=a.k=='stop'&&typeof exAckOf=='function'?exAckOf(T,'stop'):null,dec=ak&&ak.k=='skip'&&ak.pd&&ak.pd==D.d?ak:null;
-  act.push({a,T,c,q,px,key,fr,dec,amt:px!=null?q*px:null,lb:a.k=='stop'?`跌破停損 ${T.stop}`:(x?x.lb+'成立':'出場條件成立'),why:(String(a.t).match(/（([^（）]*)）$/)||[])[1]||'',act:a.k=='stop'?'全部賣出':(x&&x.act)||'照規則處理',prov:x?asProv(x.cond,D):false});if(q>0&&fr>0&&!dec)orders.push({side:'賣',c,q,px,why:`${T.id} ${a.k=='stop'?'跌破停損':(x&&x.lb)||'出場條件'}`,key:a.key||'stop',th:T.id})}
+  act.push({a,T,c,q,px,key,fr,dec,amt:px!=null?q*px:null,lb:a.k=='stop'?(a.sys?`系統性下跌：跌破均價停損 ${a.sys}`:`跌破停損 ${T.stop}`):(x?x.lb+'成立':'出場條件成立'),why:(String(a.t).match(/（([^（）]*)）$/)||[])[1]||'',act:a.k=='stop'?'全部賣出':(x&&x.act)||'照規則處理',prov:x?asProv(x.cond,D):false});if(q>0&&fr>0&&!dec)orders.push({side:'賣',c,q,px,why:`${T.id} ${a.k=='stop'?(a.sys?'系統性下跌停損':'跌破停損'):(x&&x.lb)||'出場條件'}`,key:a.key||'stop',th:T.id})}
  // ② 接近觸發：明天收盤碰到就會成立的價位（距現價 5% 內）
  for(const T of S.theses||[]){if(T.status!='hold')continue;const c=cU(T.code);for(const o of(typeof exTrig=='function'?exTrig(T):[])){if(o.hit||o.gap==null||Math.abs(o.gap)>5)continue;const fr=o.what=='論點停損價'?1:(typeof exFrac=='function'?exFrac(o.act||''):null),q=fr?Math.floor(qOf(T)*fr):null;near.push({T,c,o,q})}}
  near.sort((a,b)=>Math.abs(a.o.gap)-Math.abs(b.o.gap));

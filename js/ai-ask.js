@@ -44,6 +44,7 @@ function aaStock(c){const T=aaThOf(c),st=T?stStrat(S,T.sid):(AA.sid?stStrat(S,AA
  const pos=[];if(E.tot>0&&E.by[c])pos.push(`占主動資本 ${(E.by[c]/E.tot*100).toFixed(1)}%`);if(px!=null){const pd=PN.d||'',sl=pxStale(pd);pos.push(`現價 ${f2(px)}（${pd?ckMD(pd)+' ':''}${PN.auto?'收盤':'自己填的'}${sl?`；⚠️ 不是最新，最近交易日是 ${ckMD(sl)}`:''}）`)}if(avg!=null){pos.push(`策略均價 ${f2(avg)}`);if(px!=null)pos.push(`起算後損益 ${aaPct((px/avg-1)*100)}`)}
  if(stop!=null&&px!=null){if(stStopBroken(stop,px)){pos.push(`停損 ${f2(stop)}：已觸發、還沒執行（現價比停損低 ${((1-px/stop)*100).toFixed(1)}%）`);if(qty)pos.push(`停損風險：損失已經發生，看未實現損益${avg!=null?`（起算後 ${aaPct((px/avg-1)*100)}）`:''}`)}
   else{pos.push(`停損 ${f2(stop)}（距現價 ${aaPct((stop/px-1)*100)}）`);if(E.tot>0&&qty)pos.push(`停損風險占主動資本 ${(qty*(px-stop)/E.tot*100).toFixed(1)}%${st&&num(st.riskPct)!=null?'（策略每筆 '+st.riskPct+'%）':''}`)}}
+ {const SY=T&&typeof exSysStop=='function'?exSysStop(T):null;if(SY)pos.push(exSysTxt(SY)+'（策略版本的規則，三項客觀檢查都成立）')}
  const rm=T&&p&&typeof stRmul=='function'?stRmul(T,p.ret):null;if(rm!=null)pos.push(`${rm>=0?'+':''}${rm.toFixed(2)}R`);
  if(AA.amt&&qty)pos.push(`股數 ${qty.toLocaleString()}｜市值 ${W2(mv)} 萬`);
  if(pos.length)L.push(pos.join('｜'));
@@ -53,7 +54,7 @@ function aaStock(c){const T=aaThOf(c),st=T?stStrat(S,T.sid):(AA.sid?stStrat(S,AA
    let ms=r0&&r0.miss||'';if(ms&&+T.useInit===1&&/進場前/.test(ms))ms+='（補記的論點沒有買進日，這一部分不判斷）';
    const nt=ic=='✓'?'沒有成立':ic=='⏳'?'資料不足':ic=='⏸'?'起算前就已公布的資料，不算':'';
    L.push(`  ${ic} ${x.lb}：${x.cond}${x.act?' → '+x.act:''}${nt?'｜'+nt:''}${r0&&(r0.why||ms)?`\n     （${[r0.why,ms].filter(Boolean).join('；')}）`:''}${a?`\n     ［我已決定：${EX_KN[a.k]||'已處理'}${a.n?'：'+a.n:''}${a.aiV?'；當時 AI：'+a.aiV:''}，${a.d}］`:''}${AA.th==T.id&&AA.rule==x.key?'\n     ← 這次要討論的訊號':''}`)}}
-  if(q=='exit'&&typeof exSys=='function'){const Y=exSys(T);if(Y)L.push(`系統性下跌客觀檢查（只是資訊，不是規則；三項都 ✓ 才算系統性下跌）：${Y.txt} → ${Y.res}`)}
+  if(q=='exit'&&typeof exSys=='function'){const Y=exSys(T);if(Y){const V=typeof stVerSnap=='function'?stVerSnap(S,T):null,sp=V?num(V.sysStop):null;L.push(`系統性下跌客觀檢查（三項都 ✓ 才算系統性下跌；${sp?`這個論點跟隨的策略版本規定：成立時停損改用均價 −${sp}%，跌破停損價、跌破均線、從高點回落的出場暫停`:'這個論點的策略版本沒有系統性下跌的規則，只是資訊'}）：${Y.txt} → ${Y.res}`)}}
   if(q=='exit'){const tx=aaExitText(T,st);if(tx)L.push(`策略原文（${st.id} v${T.sver||st.ver}【何時賣】，規則適用與否只能引用這段）：\n${tx.split('\n').map(l=>'  '+l).join('\n')}`)}
   const G=typeof exTrig=='function'?exTrig(T).slice(0,4):[];if(G.length)L.push('收盤觸發價（均線、本益比用 '+ckMD(CK.d)+' 的檢核資料換算）：'+G.map(o=>`收盤 ${o.dir} ${o.ap?'約 ':''}${f2(o.px)}${o.gap!=null?'（距現價 '+aaPct(o.gap)+'）':''} ${o.what}`).join('；'))}
  if(st&&(q=='buy'||q=='review'||q=='free'||q=='eval')&&CK){const G=ckGroups(st,c),M=new Set((T&&T.met)||(AT_DRAFT&&AT_DRAFT.met)||[]),done=T&&T.status=='hold'&&typeof ckDone=='function'?ckDone(T).n:0;L.push(`今日條件檢核（${st.id}${done?`，已買 ${done} 批，加碼只看下一批`:''}）：`);

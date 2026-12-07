@@ -6,7 +6,7 @@
 const ST_CAP={stock:20,group:40};
 const ST_STATUS=[['plan','規劃中'],['hold','持有中'],['exit','已出場']];
 const ST_EXIT=[['invalid','理由失效'],['target','達到估值目標'],['stop','停損'],['timeout','超過持有期限'],['conv','轉換到其他策略'],['drop','放棄（沒買）'],['other','其他']];
-const ST_FIELDS=['name','logic','term','screen','entry','exit','holdMin','holdMax','capStock','capGroup','capStrat','stopPct','stopTech','riskPct','rr','addDays','addPx','addPxPct','addHalt','sizeStop'];
+const ST_FIELDS=['name','logic','term','screen','entry','exit','holdMin','holdMax','capStock','capGroup','capStrat','stopPct','stopTech','riskPct','rr','addDays','addPx','addPxPct','addHalt','sizeStop','sysStop'];
 // 期別：買之前先決定打算持有多久，再選對應的策略
 const ST_TERM=[['短','短期（1～8 週）'],['中','中期（2～12 個月）'],['長','長期（1 年以上）']];
 const stTermN=k=>(ST_TERM.find(x=>x[0]==k)||['',''])[1];
@@ -28,6 +28,8 @@ const ST_U='U',ST_U_RISK=1.5,stIsU=T=>!!T&&T.sid==ST_U,stRiskCap=T=>stIsU(T)?ST_
 const stThesis=(S,id)=>(S.theses||[]).find(t=>t.id==id)||null;
 const stStatusN=k=>k=='build'?'持有中':(ST_STATUS.find(x=>x[0]==k)||['',''])[1];
 function stNextId(list,pfx,w){let n=0;for(const x of list||[]){const m=new RegExp('^'+pfx+'(\\d+)$').exec(x.id||'');if(m)n=Math.max(n,+m[1])}return pfx+String(n+1).padStart(w,'0')}
+// 論點跟隨的策略版本的內容：跟最新版本就是策略本身，舊版本用版本紀錄的快照；找不到快照時回傳 null（新欄位不套用到舊論點）
+function stVerSnap(S,T){const st=T&&stStrat(S,T.sid);if(!st)return null;const v=+T.sver||+st.ver;if(v==+st.ver)return st;const h=(st.hist||[]).find(x=>+x.ver==v);return h&&h.snap?h.snap:null}
 function stSnapOf(st){const o={};ST_FIELDS.forEach(k=>o[k]=st[k]??'');return o}
 // 目前內容和最新一個版本的內容不同＝有尚未存成版本的修改
 function stDirty(st){const h=(st.hist||[]).slice(-1)[0];return!h||JSON.stringify(stSnapOf(h.snap))!=JSON.stringify(stSnapOf(st))}
@@ -222,8 +224,12 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
   if(!T.reviewD)A.push({k:'due',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} 是不歸類的論點，還沒有重新評估日`});else if(T.reviewD<=TODAY)A.push({k:'due',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} 重新評估日 ${T.reviewD} 到了：照你寫的重新評估條件決定續抱、歸入策略或出場`})}
  for(const T of S.theses||[]){if(T.status=='exit'||T.status=='plan')continue;const p=stPerf(S,T),st=stStrat(S,T.sid),c=cU(T.code),since=p.first||T.created||TODAY;
   const mo=num(T.expectM)??(st?num(st.holdMax):null);if(p.first&&mo){const due=addMon(p.first,mo);if(TODAY>due)A.push({k:'due',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} 已持有 ${(dDays(p.first,TODAY)/30.44).toFixed(1)} 個月，超過預計 ${mo} 個月`})}
-  if(p.px!=null&&num(T.stop)!=null&&p.px<=num(T.stop))A.push({k:'stop',lv:'bad',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已跌破停損價 ${T.stop}`});
-  if(T.status=='hold'&&typeof exEval=='function'){const sh=p.px!=null&&num(T.stop)!=null&&p.px<=num(T.stop);for(const x of exEval(T)){if(!x.r||x.r.v!==true||(T.exAck||{})[x.key])continue;if(/停損/.test(x.lb)&&sh)continue;
+  // 系統性下跌停損（2026-12-07）：論點跟隨的策略版本有填、三項客觀檢查都成立時，停損改用均價 −N%，停損類和技術出場先暫停
+  const sh=p.px!=null&&num(T.stop)!=null&&p.px<=num(T.stop),SY=typeof exSysStop=='function'?exSysStop(T):null,EV=T.status=='hold'&&typeof exEval=='function'?exEval(T):[];
+  if(SY){if(p.px!=null&&p.px<=SY.px)A.push({k:'stop',lv:'bad',th:T.id,sys:SY.px,t:`${T.id} ${nm(c)} 系統性下跌：現價 ${p.px} 已跌破均價 −${SY.pct}%（${SY.px}）`});
+   else if(sh||EV.some(x=>x.r&&x.r.v===true&&exSysOff(x,SY)))A.push({k:'sys',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} ${exSysTxt(SY)}`})}
+  else if(sh)A.push({k:'stop',lv:'bad',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已跌破停損價 ${T.stop}`});
+  if(T.status=='hold'){for(const x of EV){if(!x.r||x.r.v!==true||(T.exAck||{})[x.key])continue;if(/停損/.test(x.lb)&&(sh||SY))continue;if(SY&&exSysOff(x,SY))continue;
    const w=String(x.hit||x.r.why||'').split('；')[0];A.push({k:'exit',lv:x.frac===1?'bad':'wn',th:T.id,key:x.key,t:`${T.id} ${nm(c)}：${x.lb||'出場條件'}成立 → ${x.act||'照規則處理'}${w?'（'+(w.length>36?w.slice(0,36)+'…':w)+'）':''}`})}}
   if(p.px!=null&&num(T.tgtPx)!=null&&p.px>=num(T.tgtPx))A.push({k:'tgt',lv:'ok',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已達目標價 ${T.tgtPx}`});
 
