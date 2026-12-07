@@ -24,7 +24,7 @@ function stSeed(S,force){if(!force&&(S.stSeed||(S.strategies||[]).length||(S.the
 const stStrat=(S,id)=>(S.strategies||[]).find(s=>s.id==id)||null;
 // 不歸類（2026-11-12）：撥款前持股進不了任何策略時，不硬套策略。沒有策略的出場規則，只有論點停損價和重新評估日（reviewD）；
 // 不算策略績效；每筆風險上限用 ST_U_RISK。標成不歸類的論點仍然要有停損價（提醒列會催）
-const ST_U='U',ST_U_RISK=1.5,stIsU=T=>!!T&&T.sid==ST_U,stRiskCap=T=>stIsU(T)?ST_U_RISK:num((stStrat(S,T.sid)||{}).riskPct),stSidN=T=>stIsU(T)?'不歸類':(T&&T.sid)||'未指定';
+const ST_U='U',ST_U_RISK=1.5,stIsU=T=>!!T&&T.sid==ST_U,stRiskCap=T=>stIsU(T)?ST_U_RISK:num((stVerSnap(S,T)||stStrat(S,T.sid)||{}).riskPct),stSidN=T=>stIsU(T)?'不歸類':(T&&T.sid)||'未指定';
 const stThesis=(S,id)=>(S.theses||[]).find(t=>t.id==id)||null;
 const stStatusN=k=>k=='build'?'持有中':(ST_STATUS.find(x=>x[0]==k)||['',''])[1];
 function stNextId(list,pfx,w){let n=0;for(const x of list||[]){const m=new RegExp('^'+pfx+'(\\d+)$').exec(x.id||'');if(m)n=Math.max(n,+m[1])}return pfx+String(n+1).padStart(w,'0')}
@@ -215,6 +215,7 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
  for(const g of stDups(S))A.push({k:'dup',lv:'bad',c:g.c,th:g.L[0].id,t:`${nm(g.c)} 有 ${g.L.length} 個沒出場的論點（${g.L.map(T=>`${T.id} ${T.sid||'未指定'}，停損 ${T.stop||'—'}`).join('；')}）；同一檔同時間只能有一個`});
  const rd=stRevDue(TODAY),fd=stFinDue(TODAY);
  // 部位風險（現在的價格到停損）超過每筆上限的 1.5 倍就提醒減碼（只提醒）；起算後漲上去的部位停損沒跟著動，風險會變大
+ // 每筆上限用論點跟隨的策略版本（2026-12-07）：策略改版調整每筆風險時，跟隨舊版本的論點（例如撥款前持股的補記論點）維持舊上限
  if(E.tot>0)for(const T of S.theses||[]){if(T.status!='hold')continue;const cap=stRiskCap(T),stp=num(T.stop),p=stPerf(S,T);if(!cap||stp==null||p.px==null||!(p.q>0)||stp>=p.px)continue;
   const rk=p.q*(p.px-stp)/E.tot*100;if(rk>cap*1.5){const ok=Math.floor(cap/100*E.tot/(p.px-stp));A.push({k:'risk',lv:'wn',th:T.id,t:`${T.id} ${nm(cU(T.code))} 部位風險 ${rk.toFixed(1)}%（${stSidN(T)} 每筆 ${cap}%，超過 1.5 倍）・建議約 ${ok.toLocaleString()} 股（現 ${Math.round(p.q).toLocaleString()}）`})}}
  // 規劃中 60 天沒有動作（2026-11-13）：繼續等，或到 🔍 評估 放棄

@@ -98,4 +98,11 @@ C.push(sysStopCk('新版論點、系統性下跌、現價 85 → 只提醒停損
 C.push(sysStopCk('新版論點、系統性下跌、現價 78（0050 −15%）→ 跌破均價 −20%（均價含手續費 100.14 → 80.11）',{sver:2,px:78,bm:85,tx:88},'stop@80.11'));
 C.push(sysStopCk('舊版論點（沒有 sysStop）→ 照原本停損價、跌破季線',{sver:1,px:85,bm:88,tx:88},'exit,stop'));
 C.push(sysStopCk('新版論點、大盤只跌 5%（不是系統性）→ 照原本規則',{sver:2,px:85,bm:95,tx:95},'exit,stop'));
+// 部位風險提醒用論點跟隨的版本的每筆風險（2026-12-07）：v1 每筆 5%、v2 每筆 1%；部位風險 3%
+function rkCk(name,sver,want){ctx.__v=sver;run(`{const v1={name:'測試',riskPct:'5'},v2={name:'測試',riskPct:'1'};
+ S={bm:'0050',outlook:{},init:[],rules:[],events:[],Wa:100,strategies:[Object.assign({id:'S01',ver:2,hist:[{ver:1,date:'2026-10-01',reason:'初版',snap:v1},{ver:2,date:'2026-11-01',reason:'調低每筆風險',snap:v2}]},v2)],
+  theses:[{id:'T1',code:'9999',sid:'S01',sver:__v,status:'hold',created:'2026-11-04',stop:'70'}],trades:[{id:'x1',dt:'2026-11-04',k:'buy',ac:'a',n:'9999',q:1000,px:100,thesisId:'T1'}],px:{'9999':100,'0050':100},pxd:{},pxa:{}};CK=null;
+ __r=stAlerts(S).some(a=>a.k=='risk')}`);const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
+C.push(rkCk('跟隨 v1（每筆 5%）→ 不提醒',1,false));
+C.push(rkCk('跟隨 v2（每筆 1%）→ 提醒',2,true));
 const bad=C.filter(x=>!x).length;console.log(`\n${C.length-bad}／${C.length} 通過`);if(bad)process.exit(1);
