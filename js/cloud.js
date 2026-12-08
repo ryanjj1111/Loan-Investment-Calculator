@@ -7,6 +7,8 @@
 // 存在 repo 的 app-backup 分支（不動 main、不會觸發排程）；內容有變才傳：停手 20 秒後上傳、兩次至少隔 10 分鐘。
 // 2026-12-04：打開 App（或切回 App）時有還沒備份的修改就在前景馬上傳；離開 App 時的補傳如果被手機暫停（背景連不上網路），不算失敗，回到 App 再傳。
 // 兩台裝置：上傳時比對雲端版本，被另一台更新過就不覆蓋，改成提醒你選「還原雲端那份」或「用這台覆蓋」。
+// 2026-12-08：每個瀏覽器有隨機的裝置編號（明碼放在備份檔的 dev）。版本對不上、但雲端那份是這台自己傳的
+// （上傳成功了，App 切到背景沒收到回覆），就接上雲端版本再傳一次，不算衝突。
 const CB_KEY='lccb',CB_BR='app-backup',CB_PATH='backup/settings.enc.json',CB_IT=600000,CB_WAIT=20000,CB_GAP=10*60e3;
 
 // ---- 1) 加密、解密（純函式，測試用）
@@ -33,6 +35,8 @@ const cbGh=()=>{const b=typeof bsCfg=='function'?bsCfg():{};return b.tok&&b.repo
 const cbOn=()=>{const c=cbCfg();return!!(c.on&&c.k&&cbGh())};
 const cbNow=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const cbT=x=>x?(typeof aiT=='function'?aiT(x):x):'—';
+// 這個瀏覽器的裝置編號：隨機產生，只用來分辨雲端那份是不是這台傳的
+function cbDev(){let d=cbCfg().dev;if(!d){d=cbB64(crypto.getRandomValues(new Uint8Array(9))).replace(/[^\w]/g,'x');cbPut({dev:d})}return d}
 
 // ---- 3) GitHub（contents API，app-backup 分支）
 async function cbApi(g,path,init){const r=await fetch(`https://api.github.com/repos/${g.repo}${path?'/'+path:''}`,Object.assign({cache:'no-store'},init||{},{headers:{Authorization:'Bearer '+g.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'}}));
@@ -64,8 +68,13 @@ async function cbRun(force,over){const c=cbCfg(),g=cbGh();if(!c.on||!c.k||!g||cb
  if(!over&&h===c.hash&&c.ok&&!c.err){if(force)toast('✅ 雲端備份已經是最新的',0);return 0}if(!force&&!over&&c.cf)return 0;
  cbBusy=true;clearTimeout(cbTm);cbTm=null;cbPaint('上傳中…');
  try{let sha=c.sha;if(over){const cur=await cbGet(g);sha=cur?cur.sha:''}if(!sha)await cbBranch(g);
-  const text=await cbSeal(JSON.stringify(S),cbU8(c.k),cbU8(c.salt),c.it||CB_IT,{at:new Date().toISOString(),edited:S.edited||''});
-  const ns=await cbSend(g,text,sha),now=new Date().toISOString();cbPut({sha:ns,hash:h,ok:now,err:'',cf:0,pend:0});
+  const dev=cbDev(),text=await cbSeal(JSON.stringify(S),cbU8(c.k),cbU8(c.salt),c.it||CB_IT,{at:new Date().toISOString(),edited:S.edited||'',dev});
+  let ns;try{ns=await cbSend(g,text,sha)}catch(e){
+   // 版本對不上：雲端那份是這台自己傳的 → 接上它的版本再傳；別台傳的才是衝突（記下那份的時間給畫面用）
+   if(!e.cf||over)throw e;let cur=null;try{cur=await cbGet(g)}catch(x){throw e}const f=cur&&cur.f||{};
+   if(!cur||!f.dev||f.dev!==dev){cbPut({cfAt:f.at||'',cfEd:f.edited||'',cfOwn:0});throw e}
+   ns=await cbSend(g,text,cur.sha)}
+  const now=new Date().toISOString();cbPut({sha:ns,hash:h,ok:now,err:'',cf:0,pend:0,cfAt:'',cfEd:''});
   ls('lcx',now);ls('lch',h);ls('lcxk','cloud');if(force||over)toast('✅ 已加密備份到雲端',0);return 1}
  catch(e){const net=cbNet(e);
   if(net&&document.visibilityState=='hidden'&&!force&&!over){cbPut({pend:1});return 0}   // 切到背景被手機暫停：不算失敗，回到 App 再傳
@@ -85,12 +94,15 @@ setTimeout(()=>{if(cbOn()){cbSoon();cbPaint()}},4000);
 // ---- 5) 畫面
 // 頁面下方備份狀態用
 function cbLine(){if(!cbOn())return'';const c=cbCfg(),pend=sig()!==c.hash;
- if(c.cf)return`<span class=wn>☁️ 雲端備份被另一台裝置更新過，這台的修改還沒備份</span> <button class=lk onclick="cbOpen()">處理 ›</button>`;
+ if(c.cf)return`<span class=wn>☁️ 雲端那份和這台記得的版本不一樣，這台的修改還沒備份</span> <button class=lk onclick="cbOpen()">處理 ›</button>`;
  if(c.err&&pend)return`<span class=wn>☁️ 雲端備份失敗：${esc(c.err)}</span> <button class=lk onclick="cbOpen()">設定 ›</button>`;
  return pend?`<span class=h>☁️ 有新的修改，稍後自動加密備份</span>`:`<span class=ok>☁️ 已加密備份到雲端</span>（${cbT(c.ok)}）`}
+// 衝突時雲端那份的上傳時間（舊版本沒記的，打開設定時補讀）
+async function cbCfInfo(){const g=cbGh();if(!g)return;try{const cur=await cbGet(g),f=cur&&cur.f||{};const own=!!(f.dev&&f.dev===cbCfg().dev);cbPut({cfAt:f.at||'',cfEd:f.edited||'',cfOwn:own?1:0});cbPaint();if(own)await cbRun(0,1)}catch(e){}}
+function cbCfTxt(c){const own=c.cfOwn?'雲端那份是這台傳的。':'';return`<span class=wn>雲端那份和這台記得的版本不一樣（${cbT(c.errAt)} 發現）。這台的修改還沒備份。</span><div class=h>雲端那份：${cbT(c.cfAt)} 上傳${c.cfEd?`，資料最後修改 ${cbT(c.cfEd)}`:''}｜這台：最後備份 ${cbT(c.ok)}，資料最後修改 ${cbT(S.edited)}。${own}${tipI('最常見的原因：這台上傳成功了，但 App 剛好切到背景，沒收到 GitHub 的回覆，所以以為雲端被別人改過。那段時間只用這台的話，按「用這台覆蓋雲端」。在另一台（或另一個瀏覽器、主畫面捷徑）改過資料，才用雲端那份；不確定就先看「還原到之前的版本」裡每天的時間。不管選哪個，雲端舊版本都還留著，14 天內可以還原。','怎麼選')}</div>`}
 function cbStat(){const c=cbCfg();if(!c.k)return'<span class=h>還沒啟用</span>';if(!cbGh())return'<span class=wn>缺 repo 或金鑰</span>';
  let s=c.on?'':'<span class=wn>自動備份已關閉</span><br>';
- if(c.cf)s+=`<span class=wn>雲端那份被另一台裝置更新過（${cbT(c.errAt)} 發現）。這台的修改還沒備份。</span><div class=asbtn style="margin-top:4px"><button onclick="cbRestore()">用雲端那份（還原到這台）</button><button onclick="cbOver()">用這台覆蓋雲端</button></div>`;
+ if(c.cf)s+=`${cbCfTxt(c)}<div class=asbtn style="margin-top:4px"><button onclick="cbRestore()">用雲端那份（還原到這台）</button><button onclick="cbOver()">用這台覆蓋雲端</button></div>`;
  else if(c.err)s+=`<span class=wn>上次失敗（${cbT(c.errAt)}）：${esc(c.err)}</span><br>`;
  return s+`<span class=${c.ok?'ok':'h'}>最後備份：${cbT(c.ok)}</span>${c.ok&&sig()!==c.hash&&!c.cf?'<span class=h>｜有新的修改，稍後自動備份</span>':''}`}
 function cbPaint(t){const e=$('cbSt');if(e)e.innerHTML=t?`<span class=h>${t}</span>`:cbStat();const b=$('cbBtn');if(b){const c=cbCfg();b.textContent=cbOn()?(c.cf||c.err&&sig()!==c.hash?'☁️ 雲端備份 ⚠️':'☁️ 雲端備份 ✓'):'☁️ 雲端備份'}}
@@ -108,7 +120,7 @@ window.cbOpen=()=>{const c=cbCfg(),b=typeof bsCfg=='function'?bsCfg():{},hasK=!!
  ${hasK?`<details class=cbvd style="margin-top:6px" ontoggle="if(this.open)cbVerList()"><summary class=h>還原到之前的版本（近 ${CB_VDAYS} 天）</summary><div id=cbVer></div></details>`:''}
  <div id=cbSt style="margin-top:8px">${cbStat()}</div>
  <div class=h style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px">這台裝置：舊月份的收盤價存了 <span id=pxcN>…</span> 個月，打開時不用重新下載。<button class=lk onclick="pxcRe()">重新下載</button>${tipI('月底過 7 天以上的月份收盤價不會再變，下載一次就存在這台；換手機或清掉瀏覽器資料只是重新下載一次，資產曲線不受影響。網站修正過舊資料時，按「重新下載」。','舊月份收盤價')}</div>`);
- if(typeof pxcN=='function')pxcN().then(n=>{const e=$('pxcN');if(e)e.textContent=n})};
+ if(typeof pxcN=='function')pxcN().then(n=>{const e=$('pxcN');if(e)e.textContent=n});if(c.cf&&!c.cfAt)cbCfInfo()};
 window.pxcRe=async()=>{const e=$('pxcN');if(e)e.textContent='下載中…';const n=await pxcClear();if($('pxcN'))$('pxcN').textContent=n;toast('已重新下載舊月份收盤價',0)};
 // 先存 repo、金鑰（和晨報同步共用；不會打開晨報的自動上傳）
 function cbSaveGh(){const t=$('cbTok').value.trim(),repo=$('cbRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,'');
@@ -122,7 +134,7 @@ window.cbEnable=async()=>{const g=cbSaveGh();if(!g)return;const pw=$('cbPw').val
   if(!confirm(`${empty?'⚠️ 這台目前沒有交易和結算紀錄。\n':''}雲端已經有一份備份（${cbT(f.at)} 備份${f.edited?'，資料最後修改 '+cbT(f.edited):''}）${same?'':'，密碼和這次輸入的不一樣'}。\n\n按「確定」：用這台的資料覆蓋雲端${same?'':'，之後用這次的密碼'}。\n按「取消」：先不覆蓋；要把雲端那份拿到這台，請按「從雲端還原」。`)){cbPaint();return}}
  cbPaint('產生鑰匙…');if(!raw){salt=crypto.getRandomValues(new Uint8Array(16));raw=await cbDerive(pw,salt,CB_IT)}
  cbPut({on:true,k:cbB64(raw),salt:cbB64(salt),it:CB_IT,sha:cur?cur.sha:'',hash:'',ok:'',err:'',cf:0});await cbRun(1);cbOpen();cbPaint()};
-window.cbOver=async()=>{if(!confirm('用這台的資料覆蓋雲端那份？另一台裝置之後的修改會被這份取代（雲端舊版本仍留在 repo 的紀錄裡）。'))return;await cbRun(0,1);cbOpen()};
+window.cbOver=async()=>{if(!confirm('用這台的資料覆蓋雲端那份？雲端那份如果有別台的修改，會被這份取代（雲端舊版本仍留在 repo 的紀錄裡，14 天內可以還原）。'))return;await cbRun(0,1);cbOpen()};
 // ref：舊版本的提交（空白＝最新一份）
 window.cbRestore=async ref=>{const g=$('cbRepo')?cbSaveGh():cbGh();if(!g)return;cbPaint('讀取雲端…');let cur,head;try{head=await cbGet(g);cur=ref?await cbGet(g,ref):head}catch(e){cbPaint();toast('⚠️ '+(e.message||e));return}
  if(!cur||!cur.f){cbPaint();toast(cur?'雲端的檔案不是投資帳本的備份':'雲端還沒有備份');return}
