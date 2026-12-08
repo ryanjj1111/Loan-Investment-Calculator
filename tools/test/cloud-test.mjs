@@ -2,6 +2,7 @@
 // 1) 加密、解密：密碼對才解得開、檔案裡看不到原文、只有時間是明碼、被改過會發現
 // 2) 用假的 GitHub：第一次自動開 app-backup 分支；內容沒變不重傳
 // 3) 兩台裝置：另一台更新過就不覆蓋（標記衝突、不再自動重試），確定覆蓋才蓋；另一台用密碼解得開
+// 5) 這台上傳成功但沒收到回覆（版本號沒更新）：雲端那份是這台傳的 → 接上再傳，不算衝突（2026-12-08）
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const src=fs.readFileSync(path.join(ROOT,'js/cloud.js'),'utf8');
@@ -73,5 +74,21 @@ N.ctx.fetch=async()=>{throw new TypeError('Failed to fetch')};vm.runInContext('f
 N.ctx.document.visibilityState='hidden';ok(await N.E.cbRun(0)===0&&!N.E.cbCfg().err&&N.E.cbCfg().pend===1,'背景連不上：不記錯誤、記成待傳');
 N.ctx.document.visibilityState='visible';ok(await N.E.cbRun(0)===0&&/連不上 GitHub/.test(N.E.cbCfg().err),'前景連不上：錯誤改成中文說明');
 N.ctx.fetch=fakeFetch;vm.runInContext('fetch=globalThis.fetch',N.ctx);ok(await N.E.cbRun(0)===1&&!N.E.cbCfg().err&&!N.E.cbCfg().pend,'恢復連線：備份成功、清掉錯誤與待傳');
+
+// 5) 這台自己上傳成功、但沒收到回覆：下次版本號對不上，雲端那份的裝置編號是這台 → 接上再傳，不標衝突
+const O=device(JSON.parse(JSON.stringify(S0)));O.E.cbPut({on:true,k:E.cbB64(raw),salt:E.cbB64(salt),it:1000,sha:GH.files[E.CB_BR][E.CB_PATH].sha,hash:''});
+ok(await O.E.cbRun(0)===1,'O 備份成功');const oldSha=O.E.cbCfg().sha;
+O.ctx.S.trades.push({dt:'2026-12-01',n:'2454',k:'sell',q:50,px:1100});ok(await O.E.cbRun(0)===1,'O 再備份一次（雲端版本號往前了）');
+O.E.cbPut({sha:oldSha});O.ctx.S.trades.push({dt:'2026-12-02',n:'0050',k:'buy',q:5,px:210});   // 模擬：上一次的回覆沒收到，這台還記著舊版本號
+ok(!!(await O.E.cbGet(O.E.cbGh())).f.dev,'備份檔有裝置編號（明碼，隨機）');
+ok(await O.E.cbRun(0)===1&&!O.E.cbCfg().cf&&!O.E.cbCfg().err,'版本號對不上，但雲端那份是這台傳的 → 自動接上再傳，不算衝突');
+const fo=JSON.parse((await O.E.cbUnseal((await O.E.cbGet(O.E.cbGh())).f,PW)).text);ok(fo.trades.length===3,'雲端是這台最新的資料');
+// 別台傳的：照樣標衝突，記下雲端那份的上傳時間
+const P2=device(JSON.parse(JSON.stringify(S0)));P2.E.cbPut({on:true,k:E.cbB64(raw),salt:E.cbB64(salt),it:1000,sha:oldSha,hash:''});
+ok(await P2.E.cbRun(0)===0&&P2.E.cbCfg().cf===1&&!!P2.E.cbCfg().cfAt,'別台傳的 → 仍是衝突，記下雲端那份的上傳時間');
+// 舊版本的備份檔沒有裝置編號 → 不能確定是誰傳的，照樣標衝突
+const sNow=GH.files[E.CB_BR][E.CB_PATH].sha,leg=JSON.parse(await E.cbSeal(JSON.stringify(S0),raw,salt,1000,{at:'2026-12-06T07:00:00.000Z',edited:''}));
+GH.files[E.CB_BR][E.CB_PATH]={sha:'legacy1',content:E.cbB64(new TextEncoder().encode(JSON.stringify(leg)))};O.E.cbPut({sha:sNow});O.ctx.S.trades.push({dt:'2026-12-03',n:'2330',k:'buy',q:1,px:1000});
+ok(await O.E.cbRun(0)===0&&O.E.cbCfg().cf===1,'雲端那份沒有裝置編號（舊版）→ 標衝突，讓你選');
 
 console.log(`\n${n-bad}/${n} 通過`);process.exit(bad?1:0);
