@@ -308,5 +308,5 @@ async function aiSide(){const el=$('aiSd');if(!el)return;const L=await rpAll(),I
  <label class=ck style="margin-top:6px"><input type=checkbox ${S.bkAsk===0?'':'checked'} onchange="S.bkAsk=this.checked?1:0;save()">匯入後詢問要不要匯出備份</label></details>`}
 
 // ---------- 事件提醒的動作
-window.evDone=id=>{const e=(S.events||[]).find(x=>x.id==id);if(e){e.done=1;upd()}};
+window.evDone=id=>{const I=String(id).split(',');let n=0;for(const e of S.events||[])if(I.includes(e.id)){e.done=1;n++}if(n){upd();if(typeof asCur!='undefined'&&asCur&&typeof AT!='undefined'&&!AT&&$('asOvB')){const b=$('asOvB'),h=b.scrollTop;asStock(asCur.c,asCur.ac);const b2=$('asOvB');if(b2)b2.scrollTop=h}}};
 window.evDiv=id=>{const e=(S.events||[]).find(x=>x.id==id);if(!e)return;const h=holdings(S).find(o=>cU(o.n)==e.code);asTradeOpen({c:e.code,ac:h?h.ac:'a',k:'div',dt:e.date})};
