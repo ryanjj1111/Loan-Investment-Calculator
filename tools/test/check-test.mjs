@@ -105,4 +105,11 @@ function rkCk(name,sver,want){ctx.__v=sver;run(`{const v1={name:'測試',riskPct
  __r=stAlerts(S).some(a=>a.k=='risk')}`);const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
 C.push(rkCk('跟隨 v1（每筆 5%）→ 不提醒',1,false));
 C.push(rkCk('跟隨 v2（每筆 1%）→ 提醒',2,true));
+// 到期事件只提醒還有持股、進行中論點或觀察名單的股票；同一天同一檔同類型合併（2026-12-09）。虛構代號與數字
+{run(`{S={bm:'0050',outlook:{},init:[],rules:[],strategies:[],theses:[{id:'T9',code:'2454',sid:'U',status:'plan'}],watch:[{c:'1101',sid:'X'}],px:{},pxd:{},pxa:{},
+ trades:[{id:'b1',dt:'2026-10-01',k:'buy',ac:'a',n:'2330',q:10,px:500},{id:'b2',dt:'2026-10-01',k:'buy',ac:'a',n:'3008',q:10,px:500},{id:'s2',dt:'2026-11-01',k:'sell',ac:'a',n:'3008',q:10,px:520}],
+ events:[{id:'e1',date:'2026-11-10',code:'2330',type:'營收'},{id:'e2',date:'2026-11-10',code:'2330',type:'營收',note:'看年增率'},{id:'e3',date:'2026-11-10',code:'3008',type:'營收'},
+  {id:'e4',date:'2026-11-10',code:'2454',type:'營收'},{id:'e5',date:'2026-11-10',code:'1101',type:'營收'},{id:'e6',date:'2026-11-10',code:'',type:'營收公布期限'}]};CK=null;
+ __r=stAlerts(S).filter(a=>a.k=='ev').map(a=>(a.evs||[a.ev]).join('+')).sort().join(',')}`);
+ const got=ctx.__r,want='e1+e2,e4,e5,e6',ok=got===want;console.log(`${ok?'✓':'✗'} 到期事件：賣光的不提醒、持股／論點／觀察名單／沒代號的照列、同類型合併${ok?'':`：預期 ${want}，得到 ${got}`}`);C.push(ok)}
 const bad=C.filter(x=>!x).length;console.log(`\n${C.length-bad}／${C.length} 通過`);if(bad)process.exit(1);

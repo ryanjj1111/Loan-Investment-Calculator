@@ -30,6 +30,15 @@ const stStatusN=k=>k=='build'?'持有中':(ST_STATUS.find(x=>x[0]==k)||['',''])[
 function stNextId(list,pfx,w){let n=0;for(const x of list||[]){const m=new RegExp('^'+pfx+'(\\d+)$').exec(x.id||'');if(m)n=Math.max(n,+m[1])}return pfx+String(n+1).padStart(w,'0')}
 // 論點跟隨的策略版本的內容：跟最新版本就是策略本身，舊版本用版本紀錄的快照；找不到快照時回傳 null（新欄位不套用到舊論點）
 function stVerSnap(S,T){const st=T&&stStrat(S,T.sid);if(!st)return null;const v=+T.sver||+st.ver;if(v==+st.ver)return st;const h=(st.hist||[]).find(x=>+x.ver==v);return h&&h.snap?h.snap:null}
+// 事件要不要提醒（2026-12-09）：沒有代號的照列；有代號的只列還有持股（台股、美股）、有進行中論點，或在觀察名單的股票。
+// 賣光或放棄的股票，事件不刪，只是不提醒；之後再買回來或加回觀察名單會再出現
+function evLive(S){const L=new Set();try{for(const h of holdings(S))if(h.q>0)L.add(cU(h.n))}catch(e){}
+ for(const T of S.theses||[])if(T.status!='exit')L.add(cU(T.code));for(const w of Array.isArray(S.watch)?S.watch:[])if(w&&w.c)L.add(cU(w.c));
+ try{if(typeof usOn=='function'&&usOn(S))for(const r of usCalc(S.us,null).rows)if(r.q>0)L.add(cU(r.n))}catch(e){}
+ return e=>!e.code||L.has(cU(e.code))}
+// 同一天、同一檔、同類型的事件合併成一筆（備註接在一起，ids 是全部的 id，按完成時一起完成）
+function evMerge(L){const M=new Map(),o=[];for(const e of L){const k=`${e.date}|${cU(e.code)}|${e.type||''}`;let m=M.get(k);
+ if(!m){m=Object.assign({},e,{ids:[e.id],note:e.note||''});M.set(k,m);o.push(m);continue}m.ids.push(e.id);if(e.note&&!String(m.note).split('；').includes(e.note))m.note=m.note?m.note+'；'+e.note:e.note}return o}
 function stSnapOf(st){const o={};ST_FIELDS.forEach(k=>o[k]=st[k]??'');return o}
 // 目前內容和最新一個版本的內容不同＝有尚未存成版本的修改
 function stDirty(st){const h=(st.hist||[]).slice(-1)[0];return!h||JSON.stringify(stSnapOf(h.snap))!=JSON.stringify(stSnapOf(st))}
@@ -236,7 +245,7 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
 
   if(since<=rd&&!(T.reviews||[]).some(r=>r.kind=='營收'&&r.date>=rd))A.push({k:'rev',lv:'wn',th:T.id,t:`${T.id} ${nm(c)}：請檢查上月營收是否仍支持論點`});
   if(fd&&since<=fd.d&&!(T.reviews||[]).some(r=>r.kind=='財報'&&r.date>fd.d))A.push({k:'fin',lv:'wn',th:T.id,t:`${T.id} ${nm(c)}：${fd.n}財報已公布（${fd.d} 前），請檢查論點是否仍成立`})}
- for(const e of S.events||[])if(!e.done&&e.date&&e.date<=TODAY)A.push({k:'ev',lv:'',ev:e.id,et:e.type,t:`${e.date.slice(5).replace('-','/')} ${nm(e.code)} ${e.type}${e.note?'：'+e.note:''}`});
+ for(const e of evMerge((S.events||[]).filter(e=>!e.done&&e.date&&e.date<=TODAY).filter(evLive(S))))A.push({k:'ev',lv:'',ev:e.id,evs:e.ids,et:e.type,t:`${e.date.slice(5).replace('-','/')} ${nm(e.code)} ${e.type}${e.note?'：'+e.note:''}`});
  for(const T of S.theses||[])if(T.status!='exit'&&(T.pend||[]).length)A.push({k:'pend',lv:'',th:T.id,t:`${T.id} ${nm(cU(T.code))}：${T.pend.length} 項策略條件待確認（${T.pend.slice(0,2).join('；')}${T.pend.length>2?'…':''}）`});
  try{const lr=(S.rules||[]).find(x=>x.k=='liq');if(lr&&lr.on&&typeof liqOf=='function'){const q=liqOf(settle(S,curEff()));if(q&&q.m<+lr.th)A.push({k:'liq',lv:'bad',t:`現金只夠付 ${q.m.toFixed(1)} 個月信貸月付金（門檻 ${lr.th} 個月）：先補現金，不再加碼`})}}catch(e){}
  if(typeof asHeatCap=='function'){const H=asHeatCap(S);if(H.over)A.push({k:'heat',lv:'bad',t:`壓力虧損 ${W2(H.tot)} 萬（只算信貸資金），超過剩下的虧損額度 ${W2(H.cap)} 萬：先降風險再加碼`})}
