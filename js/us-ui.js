@@ -28,6 +28,19 @@ const avViews=()=>avOn()?['today','all','tw','us']:['today','tw'];
 const avCur=()=>avViews().includes(AV)?AV:'today';
 function avApply(){try{document.body.dataset.av=avCur()}catch(e){}}
 window.avSet=v=>{AV=v;ls('lcav',v);avApply();asCalc();scrollTo(0,0)};
+// 左右滑動切換（2026-12-09）：只在資產頁。左滑＝下一格、右滑＝上一格，到頭就停、不繞回。
+// 橫向移動 ≥ 60px、比上下移動多 1.5 倍以上、0.6 秒內放開才算；從可以左右捲的區塊、圖表、輸入框開始的不算；
+// 離螢幕左右邊緣 24px 內開始的不算（手機系統的「返回」手勢）。個股頁、表單是另外一層，不在資產頁裡，不受影響
+const AV_SW={min:60,ratio:1.5,ms:600,edge:24};let avSw=null;
+function avSwSkip(t){for(let e=t;e&&e!==document.body;e=e.parentElement){if(!e.matches)continue;if(e.matches('input,textarea,select,[contenteditable],.trc'))return true;
+ if(e.scrollWidth>e.clientWidth+2){const o=getComputedStyle(e).overflowX;if(o=='auto'||o=='scroll')return true}}return false}
+function avGo(v,dir){avSet(v);const p=$('pgA');if(!p)return;p.classList.remove('avInL','avInR');void p.offsetWidth;p.classList.add(dir>0?'avInL':'avInR')}
+document.addEventListener('touchstart',e=>{avSw=null;if(e.touches.length!=1||!document.body.classList.contains('ws-as'))return;const p=$('pgA');if(!p||!p.offsetParent||!p.contains(e.target))return;
+ const t=e.touches[0];if(t.clientX<AV_SW.edge||t.clientX>innerWidth-AV_SW.edge||avSwSkip(e.target))return;avSw={x:t.clientX,y:t.clientY,t:Date.now()}},{passive:true});
+document.addEventListener('touchcancel',()=>{avSw=null},{passive:true});
+document.addEventListener('touchend',e=>{const s=avSw;avSw=null;if(!s||!e.changedTouches.length)return;const t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;
+ if(Date.now()-s.t>AV_SW.ms||Math.abs(dx)<AV_SW.min||Math.abs(dx)<Math.abs(dy)*AV_SW.ratio)return;if(String(getSelection?getSelection():'').length)return;
+ const V=avViews(),i=V.indexOf(avCur()),j=i+(dx<0?1:-1);if(i<0||j<0||j>=V.length)return;avGo(V[j],dx<0?1:-1)},{passive:true});
 // 美股預設開啟：還沒有 us 的設定檔（新的、重置後、舊的）直接建一個空的；按過「隱藏美股」（on:false）的不動
 function usEnsure(){if(typeof S!='undefined'&&S&&!S.us)S.us=usDef()}
 // asCalc() 每次畫完資產頁之後呼叫
