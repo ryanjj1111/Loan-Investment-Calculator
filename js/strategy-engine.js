@@ -130,14 +130,14 @@ function stHaltChk(S,T,st){if(!st||!T||T.status!='hold')return null;const hp=num
 // 停損和現價（2026-11-23）：停損 ≥ 現價＝停損已觸發、還沒賣；不能寫成「距現價 +22.5%」
 const stStopBroken=(stop,px)=>stop!=null&&px!=null&&stop>=px;
 function stStopTxt(stop,px,short){if(stop==null||px==null)return'';if(stStopBroken(stop,px))return short?`停損已觸發（低於停損 ${((1-px/stop)*100).toFixed(1)}%）`:`停損 ${stop} 已觸發、還沒執行（現價比停損低 ${((1-px/stop)*100).toFixed(1)}%）`;return`離停損 ${((stop/px-1)*100).toFixed(1)}%`}
-// 風險上限（2026-11-23）：壓力虧損超過剩下的虧損額度 → 所有買進 ⛔；75% 以上提醒；信貸虧損用量到「停止加碼」門檻 → 停止加碼（S04 用原有資金除外）
+// 風險上限（2026-11-23）：壓力虧損超過剩下的虧損額度 → 所有買進 ⛔；75% 以上提醒；信貸虧損用量到「停止加碼」門檻 → 停止加碼（策略勾了「只用原有資金」ownCash 的只提醒）
 // 回傳 {block:'不能買的原因', warn:'提醒'}；算不出來（還沒填結算現金等）＝{}
 let ST_RG=null;
 function stRiskGate(S,sid){const now=Date.now();if(!ST_RG||now-ST_RG.t>800){let H=null;try{H=typeof asHeatCap=='function'?asHeatCap(S):null}catch(e){}ST_RG={t:now,H}}
  const H=ST_RG.H,o={};if(!H||H.tot==null||H.cap==null)return o;const r=H.cap>0?H.tot/H.cap:Infinity,W=v=>(v/1e4).toFixed(2);
  if(H.tot>H.cap)o.block=`超過風險上限：壓力虧損 ${W(H.tot)} 萬，大於剩下的虧損額度 ${W(H.cap)} 萬`;
  const l1=(S.rules||[]).find(x=>x.k=='loss1'),use=H.L?num(H.L.used):null;
- if(!o.block&&l1&&l1.on&&use!=null&&use>=num(l1.th)){if(sid=='S04')o.warn=`信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）：停止加碼，S04 只能用原有資金`;else o.block=`停止加碼：信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）`}
+ if(!o.block&&l1&&l1.on&&use!=null&&use>=num(l1.th)){const st=(S.strategies||[]).find(x=>x.id==sid);if(st&&+st.ownCash)o.warn=`信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）：停止加碼，${sid} 只能用原有資金`;else o.block=`停止加碼：信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）`}
  if(!o.block&&!o.warn&&r>=0.75)o.warn=`接近風險上限：壓力虧損 ${W(H.tot)}／剩下額度 ${W(H.cap)} 萬（${Math.round(r*100)}%），緩衝剩 ${W(H.cap-H.tot)} 萬`;
  return o}
 // 買進股數（2026-11-23，評估、記交易、問 AI 共用）：每筆風險算的股數 × 比例，再受個股、主題、策略合計、【買多少】每批、壓力虧損剩餘額度限制
