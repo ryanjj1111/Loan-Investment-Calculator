@@ -113,9 +113,9 @@ const CK_ATOMS=[
   const g=(b/a-1)*100;return R_(g>=+x[1],`${y0+1} 年 EPS 預估 ${f2(b)} ÷ ${y0} 年 ${f2(a)}，年增 ${f1(g)}%（${o.srcL(y0+1)}）`)}],
  // 2026-11-23：只拿同一來源的前後兩筆比（有 FactSet 就以 FactSet 為準，沒有才看各家券商，任何一家下修超過 2% 就不算持平）
  // 沒有可以比較的預估 → ⏳（不再用月營收代替判斷；月營收只寫在說明裡當參考）
- [/^近3個月法人EPS預估(持平或上修|沒有下修)$/,x=>m=>{const y=+TODAY.slice(0,4)+1,P=epsPairs(CKX.c,y,[60,150],45),r=m.ry;
+ [/^近3個月法人EPS預估(持平或上修|沒有下修)$/,x=>m=>{const y=+TODAY.slice(0,4)+1,P=epsPairs(CKX.c,y,45),r=m.ry;
   const ref=r&&r.length>=6&&r.every(v=>v!=null)?`參考（不當判斷）：近 3 個月營收年增率平均 ${f1((r[3]+r[4]+r[5])/3)}%，前 3 個月 ${f1((r[0]+r[1]+r[2])/3)}%`:'';
-  if(P.V.length){const bad=P.V.filter(o=>o.d<-2);return R_(!bad.length,`${y} 年：`+P.V.map(o=>o.t).join('；'))}
+  if(P.V.length){const bad=P.V.filter(o=>o.d<-2);return R_(!bad.length,`${y} 年（3 個月前＝${ckMD(epsB3())} 以前最近一筆）：`+P.V.map(o=>o.t).join('；'))}
   const anyNow=P.G.some(g=>g.now&&dDays(g.now.d,TODAY)<=45),why=anyNow?`${y} 年只有最近的預估（${P.G.filter(g=>g.now).map(g=>`${g.lb} ${f2(g.now.v)}，${ckMD(g.now.d)}`).join('；')}），同一來源還沒有 3 個月前的預估可以比較`:P.G.length?`${y} 年沒有 45 天內的新預估（最新：${P.G.filter(g=>g.L.length).map(g=>`${g.lb} ${ckMD(g.L[g.L.length-1].d)}`).join('、')}）`:`查不到 ${y} 年的法人 EPS 預估`;
   const dN=P.G.map(g=>g.now&&dDays(g.now.d,TODAY)<=45?g.now.d:'').filter(Boolean).sort().pop()||'';
   return Object.assign(NA(why+(ref?'｜'+ref:''),anyNow?'':'eps'),{hint:anyNow?'wait':P.G.length?'new':'none',hd:dN})}],
@@ -150,38 +150,44 @@ function ckOut(c){const o=(S.outlook||{})[cU(c)]||{},E=ckEpsAdj(c,o.eps||[]);con
  const src=y=>{const L=E.filter(e=>+e.y==y&&e.d&&dDays(e.d,TODAY)<=120);return L.length?L.map(e=>e.src||'未註明').slice(0,3).join('、')+(L.length>3?' 等 '+L.length+' 家':'')+'，'+L.map(e=>e.d).sort().pop():''};
  // 最近一批：120 天內最新的日期往前 45 天內的紀錄（避免新舊預估混在一起算中位數）
  // 2026-11-23：有 FactSet 就只用 FactSet 最新一筆（不和單一券商混在一起取中位數）
- const latL=y=>{let L=E.filter(e=>+e.y==y&&e.d&&dDays(e.d,TODAY)<=120);if(!L.length)return[];const F=L.filter(e=>/factset/.test(epsSrcK(e.src)));if(F.length){const d=F.map(e=>e.d).sort().pop();return F.filter(e=>e.d==d)}const dm=L.map(e=>e.d).sort().pop();return L.filter(e=>dDays(e.d,dm)<=45)};
+ const latL=y=>{let L=E.filter(e=>+e.y==y&&e.d&&dDays(e.d,TODAY)<=120);if(!L.length)return[];const F=L.filter(e=>epsSrcK(e.src)=='factset');if(F.length){const d=F.map(e=>e.d).sort().pop();return F.filter(e=>e.d==d)}const dm=L.map(e=>e.d).sort().pop();return L.filter(e=>dDays(e.d,dm)<=45)};
  const lat=y=>{const L=latL(y).map(e=>+e.v).filter(isFinite).sort((p,q)=>p-q);if(!L.length)return null;const k=L.length>>1;return L.length%2?L[k]:(L[k-1]+L[k])/2};
- const srcL=y=>{const L=latL(y);return L.length?[...new Set(L.map(e=>String(e.src||'未註明').split(/[（(]/)[0].trim()))].join('、')+'，'+L.map(e=>e.d).sort().pop():''};
+ const srcL=y=>{const L=latL(y);return L.length?[...new Set(L.map(e=>epsSrcL(e.src)))].join('、')+'，'+L.map(e=>e.d).sort().pop():''};
  const old=y=>E.some(e=>+e.y==y&&e.d&&dDays(e.d,TODAY)>120);
  const dIn=(y,a,b)=>E.filter(e=>+e.y==y&&e.d&&dDays(e.d,TODAY)>=a&&dDays(e.d,TODAY)<=b).map(e=>e.d).sort().pop()||'';
  return{med,src,lat,srcL,old,dIn,guide:o.guide||null}}
 // 法人 EPS 預估下修：只比同一個年度（明年）；每一批＝最新日期往前 45 天內的紀錄，取中位數
-//   基準 1：3 個月前（60～150 天前的紀錄）；基準 2：論點起算時（起算日以前最新的一批；起算前沒有就用起算後第一批）
+//   基準 1：3 個月前＝今天往前 3 個月那天（含）以前最近的一筆，最多 150 天前（2026-12-09 起；以前用 60～150 天前最新的一筆，
+//          新紀錄一滿 60 天基準就跳過去，同一天前後看會不一樣）；基準 2：論點起算時（起算日以前最新的一批；起算前沒有就用起算後第一批）
 //   新舊兩批各只有一個來源、而且不是同一家 → 那一組不比（❔）；最新一批在起算日以前 → 起算前就已知（⏸）
-const epsSrcK=s=>String(s||'未註明').split(/[（(]/)[0].replace(/\s+/g,'').toLowerCase();
+// 來源分組（2026-12-09）：寫到 FactSet 的（不管在括號裡外，例如「中位數（FactSet）」）都算同一個來源；其他用括號前的文字
+const epsSrcK=s=>{const t=String(s||'未註明');return /factset/i.test(t)?'factset':t.split(/[（(]/)[0].replace(/\s+/g,'').toLowerCase()};
+const epsSrcL=s=>{const t=String(s||'未註明');return /factset/i.test(t)?'FactSet':(t.split(/[（(]/)[0].trim()||t)};
+// 「3 個月前」的基準日：今天往前 3 個月（月底對齊，例如 5/31 → 2/28）
+const ckAddM=(d,n)=>{const[y,m,dd]=d.split('-').map(Number),t=new Date(Date.UTC(y,m-1+n,1)),last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(dd,last));return t.toISOString().slice(0,10)};
+const EPS_OLD_MAX=150,epsB3=()=>ckAddM(TODAY,-3),epsOld=(L,n)=>{const b=epsB3();return L.filter(e=>e.d<=b&&e.d<n.d&&dDays(e.d,TODAY)<=EPS_OLD_MAX).pop()||null};
 // 2026-11-23：同一來源分組。有 FactSet（而且有最近的預估）就只用 FactSet；沒有才用各家券商
 function epsSrcG(c,y){const E=ckEpsAdj(c,(((S.outlook||{})[cU(c)]||{}).eps||[]).filter(e=>e&&e.d&&isFinite(+e.v)&&+e.y==y)),G={};
- for(const e of E){const k=epsSrcK(e.src);(G[k]=G[k]||{k,lb:String(e.src||'未註明').split(/[（(]/)[0].trim(),L:[]}).L.push(Object.assign({},e,{v:+e.v}))}
+ for(const e of E){const k=epsSrcK(e.src);(G[k]=G[k]||{k,lb:epsSrcL(e.src),L:[]}).L.push(Object.assign({},e,{v:+e.v}))}
  const all=Object.values(G);for(const g of all)g.L.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);return all}
 // 每個來源：最新一筆（nowMax 天內）和舊的一筆（age[0]～age[1] 天前）；只用 FactSet 或只用券商
-function epsPairs(c,y,age,nowMax){const all=epsSrcG(c,y),pick=g=>g.L.filter(e=>dDays(e.d,TODAY)<=(nowMax||120)).pop()||null;
- for(const g of all){g.now=pick(g);g.old=g.now?g.L.filter(e=>{const a=dDays(e.d,TODAY);return a>=age[0]&&a<=age[1]&&e.d<g.now.d}).pop()||null:null}
- const fs=all.filter(g=>/factset/.test(g.k)&&g.now),G=fs.length?fs:all.filter(g=>g.now),V=[];
+function epsPairs(c,y,nowMax){const all=epsSrcG(c,y),pick=g=>g.L.filter(e=>dDays(e.d,TODAY)<=(nowMax||120)).pop()||null;
+ for(const g of all){g.now=pick(g);g.old=g.now?epsOld(g.L,g.now):null}
+ const fs=all.filter(g=>g.k=='factset'&&g.now),G=fs.length?fs:all.filter(g=>g.now),V=[];
  for(const g of G)if(g.now&&g.old){const d=(g.now.v/g.old.v-1)*100;V.push({g,d,t:`${g.lb} ${f2(g.old.v)}（${ckMD(g.old.d)}）→ ${f2(g.now.v)}（${ckMD(g.now.d)}）${pc(d)}`})}
  return{G:G.length?G:all,V,fs:!!fs.length}}
 function epsBatch(L){if(!L.length)return null;const dm=L.map(e=>e.d).sort().pop(),B=L.filter(e=>dDays(e.d,dm)<=45),v=B.map(e=>+e.v).filter(isFinite).sort((p,q)=>p-q);if(!v.length)return null;const k=v.length>>1;
- return{v:v.length%2?v[k]:(v[k-1]+v[k])/2,d:dm,src:[...new Set(B.map(e=>epsSrcK(e.src)))],lb:[...new Set(B.map(e=>String(e.src||'未註明').split(/[（(]/)[0].trim()))].slice(0,2).join('、')}}
+ return{v:v.length%2?v[k]:(v[k-1]+v[k])/2,d:dm,src:[...new Set(B.map(e=>epsSrcK(e.src)))],lb:[...new Set(B.map(e=>epsSrcL(e.src)))].slice(0,2).join('、')}}
 // 2026-11-23：只比同一來源的前後兩筆（有 FactSet 就以 FactSet 為準；沒有才看各家券商，任何一家下修超過門檻就成立），並寫出來源
 function exEpsRev(c,th,start){const y=+TODAY.slice(0,4)+1,all=epsSrcG(c,y);if(!all.length)return NA(`前瞻資料沒有 ${y} 年的 EPS 預估`,'eps');
  for(const g of all){g.now=g.L.filter(e=>dDays(e.d,TODAY)<=120).pop()||null}
- const fs=all.filter(g=>/factset/.test(g.k)&&g.now),G=fs.length?fs:all.filter(g=>g.now);if(!G.length)return NA(`${y} 年 EPS 預估超過 4 個月，請更新`,'eps');
+ const fs=all.filter(g=>g.k=='factset'&&g.now),G=fs.length?fs:all.filter(g=>g.now);if(!G.length)return NA(`${y} 年 EPS 預估超過 4 個月，請更新`,'eps');
  const C=[],V=[];
- for(const g of G){const n=g.now,old=g.L.filter(e=>{const a=dDays(e.d,TODAY);return a>=60&&a<=150&&e.d<n.d}).pop()||null;
+ for(const g of G){const n=g.now,old=epsOld(g.L,n);
   let st=null,af=0;if(start){st=g.L.filter(e=>e.d<=start).pop()||null;if(!st){st=g.L.find(e=>e.d>start)||null;af=1}}
   const P=[];const one=(b,lb)=>{if(!b)return;if(b.d===n.d){P.push(`${lb} ${f2(b.v)}（${ckMD(b.d)}，就是最新一筆）`);return}const d=(n.v/b.v-1)*100;V.push({g,d,n});P.push(`${lb} ${f2(b.v)}（${ckMD(b.d)}${af&&lb=='起算時'?'，起算後第一筆':''}）→ 最新 ${f2(n.v)}（${ckMD(n.d)}）${pc(d)}`)};
   one(old,'3 個月前');one(st,'起算時');C.push(`${g.lb}：${P.length?P.join('；'):`只有 ${ckMD(n.d)} 一筆 ${f2(n.v)}`}`)}
- const why=`${y} 年（同一來源前後比）：${C.join('｜')}；門檻下修 ${th}%`;
+ const why=`${y} 年（同一來源前後比；3 個月前＝${ckMD(epsB3())} 以前最近一筆）：${C.join('｜')}；門檻下修 ${th}%`;
  if(!V.length){const nd=G.map(g=>g.now.d).sort().pop(),age=dDays(nd,TODAY);return Object.assign(NA(`${y} 年同一來源還沒有可以比較的舊預估，${age>=60?`已經 ${age} 天沒有新預估，請補`:'等之後有新預估再比較'}`,age>=60?'eps':null),{why})}
  const H=V.filter(o=>o.d<-th),r=R_(H.length>0,why);
  if(H.length&&start&&H.every(o=>o.n.d<=start)){EXPRE=true;return Object.assign({},r,{v:false,pre:1,why:`${why}｜⏸ 最新的預估在論點起算（${ckMD(start)}）以前就有了，不算成立；之後有新預估再判斷`})}
@@ -313,7 +319,7 @@ function ckAiText(){const L=ckTodo(),y=+TODAY.slice(0,4),nm=c=>c+' '+nameOf(c),b
  const t=`請幫我收集以下台股資料（今天是 ${TODAY}）。只用公開網頁上寫明「哪家機構、哪一天、多少」的數字，每筆附來源與日期；找不到就說找不到，不要推算或自己湊數字。
 ${eps.length?`
 1. 法人 EPS 預估（${y} 年、${y+1} 年）：${eps.join('、')}
-   可以的話用同一個來源（例如 FactSet 分析師中位數）的最新一次和約 3 個月前那一次，兩筆都列。
+   可以的話用同一個來源（例如 FactSet 分析師中位數）的最新一次，和「今天往前 3 個月那天以前」最近的一次，兩筆都列；每一筆的 src 寫法要一樣，date 寫報告或新聞的日期（YYYY-MM-DD）。
 `:''}${gd.length?`
 2. 最近一次法說會對下一季營收、毛利率的展望（向上／持平／向下）與法說日期：${gd.join('、')}
 `:''}${th.length?`

@@ -21,6 +21,8 @@ const AI_SIDE={buy:'buy','買進':'buy','買':'buy',sell:'sell','賣出':'sell',
 const AI_AC={a:'a','主動':'a',active:'a',p:'p','被動':'p',passive:'p'};
 const AI_UPD={stop:['stop','停損價'],target:['tgtPx','目標價'],why:['why','為什麼買'],wrongIf:['wrongIf','什麼情況代表我錯了'],expectM:['expectM','預計幾個月'],targetNote:['target','目標估值或出場條件']};
 const aiNum=v=>{if(v==null||v==='')return null;const x=+String(v).replace(/[,，\s元股]/g,'');return isFinite(x)?x:null};
+// EPS 預估的日期：容許後面多寫字或時間（「2026-11-13（鉅亨網）」「2026-11-13T08:00」「2026年11月13日」）；找不到日期就不匯入那一筆（2026-12-09 起，不再改用今天）
+const aiDateX=v=>{const t=String(v??'');let m=t.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)||t.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):null};
 const aiDate=v=>{const m=String(v??'').trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):null};
 const aiRs=v=>{if(v==null||v==='')return'';const s=String(v).trim(),k=s.split(/[\s　]/)[0];for(const t in AS_RS)for(const[a,b]of AS_RS[t])if(a==k||b==s||b==k)return a;return null};
 // 從整段 AI 回覆找出 JSON（優先 ```json 區塊），錯誤時回報在貼上內容的第幾行
@@ -119,8 +121,8 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
  // 前瞻資料：法人 EPS 預估、法說指引、股票屬性
  const yn=v=>v===true||v===1||/^(true|1|是|y|yes)$/i.test(String(v??''))?1:v===false||v===0||/^(false|0|否|n|no)$/i.test(String(v??''))?0:null;
  arr('outlook').forEach((o,i)=>{const it={i,o,err:[],warn:[],info:[],on:1},lb=`outlook 第 ${i+1} 筆`,c=cU(o.code||'');P.ol.push(it);it.c=c;if(!c){it.err.push(`${lb} 缺 code`);return}
-  const old=((S.outlook||{})[c]||{}).eps||[];it.eps=[];for(const [k,e] of (Array.isArray(o.eps)?o.eps:[]).entries()){const y=aiNum(e.year??e.y),v=aiNum(e.eps??e.v),d=aiDate(e.date??e.d)||'';
-   if(!y||v==null){it.warn.push(`eps 第 ${k+1} 筆缺 year 或 eps，略過`);continue}if(!d)it.warn.push(`eps 第 ${k+1} 筆沒有 date，用今天`);const r={y,v,src:String(e.src||e.source||''),d:d||TODAY};if(!d)r.noD=1;
+  const old=((S.outlook||{})[c]||{}).eps||[];it.eps=[];for(const [k,e] of (Array.isArray(o.eps)?o.eps:[]).entries()){const y=aiNum(e.year??e.y),v=aiNum(e.eps??e.v),d=aiDateX(e.date??e.d)||'';
+   if(!y||v==null){it.warn.push(`eps 第 ${k+1} 筆缺 year 或 eps，略過`);continue}if(!d){it.warn.push(`eps 第 ${k+1} 筆（${y} 年 ${v}）沒有看得懂的 date，不匯入：日期要寫報告或新聞的日期（YYYY-MM-DD），用今天會讓「3 個月前」比錯`);continue}const r={y,v,src:String(e.src||e.source||'').trim(),d};
    if(old.some(z=>+z.y==r.y&&+z.v==r.v&&z.d==r.d&&(z.src||'')==r.src)){it.warn.push(`${r.y} 年 ${r.v}（${r.src||'未註明'}）已經有了，略過`);continue}it.eps.push(r)}
   if(o.guide&&typeof o.guide=='object'){const g=o.guide;it.guide={rev:olDir(g.rev),gm:olDir(g.gm),d:aiDate(g.date)||TODAY,src:String(g.src||''),note:String(g.note||'')};if(!it.guide.rev&&!it.guide.gm)it.warn.push('guide 的 rev、gm 看不懂（用 up／flat／down 或 向上／持平／向下）')}
   if(o.attr&&typeof o.attr=='object'){const a=o.attr;it.attr={};for(const k of['growth','cyc','lead']){const v=yn(a[k]);if(v!=null)it.attr[k]=v}if(a.theme)it.attr.theme=String(a.theme).trim()}
