@@ -37,4 +37,10 @@ ck('【買多少】主動部位的 3%',base({strategies:[P2]}),['2330',P2,100,90
 // 已有論點的策略上限比較嚴：取比較嚴的
 const K=Object.assign({},A,{id:'S07',capStock:'4'}),L=Object.assign({},A,{id:'S08',capStock:'30',riskPct:'5'});
 ck('已有論點的策略上限比較嚴 → 取 4%',base({strategies:[K,L],theses:[{id:'T2',code:'2330',sid:'S07',status:'plan'}]}),['2330',L,100,90,1],{q:400,by:'個股上限'});
+// 信貸虧損用量到「停止加碼」門檻（50%）：一般策略擋買進；勾了「只用原有資金」（ownCash）的策略只提醒
+ctx.asHeatCap=()=>({tot:10000,cap:100000,L:{used:60}});run("ST_RG=null");
+function gate(name,st,want){ctx.__S=base({strategies:[st],rules:[{k:'loss1',on:1,th:50}]});ctx.__id=st.id;run(`S=__S;__r=stRiskGate(S,__id)`);const r=ctx.__r||{};
+ const ok=want=='block'?/停止加碼/.test(r.block||'')&&!r.warn:want=='warn'?!r.block&&/只能用原有資金/.test(r.warn||''):false;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：得到 ${JSON.stringify(r)}`}`);C.push(ok)}
+gate('停止加碼：一般策略擋買進',Object.assign({},A,{id:'S11'}),'block');
+gate('停止加碼：只用原有資金的策略只提醒',Object.assign({},A,{id:'S12',ownCash:1}),'warn');
 const bad=C.filter(x=>!x).length;console.log(`\n${C.length-bad}／${C.length} 通過`);if(bad)process.exit(1);
