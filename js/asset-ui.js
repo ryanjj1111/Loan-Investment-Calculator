@@ -260,7 +260,9 @@ window.asTradeSave=()=>{const a=AT,c=cU(a.c);if(!c){toast('請填代號',0);retu
    if(a.k=='sell'){const h=holdings(S).find(z=>z.ac=='a'&&cU(z.n)==c);if(!h||h.q<=0){T.status='exit';T.exit=Object.assign(T.exit||{},{date:x.dt,reason:AS_RS2EXIT[x.rs]||'other',followed:a.fol});msg+=`，${T.id} 已標記為已出場`}}}}
  else if(a.ac!='a')x.thesisId='';
  stBuild();renderTrades();upd();if(typeof pxApply=='function')pxApply();toast(msg,0);asStock(c,a.ac)};
-window.asTradeDel=()=>{if(!confirm('刪除這筆交易？'))return;const x=S.trades[AT.i];S.trades.splice(AT.i,1);if(typeof trEd!='undefined')trEd.clear();renderTrades();upd();toast('已刪除',0);asStock(cU(x.n),x.ac=='a'?'a':'p')};
+window.asTradeDel=()=>{if(!confirm('刪除這筆交易？'))return;const x=S.trades[AT.i];S.trades.splice(AT.i,1);
+ // 這筆賣出連到出場規則的話，一起拿掉「已照規則賣出」（2026-12-10）
+ if(x.sig){const[tid,k0]=x.sig.split('|'),T0=stThesis(S,tid),v=T0&&T0.exAck&&T0.exAck[k0];if(v&&v.k=='sell'&&(v.tr==null||v.tr==x.id)){delete T0.exAck[k0];const L=T0.exLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].key==k0&&L[i].k=='sell'){L.splice(i,1);break}}}if(typeof trEd!='undefined')trEd.clear();renderTrades();upd();toast('已刪除',0);asStock(cU(x.n),x.ac=='a'?'a':'p')};
 
 // 當初符合的策略條件（個股頁）
 function asMetHtml(T,st){if(!st)return'';const ev=asEvHtml(cU(T.code));

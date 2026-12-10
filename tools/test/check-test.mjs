@@ -114,6 +114,7 @@ const sell2={id:'x2',dt:'2026-11-11',k:'sell',ac:'a',n:'9999',q:100,px:105,thesi
 C.push(soldCk('還沒賣：本益比離上緣 4.2% → 列在接近觸發',{px:100,pe:24},'near'));
 C.push(soldCk('盤中已照規則賣一半、收盤還沒到 → 不列、不解除',{px:100,pe:24,tr:[sell2],sold:1},'ack'));
 C.push(soldCk('已照規則賣一半、之後收盤到上緣 → 不再提醒賣剩下的一半',{px:105,pe:26.25,tr:[sell2],sold:1},'ack'));
+C.push(soldCk('連到的那筆賣出已經刪掉 → 不算賣過、重新列在接近觸發',{px:100,pe:24,tr:[],sold:1},'near,rearm'));
 C.push(soldCk('賣一半之後又加碼（部位重建）→ 重新判斷',{px:100,pe:24,tr:[sell2,{id:'x3',dt:'2026-11-12',k:'buy',ac:'a',n:'9999',q:100,px:98,thesisId:'T1'}],sold:1},'near,rearm'));
 C.push(sysStopCk('新版論點、系統性下跌、現價 85 → 只提醒停損改用 −20%（跌破季線、停損暫停）',{sver:2,px:85,bm:88,tx:88},'sys'));
 C.push(sysStopCk('新版論點、系統性下跌、現價 78（0050 −15%）→ 跌破均價 −20%（均價含手續費 100.14 → 80.11）',{sver:2,px:78,bm:85,tx:88},'stop@80.11'));

@@ -467,9 +467,11 @@ window.exAck=(id,key)=>exDecide(id,key,'skip');
 // 照規則賣出（sell）之後：剩下的部位只看其他出場條件，這條不再提醒（2026-12-10 使用者決定）；
 // 不會因為收盤條件不成立就解除（盤中先賣、收盤還沒到觸發價也算數），之後這個論點又買進（部位重建）才重新判斷
 const exRebuy=(T,d)=>(S.trades||[]).some(t=>t.thesisId==T.id&&t.k=='buy'&&(t.dt||'')>d);
-const exSold=(T,key)=>{const a=exAckOf(T,key);return!!(a&&a.k=='sell'&&!exRebuy(T,a.d))};
+// 連到的那筆賣出已經刪掉了，就不算照規則賣過（2026-12-10：刪掉重記之後規則被藏起來、新的那筆連不上）
+const exTrOk=a=>!a.tr||(S.trades||[]).some(t=>t.id==a.tr);
+const exSold=(T,key)=>{const a=exAckOf(T,key);return!!(a&&a.k=='sell'&&exTrOk(a)&&!exRebuy(T,a.d))};
 function exRearm(T){if(!T.exAck||!CK)return 0;let ch=0;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(!a||a.k=='na')continue;
- if(a.k=='sell'?exRebuy(T,a.d):x.r&&x.r.v===false){delete T.exAck[x.key];ch++}}return ch}
+ if(a.k=='sell'?(exRebuy(T,a.d)||!exTrOk(a)):x.r&&x.r.v===false){delete T.exAck[x.key];ch++}}return ch}
 const EX_KN={sell:'照規則賣出',na:'這條不適用',skip:'不照做',ack:'已處理'};
 const exBtns=(id,key)=>`<button class=ckmb onclick="exDecide('${id}','${key}','sell')">照規則賣出</button><button class=ckmb onclick="exDecide('${id}','${key}','na')">這條不適用</button><button class=ckmb onclick="exDecide('${id}','${key}','skip')">不照做</button><button class=ckmb onclick="aiOpen({q:'exit',th:'${id}',rule:'${key}'})">🤖 問 AI</button>`;
 // 個股頁、完整論點：出場條件卡
