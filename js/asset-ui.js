@@ -168,7 +168,7 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
  ${past.length?`<div class=sub>過去的論點</div>${past.map(t=>{const pp=stPerf(S,t);return`<div class=astl><span>${t.id}</span><span>${esc(t.exit.date||'')} 出場｜${esc((ST_EXIT.find(e=>e[0]==t.exit.reason)||['','未填原因'])[1])}｜報酬 ${asPct(pp.ret)}｜照規則：${t.exit.followed===''||t.exit.followed==null?'未填':+t.exit.followed?'是':'否'}</span><span></span></div>`}).join('')}`:''}`}
 
 // ---------- 快速記交易（買進點策略自動建論點；賣出顯示當初理由；股數歸零自動出場）
-window.asTradeOpen=o=>{o=o||{};if(o.i!=null){const x=S.trades[o.i];AT={i:o.i,k:x.k,dt:x.dt||TODAY,c:cU(x.n),ac:x.ac=='a'?'a':'p',q:x.q??'',px:x.px??'',dps:x.dps??'',pdt:x.pdt??'',rs:x.rs||'',note:x.note||'',sid:'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur}}
+window.asTradeOpen=o=>{o=o||{};if(o.i!=null){const x=S.trades[o.i];AT={i:o.i,k:x.k,dt:x.dt||TODAY,c:cU(x.n),ac:x.ac=='a'?'a':'p',q:x.q??'',px:x.px??'',dps:x.dps??'',pdt:x.pdt??'',rs:x.rs||'',note:x.note||'',sid:'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur,sig:x.sig||'',rule:x.sig?x.sig.split('|')[1]:'',ruleEd:x.sig?1:0}}
  else{const c=cU(o.c||''),h=c?holdings(S).find(z=>cU(z.n)==c&&(!o.ac||z.ac==o.ac)):null;AT={i:null,k:o.k||'buy',dt:o.dt||TODAY,c,ac:o.ac||(h?h.ac:(c?(/^00/.test(c)?'p':'a'):'a')),q:o.q!=null?String(o.q):'',px:c?String(num((S.px||{})[c])??(typeof PXL!='undefined'&&PXL[c]?PXL[c].v:'')):'',dps:o.dps!=null?String(o.dps):'',pdt:'',rs:'',note:'',sid:o.sid||'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur}}
  asOvOpen(asTradeHtml());asTh();asPrev()};
 const asAtIn=(f,t,ph,x)=>`<input ${t?'type='+t:''} ${t=='number'?'step=any':''} data-at="${f}" value="${esc(AT[f]??'')}" placeholder="${esc(ph||'')}" ${x||''}>`;
@@ -209,7 +209,19 @@ function asTh(){const el=$('atTh');if(!el||!AT)return;const a=AT,c=cU(a.c);if(a.
   <div>為什麼買：${esc(T.why||'（沒寫）')}</div><div>什麼情況代表我錯了：${esc(T.wrongIf||'（沒寫）')}</div>
   <div>停損 ${esc(T.stop||'—')}｜目標 ${esc(T.tgtPx||'—')}${p&&p.first?`｜${p.base?'策略起算後':'目前'} ${p.pl!=null?asY(p.pl)+'（'+asPct(p.ret)+'）':'需現價'}｜${p.base?'起算後':'持有'} ${Math.round(p.days)} 天`:''}</div>`:'<span class=h>這檔沒有進行中的論點。</span>'}
   <div class=chips>賣出依據：${AS_RS.sell.map(([k,l])=>chip('rs',k,l)).join('')}</div>
-  ${T?`<div class=chips>有沒有照規則做：${chip('fol','1','是')}${chip('fol','0','否')}</div><div class=h id=atLeft></div>`:''}</div>`}
+  ${T?`<div class=chips>有沒有照規則做：${chip('fol','1','是')}${chip('fol','0','否')}</div>${a.fol=='1'?asRulePick(T,st,a):''}<div class=h id=atLeft></div>`:''}</div>`}
+// 賣出照哪一條出場規則（2026-12-10）：連上規則後，那條規則記成「已照規則賣出」，接近觸發、要動作不再列；
+// 剩下的部位只看其他出場條件，之後加碼才重新判斷。沒選過時自動選：已成立或距離 5% 內、而且和賣出依據同類的規則只有一條
+function asRuleCand(T,st){if(!T||typeof exRules!='function')return[];const E=exEval(T),G=exTrig(T),L=[];
+ if(num(T.stop)!=null)L.push({key:'stop',lb:'跌破停損',act:'全部賣出'});
+  for(const x of st?exRules(st):[]){if((exAckOf(T,x.key)||{}).k=='na')continue;L.push({key:x.key,lb:x.lb||'出場條件',act:x.act||''})}
+ for(const o of L){const e=E.find(z=>z.key==o.key),g=G.filter(z=>z.key==o.key&&z.gap!=null).sort((a,b)=>Math.abs(a.gap)-Math.abs(b.gap))[0];
+  o.hot=!!(e&&e.r&&e.r.v===true)||!!(g&&Math.abs(g.gap)<=5);o.sold=o.key!='stop'&&exSold(T,o.key)}
+ return L}
+function asRulePick(T,st,a){const L=asRuleCand(T,st);if(!L.length)return'';
+ if(!a.ruleEd){const own=a.sig&&a.sig.split('|')[0]==T.id?a.sig.split('|')[1]:'',m=L.filter(o=>o.hot&&!o.sold&&EX_RS(o.lb)==a.rs);a.rule=own||(m.length==1?m[0].key:'')}
+ const b=(k,l)=>`<button class="${String(a.rule||'')==k?'on':''}" onclick="AT.ruleEd=1;asAtSet('rule','${k}')">${l}</button>`;
+ return`<div class=chips>照哪一條規則：${L.filter(o=>!o.sold||o.key==a.rule).map(o=>b(o.key,esc(o.lb)+(o.act?' → '+esc(o.act):'')+(o.hot?'（接近或已成立）':''))).join('')}${b('','都不是')}</div>${a.rule?`<div class=h>這條會記成「已照規則賣出」：接近觸發、要動作不再列，剩下的部位看其他出場條件；之後加碼才重新判斷。</div>`:''}`}
 // 買進時 App 判斷 ⛔：照樣買會標「規則外觀察」（2026-11-13）
 function asOvrWarn(T){if(typeof ckVerdict!='function')return'';let v=null;try{v=ckVerdict(T)}catch(e){}return v&&v.cls=='bad'?`<div class=wn>⚠️ App 判斷${esc(v.t)}。照樣買會標「規則外觀察」，績效另外算。</div>`:''}
 // 即時試算：手續費、建議股數、停損價、買進後占比
@@ -226,12 +238,19 @@ function asPrev(){if(!AT)return;const a=AT,c=cU(a.c),q=num(a.q),px=num(a.px),fe=
   if(sz){const Z=a.k=='buy'?stBuyQty(S,c,st,px,stp,1):null,H=Z&&Z.q!=null?{q:Z.q,by:Z.by,warn:Z.warn,block:Z.block,rwarn:Z.rwarn,loss:E0loss(st)}:null,E=stExposure(S),add=(q||0)*px,w=E.after(add)>0?((E.by[c]||0)+add)/E.after(add)*100:0,cap=stCapStock(S,c,st);
    sz.innerHTML=(rr?`賺賠比 <b class="${+st.rr&&rr.rr<2?'bad':''}">${rr.rr.toFixed(1)}</b>（目標＝近一年最高收盤 ${rr.tgt}，停損 ${stp}）${+st.rr&&rr.rr<2?' ⛔ 低於 2':''}<br>`:'')+(Z&&Z.block?`<b class=bad>⛔ ${esc(Z.block)}</b><br>`:'')+(Z&&Z.warn?`<span class=wn>⚠️ ${esc(Z.warn)}</span><br>`:'')+(Z&&!Z.block&&Z.rwarn?`<span class=wn>⚠️ ${esc(Z.rwarn)}</span><br>`:'')+(H&&!Z.block?`建議最多 ${R(H.q)} 股（受限於${esc(H.by)}；每筆最多虧 ${R(H.loss)} 元＝主動部位 × ${st.riskPct}%）<br>`:'')+(q?`買進後占主動部位 <b class="${w>cap?'wn':''}">${w.toFixed(1)}%</b>（上限 ${cap}%）${w>cap?' ⚠️ 超過上限':''}`:'')+(()=>{if(!q)return'';const g=a.theme||stGrpOf(S,c)[0],cur=(E.grp[g]||0)-(stGrpOf(S,c).includes(g)?0:0),gw=E.after(add)>0?(cur+add)/E.after(add)*100:0,gc=stCapGroup(S,g,st);return`<br>買進後「${esc(g)}」占主動 <b class="${gw>gc?'wn':''}">${gw.toFixed(1)}%</b>（族群上限 ${gc}%）${gw>gc?' ⚠️ 超過上限':''}`})()}}
  const lf=$('atLeft');if(lf&&a.k=='sell'){const h=holdings(S).find(z=>z.ac=='a'&&cU(z.n)==c),own=(h?h.q:0)+(a.i!=null&&S.trades[a.i].k=='sell'?num(S.trades[a.i].q)||0:0),left=own-(q||0);lf.innerText=q?(left<=0?'賣完後股數歸零，論點會自動標記為「已出場」。':`賣出後剩 ${R(left)} 股。`):''}}
+// 賣出連到出場規則（2026-12-10）：x.sig＝論點|規則；那條規則記 exAck＝sell（附股數、價格、交易 id）。改成「都不是」或「沒照規則」就拿掉
+function asRuleLink(x,a,isNew){const old=x.sig||'',T=!isNew&&x.thesisId?stThesis(S,x.thesisId):asThesisOf(S,cU(x.n)),key=T&&a.fol=='1'?(a.rule!=null?a.rule:(a.sig&&a.sig.split('|')[0]==T.id?a.sig.split('|')[1]:'')):'',nw=key?T.id+'|'+key:'';
+ if(old&&old!=nw){const[tid,k0]=old.split('|'),T0=stThesis(S,tid),v=T0&&T0.exAck&&T0.exAck[k0];if(v&&v.k=='sell'&&(v.tr==null||v.tr==x.id))delete T0.exAck[k0]}
+ if(!nw){delete x.sig;return}x.sig=nw;
+ const v0=(T.exAck||{})[key];if(old!=nw||!v0||v0.k!='sell'){exMark(T,key,'sell','',x.dt);const L=T.exLog[T.exLog.length-1];if(L){L.q=x.q;L.px=x.px}}
+ Object.assign(T.exAck[key],{q:x.q,px:x.px,tr:x.id})}
 window.asTradeSave=()=>{const a=AT,c=cU(a.c);if(!c){toast('請填代號',0);return}
  if(a.i==null&&!asCodeOk(c)&&!a.cOk){toast(`找不到代號「${c}」：請從建議選一檔，或按「仍要使用」`,0);return}
  if(a.k!='div'&&(!(num(a.q)>0)||!(num(a.px)>0))){toast('請填股數與成交價',0);return}
  if(a.k=='div'&&num(a.dps)==null){toast('請填每股配息',0);return}
  const isNew=a.i==null,x=isNew?NEW.trades():S.trades[a.i];if(isNew)S.trades.push(x);
- Object.assign(x,{dt:a.dt||TODAY,ac:a.ac,k:a.k,n:c,note:a.note||'',rs:a.rs||''});if(a.sig&&isNew){x.sig=a.sig;const[tid,key]=a.sig.split('|'),T0=stThesis(S,tid);if(T0&&typeof exMark=='function')exMark(T0,key,'sell','',x.dt)}if(a.k=='div'){x.dps=a.dps;x.pdt=a.pdt||'';x.q='';x.px=''}else{x.q=a.q;x.px=a.px}
+ Object.assign(x,{dt:a.dt||TODAY,ac:a.ac,k:a.k,n:c,note:a.note||'',rs:a.rs||''});if(a.k=='div'){x.dps=a.dps;x.pdt=a.pdt||'';x.q='';x.px=''}else{x.q=a.q;x.px=a.px}
+ if(a.k=='sell'&&a.ac=='a'&&typeof exMark=='function')asRuleLink(x,a,isNew);
  let msg=isNew?'已記錄':'已修改';
  if(a.ac=='a'&&a.k!='div'){let T=!isNew&&x.thesisId?stThesis(S,x.thesisId):asThesisOf(S,c);
   if(a.k=='buy'&&T&&T.status=='plan'&&!T.ovr&&typeof ckVerdict=='function'){try{const v=ckVerdict(T);if(v&&v.cls=='bad')T.ovr={d:x.dt,v:'bad',why:v.t}}catch(e){}}
@@ -426,7 +445,7 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
   ${done.map(x=>`<div class=tmdone>${ic('circle-pause')}今天已決定不照做：<b>${nm(x.c)}</b> ${esc(x.lb)}（${esc(x.dec.n)}） <button class=lk onclick="exUndo('${x.T.id}','stop')">撤銷</button></div>`).join('')}`:'';
  // ③ 接近觸發：全部列出，按距離排序
  const nr=R.near.length?`<div class=tmsh id=tmN>接近觸發 <span>${R.near.length}</span><em>明天收盤碰到就成立</em></div>${R.near.map(x=>`<div class=tmn><b>${nm(x.c)} ${asSid(x.T)}</b><span class=tg>距 ${x.o.gap>=0?'+':''}${x.o.gap.toFixed(1)}%</span>
-  <span class=h>${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span></div>`).join('')}`:'';
+  <span class=h>${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span>${x.o.key?`<div class=bt>${dec(x.T,x.o.key,'盤中已賣：記賣出')}</div>`:''}</div>`).join('')}`:'';
  // ④ 要注意、還能買多少：收起來，只顯示一行摘要
  const wt=R.watch.length?`<details class=tmx id=tmW><summary><b>要注意</b> <span class=h>${R.watch.length}｜${esc(String(R.watch[0].t).slice(0,22))}${String(R.watch[0].t).length>22||R.watch.length>1?'…':''}</span></summary>${R.watch.map(x=>`<div class=tmr>${x.d?asD(x.d)+' ':''}${esc(x.t)}${x.a?asAlBtns(x.a):''}</div>`).join('')}</details>`:'';
  const cap=!(S.theses||[]).some(T=>T.status!='exit')?'':`<div class=tmcap>還能買：壓力虧損剩 ${R.room!=null?`<b>${W2(R.room)} 萬</b>`:'—（先在結算填現金）'}${buys.length?`｜可以買 ${buys.length} 檔（上面「買」）`:'｜沒有可以買的論點'}</div>`;

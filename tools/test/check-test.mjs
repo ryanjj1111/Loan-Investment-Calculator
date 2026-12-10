@@ -99,6 +99,22 @@ function sysStopCk(name,o,want){ctx.__o=o;run(`{for(const k in CKM)delete CKM[k]
  CK={d:'2026-11-10',f:${JSON.stringify(F)},s:{'9999':${JSON.stringify(F)}.map(k=>({c:__o.px,ry:[5,3,1,2,1,3],rLag:0,m60:__o.px+5})[k]??null)},rM:'2026-10',mkt:{taiex:{c:__o.tx,hi250:100,m20:90,m60:95}}};
  const A=stAlerts(S).filter(a=>a.th=='T1'&&/^(stop|exit|sys)$/.test(a.k));__r=A.map(a=>a.k+(a.sys?'@'+a.sys:'')).sort().join(',')}`);
  const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
+// 照規則部分賣出（2026-12-10）：盤中先賣一半（收盤還沒到觸發價），這條不再列在接近觸發／要動作，收盤條件不成立也不解除；之後加碼才重新判斷
+function soldCk(name,o,want){ctx.__o=o;run(`{for(const k in CKM)delete CKM[k];PXH={};PXL=undefined;
+ const ex='1. 停利：本益比回到近 5 年區間上緣，先賣一半\\n2. 停損：跌破均價 −10%，全部賣出';
+ S={bm:'0050',outlook:{},init:[],rules:[],events:[],strategies:[{id:'S01',ver:1,name:'測試',exit:ex,riskPct:'1',hist:[]}],
+  theses:[{id:'T1',code:'9999',sid:'S01',sver:1,status:'hold',created:'2026-11-04',stop:'80'}],
+  trades:[{id:'x1',dt:'2026-11-04',k:'buy',ac:'a',n:'9999',q:200,px:90,thesisId:'T1'}].concat(__o.tr||[]),px:{'9999':__o.px},pxd:{},pxa:{}};
+ CK={d:'2026-11-10',f:${JSON.stringify(F)},s:{'9999':${JSON.stringify(F)}.map(k=>({c:__o.px,pe:__o.pe,peHi5:25,ry:[5,3,1,2,1,3],rLag:0})[k]??null)},rM:'2026-10',mkt:{taiex:{c:100,hi250:100}}};
+ const T=S.theses[0];if(__o.sold){exMark(T,'1','sell','','2026-11-11');Object.assign(T.exAck['1'],{q:100,px:105,tr:'x2'})}
+ const re=exRearm(T),tg=exTrig(T).filter(o=>o.key=='1').length,al=stAlerts(S).filter(a=>a.th=='T1'&&a.k=='exit'&&a.key=='1').length;
+ __r=[tg?'near':'',al?'alert':'',(T.exAck||{})['1']?'ack':'',re?'rearm':''].filter(Boolean).join(',')||'none'}`);
+ const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
+const sell2={id:'x2',dt:'2026-11-11',k:'sell',ac:'a',n:'9999',q:100,px:105,thesisId:'T1',sig:'T1|1'};
+C.push(soldCk('還沒賣：本益比離上緣 4.2% → 列在接近觸發',{px:100,pe:24},'near'));
+C.push(soldCk('盤中已照規則賣一半、收盤還沒到 → 不列、不解除',{px:100,pe:24,tr:[sell2],sold:1},'ack'));
+C.push(soldCk('已照規則賣一半、之後收盤到上緣 → 不再提醒賣剩下的一半',{px:105,pe:26.25,tr:[sell2],sold:1},'ack'));
+C.push(soldCk('賣一半之後又加碼（部位重建）→ 重新判斷',{px:100,pe:24,tr:[sell2,{id:'x3',dt:'2026-11-12',k:'buy',ac:'a',n:'9999',q:100,px:98,thesisId:'T1'}],sold:1},'near,rearm'));
 C.push(sysStopCk('新版論點、系統性下跌、現價 85 → 只提醒停損改用 −20%（跌破季線、停損暫停）',{sver:2,px:85,bm:88,tx:88},'sys'));
 C.push(sysStopCk('新版論點、系統性下跌、現價 78（0050 −15%）→ 跌破均價 −20%（均價含手續費 100.14 → 80.11）',{sver:2,px:78,bm:85,tx:88},'stop@80.11'));
 C.push(sysStopCk('舊版論點（沒有 sysStop）→ 照原本停損價、跌破季線',{sver:1,px:85,bm:88,tx:88},'exit,stop'));
