@@ -464,7 +464,12 @@ window.exDecide=(id,key,k,how)=>{const T=stThesis(S,id);if(!T)return;const x=key
 const exReStock=()=>{try{if(typeof asCur!='undefined'&&asCur&&!AT&&$('asOv')&&$('asOv').style.display=='flex'){const b=$('asOvB'),h=b.scrollTop;asStock(asCur.c,asCur.ac);$('asOvB').scrollTop=h}}catch(e){}};
 window.exUndo=(id,key)=>{const T=stThesis(S,id);if(!T||!T.exAck)return;delete T.exAck[key];T.exLog=(T.exLog||[]);for(let i=T.exLog.length-1;i>=0;i--)if(T.exLog[i].key==key){T.exLog.splice(i,1);break}save();upd();if(typeof asCalc=='function')asCalc();exReStock()};
 window.exAck=(id,key)=>exDecide(id,key,'skip');
-function exRearm(T){if(!T.exAck||!CK)return 0;let ch=0;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(a&&a.k!='na'&&x.r&&x.r.v===false){delete T.exAck[x.key];ch++}}return ch}
+// 照規則賣出（sell）之後：剩下的部位只看其他出場條件，這條不再提醒（2026-12-10 使用者決定）；
+// 不會因為收盤條件不成立就解除（盤中先賣、收盤還沒到觸發價也算數），之後這個論點又買進（部位重建）才重新判斷
+const exRebuy=(T,d)=>(S.trades||[]).some(t=>t.thesisId==T.id&&t.k=='buy'&&(t.dt||'')>d);
+const exSold=(T,key)=>{const a=exAckOf(T,key);return!!(a&&a.k=='sell'&&!exRebuy(T,a.d))};
+function exRearm(T){if(!T.exAck||!CK)return 0;let ch=0;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(!a||a.k=='na')continue;
+ if(a.k=='sell'?exRebuy(T,a.d):x.r&&x.r.v===false){delete T.exAck[x.key];ch++}}return ch}
 const EX_KN={sell:'照規則賣出',na:'這條不適用',skip:'不照做',ack:'已處理'};
 const exBtns=(id,key)=>`<button class=ckmb onclick="exDecide('${id}','${key}','sell')">照規則賣出</button><button class=ckmb onclick="exDecide('${id}','${key}','na')">這條不適用</button><button class=ckmb onclick="exDecide('${id}','${key}','skip')">不照做</button><button class=ckmb onclick="aiOpen({q:'exit',th:'${id}',rule:'${key}'})">🤖 問 AI</button>`;
 // 個股頁、完整論點：出場條件卡
@@ -472,16 +477,16 @@ function ckExitHtml(T,st){if(!st||T.status!='hold')return'';const L=exRules(st);
  if(!CK)return`<div class="asck ckc"><b>🚪 出場條件</b><div class=h>${ckErr?'讀不到自動檢核資料。':'資料讀取中…'}</div></div>`;
  const E=exEval(T),X=exCtx(T),SY=exSysStop(T);
  const p=stPerf(S,T),rm=typeof stRmul=='function'?stRmul(T,p.ret):null;
- return`<div class="asck ckc"><b>🚪 出場條件</b> <span class=h>策略均價 ${X.avg!=null?f2(X.avg):'—'}${X.peak!=null?`｜持有期間最高 ${f2(X.peak)}`:''}${num(T.risk0)?`｜進場停損 ${f2(num(T.stop0))}（每股風險 ${f1(num(T.risk0))}%${T.rec0=='補記'?'，補記':''}）${rm!=null?`，目前 ${rm>=0?'+':''}${rm.toFixed(2)}R`:''}`:''}</span>${tipI('🔴 成立（照規則處理）\n✓ 沒有成立\n⏸ 起算前就已知、等新資料；或系統性下跌期間暫停\n⏳ 資料不足\n❔ 要自己判斷','圖示')}${SY||E.some(x=>x.r&&x.r.v===true)||(typeof stStopBroken=='function'&&stStopBroken(num(T.stop),num((S.px||{})[cU(T.code)])))?exSysHtml(T,'h'):''}${SY?`<div class=wn>🧭 ${esc(exSysTxt(SY))}</div>`:''}${E.map(x=>{const r=x.r,off=exSysOff(x,SY),ic=(exAckOf(T,x.key)||{}).k=='na'?'🚫':off?'⏸':!r?'❔':r.v===true?'🔴':r.pre?'⏸':r.v===false?'✓':'⏳';
-  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
+ return`<div class="asck ckc"><b>🚪 出場條件</b> <span class=h>策略均價 ${X.avg!=null?f2(X.avg):'—'}${X.peak!=null?`｜持有期間最高 ${f2(X.peak)}`:''}${num(T.risk0)?`｜進場停損 ${f2(num(T.stop0))}（每股風險 ${f1(num(T.risk0))}%${T.rec0=='補記'?'，補記':''}）${rm!=null?`，目前 ${rm>=0?'+':''}${rm.toFixed(2)}R`:''}`:''}</span>${tipI('🔴 成立（照規則處理）\n✓ 沒有成立\n⏸ 起算前就已知、等新資料；或系統性下跌期間暫停\n⏳ 資料不足\n❔ 要自己判斷','圖示')}${SY||E.some(x=>x.r&&x.r.v===true)||(typeof stStopBroken=='function'&&stStopBroken(num(T.stop),num((S.px||{})[cU(T.code)])))?exSysHtml(T,'h'):''}${SY?`<div class=wn>🧭 ${esc(exSysTxt(SY))}</div>`:''}${E.map(x=>{const r=x.r,off=exSysOff(x,SY),ic=(exAckOf(T,x.key)||{}).k=='na'?'🚫':exSold(T,x.key)?'✓':off?'⏸':!r?'❔':r.v===true?'🔴':r.pre?'⏸':r.v===false?'✓':'⏳';
+  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(a&&exSold(T,x.key))return`<div class=h>✓ ${ckMD(a.d)} 已照規則賣出${a.q?` ${Number(a.q).toLocaleString()} 股`:''}${a.px?` @${a.px}`:''}：剩下的部位看其他出場條件，之後加碼才重新判斷 <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
   ${exTrigHtml(T)}<div class=h style="margin-top:4px">自動判斷只看公開資料與你記的交易，僅供參考，不是投資建議。</div></div>`}
 
 // ---------- 今天的觸發價：和價格有關的出場規則，今天收盤到哪個價位就成立
 // 均線用最近一次檢核資料的均線估（今天的收盤會讓均線移動一點，所以標「約」）；均價、最高點、停損價、本益比上緣是精確的
 function exTrig(T){const st=stStrat(S,T.sid),c=cU(T.code),m0=CK?ckM(c):null,m=m0&&m0.jp?null:m0,X=exCtx(T),out=[],SY=exSysStop(T);
- const add=(px,dir,what,act,ap)=>{if(px!=null&&isFinite(px)&&px>0)out.push({px:+px.toFixed(2),dir,what,act,ap:!!ap})};
- if(SY)add(SY.px,'≤',`系統性下跌停損（均價 −${SY.pct}%）`,'全部賣出');else if(num(T.stop)!=null)add(num(T.stop),'≤','論點停損價','全部賣出');
- for(const x of exRules(st)){if((exAckOf(T,x.key)||{}).k=='na'||exSysOff(x,SY))continue;for(const p of ckN(exNorm(x.cond)).split(/,或者?/)){if(/,且/.test(p))continue;let g;
+ let K='';const add=(px,dir,what,act,ap)=>{if(px!=null&&isFinite(px)&&px>0)out.push({px:+px.toFixed(2),dir,what,act,ap:!!ap,key:K})};
+ K='stop';if(SY)add(SY.px,'≤',`系統性下跌停損（均價 −${SY.pct}%）`,'全部賣出');else if(num(T.stop)!=null)add(num(T.stop),'≤','論點停損價','全部賣出');
+ for(const x of exRules(st)){if((exAckOf(T,x.key)||{}).k=='na'||exSold(T,x.key)||exSysOff(x,SY))continue;K=x.key;for(const p of ckN(exNorm(x.cond)).split(/,或者?/)){if(/,且/.test(p))continue;let g;
   if((g=p.match(/^(?:收盤價?|股價)?跌破(月線|季線|半年線)(?:[−-](\d+(?:\.\d+)?)%)?$/))&&m){const ma=m[CK_MA[g[1]][0]];if(ma!=null)add(ma*(1-(+(g[2]||0))/100),'<',`跌破${g[1]}${g[2]?' −'+g[2]+'%':''}`,x.act,1)}
   else if((g=p.match(/^(?:現價|收盤價?|股價)?跌破(?:策略)?均價[−-](\d+(?:\.\d+)?)%$/))&&X.avg!=null)add(X.avg*(1-g[1]/100),'<',`跌破均價 −${g[1]}%`,x.act)
   else if((g=p.match(/^(?:從)?(?:持有期間)?(?:的)?最高(?:點|收盤)?回落(\d+(?:\.\d+)?)%(?:時)?$/))&&X.peak!=null)add(X.peak*(1-g[1]/100),'≤',`從最高點回落 ${g[1]}%`,x.act)
@@ -489,7 +494,7 @@ function exTrig(T){const st=stStrat(S,T.sid),c=cU(T.code),m0=CK?ckM(c):null,m=m0
   else if(/^本益比(?:回)?到(?:近)?5年(?:本益比)?區間(?:的)?上緣$/.test(p)&&m&&m.pe>0&&m.peHi5)add(m.c*m.peHi5/m.pe,'≥','本益比到 5 年上緣',x.act)
   else if(/^股價淨值比到(?:近)?10年區間(?:的)?上1\/3$/.test(p)&&m&&m.pb>0&&m.pbQ&&m.pbQ[1]>0)add(m.c*m.pbQ[1]/m.pb,'≥','股價淨值比到近 10 年區間上 1/3',x.act)}}
  const px=(pxNow(c)||{}).v??(m&&m.c),U=[];for(const o of out){if(px!=null&&(o.dir=='≥'?px>=o.px:px<=o.px)&&o.what!='論點停損價'&&!/^系統性下跌停損/.test(o.what))continue;// 已經過了的觸發價不列（那條規則已經成立）
- const d=U.find(u=>(u.dir=='≥')==(o.dir=='≥')&&Math.abs(u.px/o.px-1)<0.003);if(d){if(d.what=='論點停損價'){d.what=o.what+'（＝論點停損價）';d.act=o.act;d.ap=o.ap}else if(o.what=='論點停損價')d.what+='（＝論點停損價）';else d.what+='、'+o.what;continue}U.push(o)}
+ const d=U.find(u=>(u.dir=='≥')==(o.dir=='≥')&&Math.abs(u.px/o.px-1)<0.003);if(d){if(d.what=='論點停損價'){d.what=o.what+'（＝論點停損價）';d.act=o.act;d.ap=o.ap;d.key=o.key}else if(o.what=='論點停損價')d.what+='（＝論點停損價）';else d.what+='、'+o.what;continue}U.push(o)}
  U.forEach(o=>{o.gap=px?(o.px/px-1)*100:null;o.hit=o.gap!=null&&(o.dir=='≥'?o.gap<=0:o.gap>=0)});return U.sort((a,b)=>(b.hit-a.hit)||Math.abs(a.gap??99)-Math.abs(b.gap??99))}
 function exTrigHtml(T,n){const L=exTrig(T).slice(0,n||9);if(!L.length)return'';
  return`<div class=h style="margin-top:4px"><b>今天收盤的觸發價</b>（收盤判斷，回測也是隔天開盤成交）</div>${L.map(o=>`<div class=ckl style="font-size:12.5px">${o.hit?'🔴 ':''}收盤 ${o.dir} <b>${o.ap?'約 ':''}${f2(o.px)}</b>${o.gap!=null?` <span class=h>（${o.hit?'現價已經到了':'距現價 '+(o.gap>=0?'+':'')+o.gap.toFixed(1)+'%'}）</span>`:''}：${esc(o.what)}${o.act?' → '+esc(o.act):''}</div>`).join('')}`}
