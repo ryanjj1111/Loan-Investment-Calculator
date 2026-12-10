@@ -23,17 +23,22 @@ export function rocIso(v) {
 
 const IS_CONF = /法人說明會|法說會|業績發表會|投資人說明會/;
 const NOT_CONF = /股東會|股東常會|公開說明書|董事會/;   // 「法人說明會」以外常一起出現的字，只出現這些的不算
+const NOT_ANN = /澄清|報導|媒體|新聞/;   // 澄清報導、回應新聞的公告不是法說
 // 一則重大訊息 → 法說資料；不是法說就回 null
 export function parseConf(o, mkt = '') {
   const subj = pick(o, '主旨', 'Subject', /^主旨/), body = pick(o, '說明', 'Description', /說明$/);
   const text = (subj + ' ' + body).replace(/\s+/g, ' ');
   if (!IS_CONF.test(text) || (NOT_CONF.test(subj) && !IS_CONF.test(subj))) return null;
+  // 澄清媒體報導的公告：說明常引用「法說會」內容，不是開法說（12/9 一則澄清報導被當成當天的法說）
+  if (NOT_ANN.test(subj)) return null;
   const c = pick(o, '公司代號', 'SecuritiesCompanyCode', 'CompanyCode'), n = pick(o, '公司名稱', 'CompanyName', '公司簡稱');
   if (!/^\d{4,6}[A-Z]?$/.test(c)) return null;
   const B = body.replace(/\s+/g, ' ');
   // 日期：說明裡「召開法人說明會之日期：115/12/03」最準；沒有就用事實發生日
   let d = '', m = /說明會之?日期\s*[:：]\s*([\d\/\-.年月日\s]{6,14})/.exec(B);
   if (m) d = rocIso(m[1]);
+  // 主旨沒有法說字樣、說明裡也沒有寫法說日期的，只是順帶提到法說，不算
+  if (!d && !IS_CONF.test(subj)) return null;
   if (!d) d = rocIso(pick(o, '事實發生日', 'FactDate', 'DateOfOccurrence'));
   if (!d) return null;
   let t = ''; m = /說明會之?時間\s*[:：]\s*(?:(上午|下午)\s*)?(\d{1,2})\s*(?:時(?:\s*(\d{1,2})\s*分)?|[:：]\s*(\d{2}))/.exec(B);
