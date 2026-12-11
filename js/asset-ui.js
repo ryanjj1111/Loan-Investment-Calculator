@@ -17,7 +17,7 @@ window.asSetG=k=>{asG=k;ls('lcag',k);asBuild()};window.asSetSo=k=>{asSo=k;ls('lc
 window.asShowClosed=v=>{asCl=!!v;ls('lcac',v?'1':'0');asCalc()};
 
 // ---------- 首頁
-function asBmTxt(v){const bm=esc(bmC(S));if(v.bmDiff!=null&&v.bmVal){const p=v.bmDiff/v.bmVal*100;return`持股 ${W2(v.mv)} 萬，改買 ${bm} 會是 ${W2(v.bmVal)} 萬 → <b class="${asC(v.bmDiff)}">${v.bmDiff>=0?'多':'少'} ${W2(Math.abs(v.bmDiff))} 萬（${p>=0?'+':''}${p.toFixed(1)}%）</b>`}if(!v.inv)return'—';if(v.miss.length)return'<span class=h>需要全部現價</span>';if(v.bmMiss)return`<span class=wn>缺 ${v.bmMiss} 筆交易當天的 ${bm} 價格</span>`;return`<span class=wn>需要 ${bm} 現價</span>`}
+function asBmTxt(v){const bm=esc(bmC(S));if(v.bmDiff!=null&&v.bmVal){const p=v.bmDiff/v.bmVal*100,dv=v.div||0,bd=v.bmDiv||0;return`持股 ${W2(v.mv)} 萬${dv?`＋配息 ${W2(dv)} 萬`:''}，改買 ${bm} 會是 ${W2(v.bmVal)} 萬${bd?`（含配息 ${W2(bd)} 萬）`:''} → <b class="${asC(v.bmDiff)}">${v.bmDiff>=0?'多':'少'} ${W2(Math.abs(v.bmDiff))} 萬（${p>=0?'+':''}${p.toFixed(1)}%）</b>`}if(!v.inv)return'—';if(v.miss.length)return'<span class=h>需要全部現價</span>';if(v.bmMiss)return`<span class=wn>缺 ${v.bmMiss} 筆交易當天的 ${bm} 價格</span>`;return`<span class=wn>需要 ${bm} 現價</span>`}
 // 信貸重點卡片收合時的一行摘要（每張卡片取標題與第一行數字）
 // 策略編號標籤（第二批）
 const asSid=T=>!T?'':typeof stIsU=='function'&&stIsU(T)?'<span class=sid>不歸類</span>':T.sid?`<span class=sid>${esc(T.sid)}</span>`:'';
@@ -39,7 +39,7 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
   <div class=c><small>已實現與股利</small><b class="${asC(z.realB+z.div)}">${asM(z.realB+z.div)}</b><small>賣出損益與配息</small></div>
   <div class=c><small>總損益</small><b class="${asC(z.totB)}">${asM(z.totB)}</b><small>${z.noC0?`<span class=wn>${z.noC0} 檔沒填成本</span>`:'未實現損益＋已實現與股利'}</small></div></div>
   ${asPostOn()?`<div class=ash2 style="margin-top:10px">📅 撥款後績效 <span class=h>（${esc(asD(S.dd))} 起；撥款前持股以撥款日收盤價計，和信貸頁一致）</span> <button class=lk onclick="asPostSet(0)">隱藏</button></div>
-  <div class=asl>撥款後損益 <b class="${asC(z.tot)}">${asM(z.tot)}</b>（${all.days<182.6?'期間報酬 '+asPct(all.ret):'年化 '+asPct(all.xr)}）</div>
+  <div class=asl>撥款後損益 <b class="${asC(all.tot)}">${asM(all.tot)}</b>（${all.days<182.6?'期間報酬 '+asPct(all.ret):'年化 '+asPct(all.xr)}）${all.divN?` <span class=h>含配息 ${asM(all.div)}</span>`:''}${tipI('撥款後損益＝未實現＋已實現＋配息。配息用公開的除權息資料，除息日當天就算（除息日前一天的股數 × 每股現金股利），不用記配息、不看月結；和下面「和 '+bm+' 比」同一套。💼 損益總覽的「已實現與股利」和券商 App 一樣，要記了配息才算。','撥款後損益的配息')}</div>
   ${(()=>{const s=asPostSplit(S);return s.n1&&s.n0?`<div class=asl>其中：撥款後有買賣的 ${s.n1} 檔 <b class="${asC(s.v1)}">${asM(s.v1)}</b>｜撥款前持股（之後沒有再買賣）${s.n0} 檔 <b class="${asC(s.v0)}">${asM(s.v0)}</b>${s.miss?' <span class=h>（'+s.miss+' 檔需現價）</span>':''}</div>`:''})()}
   <div class=asl>和 ${bm} 比：如果撥款日的持股和之後每一筆買賣，都改成同一天、同金額買賣 ${bm}<div>・全部：${asBmTxt(all)}</div><div>・主動：${asBmTxt(act)}</div></div>
   <div class=asl>${loan} <button class=lk onclick="setWs('loan')">看信貸 ›</button></div>`:`<div class=asl style="margin-top:8px"><button class=lk onclick="asPostSet(1)">📅 顯示撥款後績效</button> ${tipI('有用信貸投資時，看撥款日之後的損益和 vs '+bm+'。','撥款後績效')}</div>`}
@@ -101,7 +101,9 @@ window.asPostSet=v=>{S.postOn=v;save();asCalc()};
 // 這檔在撥款日之後有沒有買賣（只有撥款前持股、之後沒有再買賣的，不顯示個股的撥款後損益）
 const asHasPost=r=>(S.trades||[]).some(x=>(x.k=='buy'||x.k=='sell')&&cU(x.n)==r.c&&(x.ac=='a'?'a':'p')==r.ac&&x.dt&&(!S.dd||x.dt>=S.dd));
 // 撥款後損益拆成：撥款後有買賣的、撥款前持股（之後沒有再買賣）
-function asPostSplit(S){const o={n1:0,v1:0,n0:0,v0:0,miss:0};for(const r of asRows(S)){const v=(r.un||0)+(r.real||0)+(r.div||0);if(r.open&&r.un==null)o.miss++;if(asHasPost(r)){o.n1++;o.v1+=v}else if(r.open||r.real||r.div){o.n0++;o.v0+=v}}return o}
+// 配息和撥款後損益同一套（2026-12-11）：公開除權息資料、除息日入帳
+function asPostSplit(S){const o={n1:0,v1:0,n0:0,v0:0,miss:0},DV={};for(const e of asDivPub(S))DV[e.ac+'|'+e.c]=(DV[e.ac+'|'+e.c]||0)+e.v;
+ for(const r of asRows(S)){const dv=DV[r.ac+'|'+r.c]||0,v=(r.un||0)+(r.real||0)+dv;r.div=dv;if(r.open&&r.un==null)o.miss++;if(asHasPost(r)){o.n1++;o.v1+=v}else if(r.open||r.real||r.div){o.n0++;o.v0+=v}}return o}
 
 // ---------- 個股頁
 function asOvOpen(h){$('asOvB').innerHTML=h;$('asOv').style.display='flex';$('asOvB').scrollTop=0;document.body.style.overflow='hidden'}
@@ -146,7 +148,8 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
    <div class=asbtn><button onclick="asRev('${T.id}','其他',1)">✅ 論點仍成立</button><button onclick="asRev('${T.id}','其他',0)">⚠️ 有疑慮</button><button onclick="asClose();setWs('st');stOpenTh('${T.id}')">完整論點 ›</button>${T.status=='hold'?`<button onclick="asConvOpen('${T.id}')">🔁 換策略</button>`:''}</div>
    ${rv.length?`<div class=h>最近檢查：${rv.map(v=>`${asD(v.date)} ${esc(v.kind)} ${+v.ok?'✅':'⚠️'}${v.note?' '+esc(v.note):''}`).join('｜')}</div>`:''}</div>`}
  else if(ac=='a'){const L=(S.strategies||[]).filter(s=>+s.on);th=`<div class=asth>這檔還沒有投資論點。選一個策略就會建立，原本的交易${r.iq?'和撥款前的期初持股':''}會一起歸入：<div class=chips>${L.map(s=>`<button onclick="asNewTh('${c}','${s.id}')">${esc(s.id+' '+s.name)}</button>`).join('')||'<span class=h>先到「🧭 策略」建立策略</span>'}${r.open?`<button onclick="asNewTh('${c}','${ST_U}')">不歸類</button>${tipI('進不了任何策略的持股選「不歸類」：只有停損價和重新評估日，不算策略績效。','不歸類')}`:''}</div></div>`}
- const tot=r.open&&r.un!=null?r.un+r.real+r.div:(!r.open?r.real+r.div:null);
+ // 撥款後損益的配息：公開除權息資料、除息日入帳（2026-12-11，和資產頁「撥款後績效」同一套）；「已實現｜股利」照券商用配息紀錄
+ const dvP=asDivPub(S,ac).filter(e=>e.c==cU(c)).reduce((a,e)=>a+e.v,0),tot=r.open&&r.un!=null?r.un+r.real+dvP:(!r.open?r.real+dvP:null);
  const tl=(S.trades||[]).map((x,i)=>({x,i})).filter(o=>cU(o.x.n)==c&&(o.x.ac=='a'?'a':'p')==ac).sort((a,b)=>(b.x.dt||'')>(a.x.dt||'')?1:(b.x.dt||'')<(a.x.dt||'')?-1:b.i-a.i);
  const ini=hasInit(S)?(S.init||[]).filter(z=>(z.ac=='a'?'a':'p')==ac&&cU(z.n)==c&&(+z.q||0)>0):[];
  return`<div class=ovh><button onclick="asClose()">✕</button><div><b>${esc(c)} ${esc(nameOf(c))}</b> <span class=h>${ac=='a'?'⚡ 主動':'🛡️ 被動'}</span></div>${ac=='a'?`<button class=aiq onclick="aiOpen({q:${(()=>{try{const T0=asThesisOf(S,c);return T0&&exEval(T0).some(x=>x.r&&x.r.v===true&&!exAckOf(T0,x.key))?"'exit'":"'buy'"}catch(e){return"'buy'"}})()},codes:['${esc(c)}']})">🤖 問 AI</button>`:''}</div>

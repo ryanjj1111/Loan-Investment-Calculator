@@ -1,6 +1,7 @@
 // 資產趨勢「同金流 0050」測試（代號與數字都是虛構的）：node tools/test/trend-test.mjs
 // 1) 買的股票和 0050 每天漲跌完全相同時，同金流 0050 線要和持股市值每天一樣（買進、賣出、配息都不能讓兩條線分開）
-// 2) 最後一天的同金流 0050 要等於總覽「改買 0050 會是 Y 萬」（asVsBm）
+// 2) 最後一天的同金流 0050 要等於總覽「改買 0050 會是 Y 萬」（asVsBm）減掉自己領到的配息（趨勢線的持股市值不含配息）
+// 3) 配息用公開除權息資料（2026-12-11）：除息日入帳、不看配息紀錄、除息日當天買的不領、公開資料涵蓋以前用紀錄、主動／全部分開
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),TODAY='2026-11-09';
 const rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
@@ -8,7 +9,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js'].map(rd).
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,asTrend,asVsBm};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,asTrend,asVsBm,asDivPub,asPostSplit2,stRun,setAdj:(a,c)=>{ADJ=a;ADJC=c}};',ctx);const E=ctx.__E;
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const near=(a,b,m,t=0.5)=>ok(a!=null&&b!=null&&Math.abs(a-b)<=t,m+(a!=null&&b!=null&&Math.abs(a-b)<=t?'':`：得到 ${a}，預期 ${b}`));
 
@@ -29,5 +30,34 @@ for(const withDiv of [false,true]){
  ok(T.pts.every(p=>p.mv>0),'每天的持股市值都大於 0（測試資料有讀進去）'+tag);
  for(const p of T.pts)near(p.bm,p.mv,`${p.d} 同金流 0050 ＝ 持股市值`+tag);
  const sell=T.pts.find(p=>p.d=='2026-11-06');near(sell.bm-sell.mv,0,'賣出當天兩條線不會分開'+tag);
- const V=E.asVsBm(S);near(T.pts.at(-1).bm,V.bmVal,'最後一天＝總覽「改買 0050 會是」'+tag)}
+ const V=E.asVsBm(S);near(T.pts.at(-1).bm,V.bmVal-V.div,'最後一天＝總覽「改買 0050 會是」減自己的配息'+tag)}
+
+// ---------- 3) 公開除權息資料
+// 9999 和 0050 都在 11/05 除息每股 2 元；配息紀錄一筆都沒有（還沒月結）
+E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]],'0050':[['2026-11-05',0.98,1,'x',2]],'8888':[['2026-11-06',0.97,1,'x',3]]},'2025-10-01');
+{const S=setup(false),T=E.asTrend(S),V=E.asVsBm(S);
+ for(const p of T.pts)near(p.bm,p.mv,`${p.d} 沒有配息紀錄也用公開資料：同金流 0050 ＝ 持股市值`);
+ near(V.div,300,'自己的配息＝除息前一天 150 股 × 2 元');
+ near(V.bmDiff,0,'走勢完全相同時「和 0050 比」差 0（兩邊都在除息日入帳）');
+ near(V.bmDiv,(100*100/100+50*110/110)*2,'0050 那邊：虛擬 150 單位 × 2 元');
+ near(V.tot,V.mv-(100*100+50*110)+(30*105)+300,'撥款後損益＝市值 − 投入 ＋ 賣出 ＋ 配息')}
+// 除息到發放之間：舊算法要等發放日、而且要有紀錄；新算法除息日就算，紀錄被忽略（不會重複算）
+{const S=setup(false);S.trades.push({dt:'2026-11-05',pdt:'2026-12-20',k:'div',n:'9999',dps:2,ac:'a'});
+ near(E.asVsBm(S).div,300,'有配息紀錄（發放日還沒到）也只算公開資料那一次');
+ E.setAdj(null,'');near(E.asVsBm(S).div,0,'沒有公開資料（離線）：照舊等發放日');
+ E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]],'0050':[['2026-11-05',0.98,1,'x',2]]},'2025-10-01')}
+// 除息日當天買的不領；公開資料涵蓋以前的配息用紀錄
+{const S=setup(false);S.trades.push({dt:'2026-11-05',k:'buy',n:'9999',q:10,px:108,ac:'a',fee:0,tax:0});
+ near(E.asDivPub(S).reduce((a,e)=>a+e.v,0),300,'除息日當天買進的 10 股不領這次配息');
+ E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]]},'2026-11-05');S.trades.push({dt:'2026-11-03',pdt:'2026-11-04',k:'div',n:'9999',dps:1,q:100,ac:'a'});
+ near(E.asDivPub(S).reduce((a,e)=>a+e.v,0),400,'公開資料從 11/05 起：11/03 那筆用配息紀錄（100 股 × 1 元）＋ 11/05 公開資料 300');
+ E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]],'0050':[['2026-11-05',0.98,1,'x',2]],'8888':[['2026-11-06',0.97,1,'x',3]]},'2025-10-01')}
+// 主動／全部：被動的高配息 ETF 只算在「全部」
+{const S=setup(false);S.trades.push({dt:'2026-11-03',k:'buy',n:'8888',q:1000,px:20,ac:'p',fee:0,tax:0});S.px['8888']=20;S.pxd['8888']=TODAY;
+ near(E.asVsBm(S,'a').div,300,'主動：只有 9999 的配息');near(E.asVsBm(S).div,3300,'全部：加上被動 8888 的 1000 股 × 3 元');
+ near(E.asVsBm(S).bmDiff-E.asVsBm(S,'a').bmDiff,20000+3000-(20000/104)*112-(20000/104)*2,'全部比主動多出的差距＝8888（價格不變＋配息）對 0050（漲＋配息）')}
+// 撥款前持股的拆分與策略績效也用公開資料
+{const S=setup(false);const z=E.asPostSplit2(S,'9999','a');near(z.tot,120*112-12400+50+300,'個股頁撥款後損益含公開資料配息（11/05 除息時 150 股，11/06 才賣 30 股）');
+ const ev=S.trades.filter(x=>x.n=='9999'&&(x.k=='buy'||x.k=='sell')).map(x=>({d:x.dt,k:x.k,q:x.q,g:x.q*x.px,fee:0,tax:0,cash:(x.k=='buy'?-1:1)*x.q*x.px,bm:x.px}));
+ near(E.stRun(S,'9999',ev,{asOf:TODAY}).div,300,'策略績效：除息日當時這個桶的 150 股 × 2 元')}
 console.log(`${n-bad}／${n} 通過`);if(bad)process.exit(1);
