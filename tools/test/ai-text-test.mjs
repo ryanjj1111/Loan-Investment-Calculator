@@ -56,5 +56,10 @@ run(`S=__S0;AA_CTX=null;for(const k in CKM)delete CKM[k]`);
  {const t=run('aaText()');T(/現價 1,?234\.5（11\/11 收盤；⚠️ 不是最新，最近交易日是 11\/12）/.test(t),'現價過期時 AI 文字標「⚠️ 不是最新」')}
  run(`AS_HOUR=16`);T(run(`pxStale('2026-11-11',18)`)===''&&run(`pxStale('2026-11-11')`)==='2026-11-12','過期判斷：16 點時收盤價要當天、檢核資料還不用');
  run(`AS_HOUR=20;HOL={tw:['2026-11-11']}`);T(run(`twPrevTd('2026-11-12')`)==='2026-11-10'&&run(`pxStale('2026-11-10',18)`)==='2026-11-12','過期判斷：休市日（holidays.json）不算交易日');
+ // 「明天要做的事」的下一個交易日（2026-12-11）：週五晚上是下週一、休市日跳過；測試的今天是 11/12（四）
+ run(`HOL=null`);T(run(`asTdNext('2026-11-12').t`)==='明天 11/13 週五'&&run(`asTdNext('2026-11-12').tom`)===true,'下一個交易日：週四收盤後是明天（週五）');
+ T(run(`asTdNext('2026-11-13').t`)==='下一個交易日 11/16 週一','下一個交易日：週五收盤後是下週一，不是明天');
+ T(run(`asTdNext('2026-11-11').t`)==='今天 11/12 週四','下一個交易日：還沒收盤（資料是昨天）時是今天');
+ run(`HOL={tw:['2026-11-13','2026-11-16']}`);T(run(`asTdNext('2026-11-12').t`)==='下一個交易日 11/17 週二','下一個交易日：休市日（holidays.json）跳過');
  run(`HOL=null;delete PXL['9999'];delete PXL['2454'];S=__S0;AA_CTX=null;for(const k in CKM)delete CKM[k]`)}
 if(bad){console.log(`\n${bad} 項不一致。刻意改了文字並確認正確後：node tools/test/ai-text-test.mjs --update`);process.exit(1)}
