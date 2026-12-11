@@ -181,7 +181,7 @@ function aaPre(){if(typeof asTmr!='function')return'（這個版本沒有「明�
  L.push('要動作（收盤已觸發）：'+(R.act.length?'\n'+R.act.map(x=>`- ${x.c} ${nameOf(x.c)}（${x.T.id}，${stSidN?stSidN(x.T):x.T.sid}）：${x.lb} → ${x.act}${x.q?`，${x.q} 股`:''}${x.why?`（${x.why}）`:''}${x.dec?`（今天已決定不照做：${x.dec.n}）`:''}`).join('\n'):'沒有'));
  L.push('接近觸發（距現價 5% 內）：'+(R.near.length?'\n'+R.near.slice(0,8).map(x=>`- ${x.c} ${nameOf(x.c)}：${x.o.what} ${x.o.ap?'約 ':''}${f2(x.o.px)}（距現價 ${aaPct(x.o.gap)}）→ ${x.o.act||'照規則'}`).join('\n'):'沒有'));
  L.push('要注意：'+(R.watch.length?'\n'+R.watch.slice(0,8).map(x=>`- ${x.d?x.d+' ':''}${x.t}`).join('\n'):'沒有'));
- L.push('明天開盤要下的單：'+(R.orders.length?'\n'+R.orders.map(o=>`- ${o.side} ${o.c} ${nameOf(o.c)} ${o.q} 股（參考價 ${o.px!=null?f2(o.px):'—'}；${o.why}）`).join('\n'):'沒有'));
+ L.push((typeof asTdNext=='function'?(N=>N.tom?'明天':N.t)(asTdNext(D.d)):'明天')+'開盤要下的單：'+(R.orders.length?'\n'+R.orders.map(o=>`- ${o.side} ${o.c} ${nameOf(o.c)} ${o.q} 股（參考價 ${o.px!=null?f2(o.px):'—'}；${o.why}）`).join('\n'):'沒有'));
  L.push(`【要你做的事】盤前檢查
 請只查隔夜消息（美股收盤、費城半導體指數、台股 ADR、公司公告、重大新聞）有沒有改變上面任何一項。
 - 每一項回答「沒有影響」或「有影響」，有影響的附來源與時間（台灣時間），說明影響的是哪一條規則用到的資料。

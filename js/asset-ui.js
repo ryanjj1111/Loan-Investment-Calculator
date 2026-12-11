@@ -366,7 +366,10 @@ window.asTrHov=e=>{if(!TRD)return;const sv=e.currentTarget,r=sv.getBoundingClien
 // 規則一律收盤確認、隔天開盤執行（和回測一致）；固定停損價也一樣。
 const asWd=d=>new Date(d+'T00:00:00Z').getUTCDay();
 const asPrevTd=d=>{let x=ckAddD(d,-1);for(let k=0;k<30&&(asWd(x)==0||asWd(x)==6||twHol(x));k++)x=ckAddD(x,-1);return x};
-const asNextTd=d=>{let x=ckAddD(d,1);while(asWd(x)==0||asWd(x)==6)x=ckAddD(x,1);return x};
+const asNextTd=d=>{let x=ckAddD(d,1);for(let k=0;k<30&&(asWd(x)==0||asWd(x)==6||twHol(x));k++)x=ckAddD(x,1);return x};
+// 下一個要收盤的交易日怎麼稱呼（2026-12-11）：週五晚上、連假前不是「明天」。d＝資料日（最後一個收盤）
+// 回傳 {d, w:'今天'|'明天'|'下一個交易日', lb:'12/14 週一', t:'下一個交易日 12/14 週一', tom:是不是明天}
+function asTdNext(d){const x=asNextTd(d||TODAY),lb=`${asD(x)} 週${'日一二三四五六'[asWd(x)]}`,w=x==TODAY?'今天':x==ckAddD(TODAY,1)?'明天':'下一個交易日';return{d:x,w,lb,tom:w=='明天',t:`${w} ${lb}`}}
 // 應該已經有收盤資料的交易日：平日 15:00 後是今天，否則是前一個交易日（國定假日無法判斷）
 const asHour=()=>typeof AS_HOUR!='undefined'?AS_HOUR:new Date().getHours();// 測試時可以固定
 function asExpTd(){const w=asWd(TODAY),h=asHour();return w>=1&&w<=5&&!twHol(TODAY)&&h>=15?TODAY:(w>=1&&w<=5?asPrevTd(TODAY):asPrevTd(asNextTd(TODAY)))}
@@ -383,7 +386,7 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
   // 跌破停損：今天（這個計畫日）已經寫了不照做 → 不列成下單，只在下面顯示「今天已決定不照做」
   const key=a.key||'stop',ak=a.k=='stop'&&typeof exAckOf=='function'?exAckOf(T,'stop'):null,dec=ak&&ak.k=='skip'&&ak.pd&&ak.pd==D.d?ak:null;
   act.push({a,T,c,q,px,key,fr,dec,amt:px!=null?q*px:null,lb:a.k=='stop'?(a.sys?`系統性下跌：跌破均價停損 ${a.sys}`:`跌破停損 ${T.stop}`):(x?x.lb+'成立':'出場條件成立'),why:(String(a.t).match(/（([^（）]*)）$/)||[])[1]||'',act:a.k=='stop'?'全部賣出':(x&&x.act)||'照規則處理',prov:x?asProv(x.cond,D):false});if(q>0&&fr>0&&!dec)orders.push({side:'賣',c,q,px,why:`${T.id} ${a.k=='stop'?(a.sys?'系統性下跌停損':'跌破停損'):(x&&x.lb)||'出場條件'}`,key:a.key||'stop',th:T.id})}
- // ② 接近觸發：明天收盤碰到就會成立的價位（距現價 5% 內）
+ // ② 接近觸發：下一個交易日收盤碰到就會成立的價位（距現價 5% 內；畫面寫出是哪一天，週五晚上是下週一）
  for(const T of S.theses||[]){if(T.status!='hold')continue;const c=cU(T.code);for(const o of(typeof exTrig=='function'?exTrig(T):[])){if(o.hit||o.gap==null||Math.abs(o.gap)>5)continue;const fr=o.what=='論點停損價'?1:(typeof exFrac=='function'?exFrac(o.act||''):null),q=fr?Math.floor(qOf(T)*fr):null;near.push({T,c,o,q})}}
  near.sort((a,b)=>Math.abs(a.o.gap)-Math.abs(b.o.gap));
  // ③ 要注意：事件、資料公布日、重新評估日、大盤、虧損上限，以及其他提醒
@@ -449,7 +452,7 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const ord=nO||done.length?`<div class=tmsh id=tmO>開盤要下的單 <span>${nO}</span>${sells.length&&sumS?`<em>合計賣出 ${money(sumS)}</em>`:''}</div>${sells.map(sCard).join('')}${judge.map(jCard).join('')}${buys.map(bCard).join('')}
   ${done.map(x=>`<div class=tmdone>${ic('circle-pause')}今天已決定不照做：<b>${nm(x.c)}</b> ${esc(x.lb)}（${esc(x.dec.n)}） <button class=lk onclick="exUndo('${x.T.id}','stop')">撤銷</button></div>`).join('')}`:'';
  // ③ 接近觸發：全部列出，按距離排序
- const nr=R.near.length?`<div class=tmsh id=tmN>接近觸發 <span>${R.near.length}</span><em>明天收盤碰到就成立</em></div>${R.near.map(x=>`<div class=tmn><b>${nm(x.c)} ${asSid(x.T)}</b><span class=tg>距 ${x.o.gap>=0?'+':''}${x.o.gap.toFixed(1)}%</span>
+ const nr=R.near.length?`<div class=tmsh id=tmN>接近觸發 <span>${R.near.length}</span><em>${asTdNext(D.d).t}收盤碰到就成立</em></div>${R.near.map(x=>`<div class=tmn><b>${nm(x.c)} ${asSid(x.T)}</b><span class=tg>距 ${x.o.gap>=0?'+':''}${x.o.gap.toFixed(1)}%</span>
   <span class=h>${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span>${x.o.key?`<div class=bt>${dec(x.T,x.o.key,'盤中已賣：記賣出')}</div>`:''}</div>`).join('')}`:'';
  // ④ 要注意、還能買多少：收起來，只顯示一行摘要
  const wt=R.watch.length?`<details class=tmx id=tmW><summary><b>要注意</b> <span class=h>${R.watch.length}｜${esc(String(R.watch[0].t).slice(0,22))}${String(R.watch[0].t).length>22||R.watch.length>1?'…':''}</span></summary>${R.watch.map(x=>`<div class=tmr>${x.d?asD(x.d)+' ':''}${esc(x.t)}${x.a?asAlBtns(x.a):''}</div>`).join('')}</details>`:'';
@@ -461,4 +464,4 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const body=`${st}${typeof bsWarn=='function'?bsWarn():''}${typeof tokWarn=='function'?tokWarn():''}${chips}${ms}${none?`<div class=tmnone>${ic('tick')}明天沒有要下的單</div>`:''}${!nO&&!none&&!done.length?`<div class=tmnone>${ic('tick')}明天沒有要下的單</div>`:''}${ord}${nr}${wt}${cap}${ck}
  <div class=asbtn style="margin-top:8px"><button class=aiq onclick="aiOpen({q:'pre'})">🤖 盤前問 AI</button></div>`;
  const sum=none?'明天沒有要做的事':[miss.length?`沒照做 ${miss.length}`:'',nO?`下單 ${nO}`:'',R.near.length?`接近 ${R.near.length}`:'',R.watch.length?`注意 ${R.watch.length}`:''].filter(Boolean).join('｜');
- return`<div class="stal tmbox">${fold('tmr',`📅 明天要做的事${D.final?'':' <span class=wn>暫定</span>'}`,sum,body)}</div>`}
+ return`<div class="stal tmbox">${fold('tmr',`📅 明天要做的事${(()=>{const N=asTdNext(D.d);return N.tom?'':` <span class=h>（${N.w=='今天'?'今天收盤':'下一個交易日'} ${N.lb}）</span>`})()}${D.final?'':' <span class=wn>暫定</span>'}`,sum,body)}</div>`}
