@@ -32,8 +32,11 @@ function asRows(S){const HB=asHoldB(S);const pxm=S.px||{},fee={};
 // 賣出、配股、配息依當時兩部分的股數比例分攤（和整檔的移動平均成本一致，所以兩部分加總＝整檔）
 function asPostSplit2(S,c,ac){c=cU(c);ac=ac=='a'?'a':'p';const I={q:0,c:0,r:0,d:0},P={q:0,c:0,r:0,d:0};
  if(hasInit(S))for(const z of S.init){if((z.ac=='a'?'a':'p')!=ac||cU(z.n)!=c)continue;const q=+z.q||0;I.q+=q;I.c+=q*(+z.px||0)}
- const L=(S.trades||[]).map((x,i)=>({x,i})).filter(o=>o.x.dt&&cU(o.x.n)==c&&(o.x.ac=='a'?'a':'p')==ac).sort((a,b)=>a.x.dt==b.x.dt?a.i-b.i:(a.x.dt>b.x.dt?1:-1));
- for(const{x}of L){const m=tradeAmt(S,x),sh=num(x.q)||0,tot=I.q+P.q;
+ // 配息（2026-12-11）：公開資料涵蓋期間改用除權息資料、除息日入帳（排在同一天的買賣前面＝除息日前一天的股數），不用配息紀錄
+ const L=(S.trades||[]).map((x,i)=>({x,i})).filter(o=>o.x.dt&&cU(o.x.n)==c&&(o.x.ac=='a'?'a':'p')==ac&&!(o.x.k=='div'&&adjOn(o.x.dt)))
+  .concat(adjDivs(c).filter(e=>!S.dd||e.d>S.dd).map(e=>({x:{k:'divP',dt:e.d,dps:e.dps},i:-1}))).sort((a,b)=>a.x.dt==b.x.dt?a.i-b.i:(a.x.dt>b.x.dt?1:-1));
+ for(const{x}of L){const tot=I.q+P.q;if(x.k=='divP'){if(tot>0){const a=I.q/tot,v=tot*x.dps;I.d+=v*a;P.d+=v*(1-a)}continue}
+  const m=tradeAmt(S,x),sh=num(x.q)||0;
   if(x.k=='buy'){P.q+=sh;P.c+=m.g+m.fee}
   else if(x.k=='sell'&&tot>0){const u=Math.min(sh,tot),f=u/tot;for(const B of[I,P]){const w=B.q/tot;B.r+=m.cash*w-f*B.c;B.c-=f*B.c;B.q-=f*B.q}}
   else if(x.k=='sdiv'&&tot>0){const a=I.q/tot;I.q+=sh*a;P.q+=sh*(1-a)}
@@ -48,20 +51,23 @@ function asSum(S,ac){const z={mv:0,cost:0,un:0,real:0,div:0,fee:0,n:0,miss:[],cb
 
 // 現金流（撥款日的期初持股、每筆買賣、配息）與「同樣的錢、同樣的時間點買基準 ETF」比較
 // 回傳：inv 累計投入、tot 總損益、ret 報酬率、xr 年化（XIRR）、bmDiff 比基準多賺的錢（null＝缺基準價格）
+// 2026-12-11：配息改用公開除權息資料、除息日入帳（asDivPub）；tot＝撥款後未實現＋已實現＋配息（這裡的配息）
+// bmVal＝0050 市值＋0050 配息；bmDiff＝（持股市值＋自己的配息）− bmVal
 function asVsBm(S,ac){const ev=[],bmc=bmC(S),pxm=S.px||{};
  if(hasInit(S))for(const r of S.init){if(ac&&(r.ac=='a'?'a':'p')!=ac)continue;const v=(+r.q||0)*(+r.px||0);if(v>0)ev.push({d:S.dd,v:-v,bm:stBmPx(S,S.dd,null)})}
  for(const x of S.trades||[]){if(!x.dt||!cU(x.n)||(ac&&(x.ac=='a'?'a':'p')!=ac))continue;const m=tradeAmt(S,x);
-  if(x.k=='buy'||x.k=='sell'){if(m.cash)ev.push({d:x.dt,v:m.cash,bm:stBmPx(S,x.dt,x.bmPx)})}
-  else if(x.k=='div'&&m.cash){const d=x.pdt||x.dt;if(d<=TODAY)ev.push({d,v:m.cash,div:1})}}
+  if(x.k=='buy'||x.k=='sell'){if(m.cash)ev.push({d:x.dt,v:m.cash,bm:stBmPx(S,x.dt,x.bmPx)})}}
+ const DV=asDivPub(S,ac),div=DV.reduce((a,e)=>a+e.v,0);for(const e of DV)ev.push({d:e.d,v:e.v,div:1});
  ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
- const s=asSum(S,ac),z={inv:0,tot:s.tot,mv:s.mv,miss:s.miss,ret:null,xr:null,days:0,bmDiff:null,bmMiss:0,bmVal:null};if(!ev.length)return z;
- z.inv=ev.filter(e=>e.v<0).reduce((a,e)=>a-e.v,0);z.ret=z.inv>0?s.tot/z.inv*100:null;z.days=dDays(ev[0].d,TODAY);
+ const s=asSum(S,ac),tot=s.un+s.real+div,z={inv:0,tot,div,divN:DV.length,divRec:DV.filter(e=>e.rec).length,mv:s.mv,miss:s.miss,ret:null,xr:null,days:0,bmDiff:null,bmMiss:0,bmVal:null,bmDiv:0};if(!ev.length)return z;
+ z.inv=ev.filter(e=>e.v<0).reduce((a,e)=>a-e.v,0);z.ret=z.inv>0?tot/z.inv*100:null;z.days=dDays(ev[0].d,TODAY);
  if(!s.miss.length){const fl=ev.map(e=>({d:e.d,v:e.v}));fl.push({d:TODAY,v:s.mv});z.xr=xirrD(fl)}
  // 基準：投入時買進同金額的基準 ETF、賣出時賣出同金額；配息依當時持有的基準單位數
  const bd=stBmDivs(S),bmNow=num(pxm[bmc]);let u=0,cash=0,bi=0;
- for(const e of ev){while(bi<bd.length&&bd[bi].d<=e.d){cash+=u*bd[bi].dps;bi++}if(e.div){cash-=e.v;continue}if(e.bm==null){z.bmMiss++;continue}u+=-e.v/e.bm}
+ // 同一天：0050 先除息（除息日當天的買賣不領這次配息），再處理自己的配息與買賣
+ for(const e of ev){while(bi<bd.length&&bd[bi].d<=e.d){cash+=u*bd[bi].dps;bi++}if(e.div)continue;if(e.bm==null){z.bmMiss++;continue}u+=-e.v/e.bm}
  while(bi<bd.length&&bd[bi].d<=TODAY){cash+=u*bd[bi].dps;bi++}
- if(!z.bmMiss&&bmNow!=null&&!s.miss.length){z.bmVal=u*bmNow+cash;z.bmDiff=s.mv-z.bmVal}
+ z.bmDiv=cash;if(!z.bmMiss&&bmNow!=null&&!s.miss.length){z.bmVal=u*bmNow+cash;z.bmDiff=s.mv+div-z.bmVal}
  return z}
 
 // 族群占主動部位
@@ -95,7 +101,8 @@ function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const D=Object
  const ev=[];if(hasInit(S))for(const r of S.init){const v=(+r.q||0)*(+r.px||0);if(v>0)ev.push({d:S.dd,v:-v,bm:stBmPx(S,S.dd,null)})}
  for(const x of S.trades||[]){if(!x.dt||!cU(x.n))continue;const m=tradeAmt(S,x);
   if(x.k=='buy'||x.k=='sell'){if(m.cash)ev.push({d:x.dt,v:m.cash,bm:stBmPx(S,x.dt,x.bmPx)})}
-  else if(x.k=='div'&&m.cash){const dd=x.pdt||x.dt;if(dd<=TODAY)ev.push({d:dd,v:m.cash,div:1})}}
+  }
+ for(const e of asDivPub(S))ev.push({d:e.d,v:e.v,div:1}); // 2026-12-11：配息用公開資料、除息日入帳（和總覽同一套）
  ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);let u=0,bc=0,ei=0,bi=0,miss=0,bmOk=true;
  const tr=new Set((S.trades||[]).filter(x=>x.dt&&(x.k=='buy'||x.k=='sell')).map(x=>x.dt));
  for(const d of D){const P=PXH[d];for(const c in P)if(num(P[c])!=null)last[c]=num(P[c]);

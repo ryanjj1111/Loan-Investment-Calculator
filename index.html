@@ -400,7 +400,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <details class="gds" id="g2"><summary>📊 資產（首頁）</summary>
 <ul><li><b>💼 損益總覽</b>（跟券商 App 一樣）：持股市值、未實現損益（就是券商 App 的「未實現損益」）、已實現與股利、總損益。撥款前的持股用「券商成本」，未實現損益已先扣賣出手續費（0.1425% 不打折）與證交稅（股票 0.3%、ETF 0.1%），算法和券商 App 的「未實現損益」相同。沒填券商成本的期初持股會標「未填券商成本」，暫用撥款日收盤價。</li>
-<li><b>📅 撥款後績效</b>（和信貸頁一致）：從撥款日起算，撥款前持股用撥款日收盤價。可以按「隱藏」關掉；信貸金額是 0 時預設不顯示。會再拆成「撥款後有買賣的」和「撥款前持股（之後沒有再買賣）」兩部分；庫存與個股頁的「撥款後」損益只顯示撥款後有買賣的股票。<b>vs 0050</b>＝同樣的錢在同樣的時間點改買基準 ETF，現在會多賺或少賺多少；「主動」那一格回答「自己選股有沒有贏 0050」。下面一行是信貸的 A／C。</li>
+<li><b>📅 撥款後績效</b>（和信貸頁一致）：從撥款日起算，撥款前持股用撥款日收盤價。可以按「隱藏」關掉；信貸金額是 0 時預設不顯示。會再拆成「撥款後有買賣的」和「撥款前持股（之後沒有再買賣）」兩部分；庫存與個股頁的「撥款後」損益只顯示撥款後有買賣的股票。<b>vs 0050</b>＝同樣的錢在同樣的時間點改買基準 ETF，現在會多賺或少賺多少；「主動」那一格回答「自己選股有沒有贏 0050」。<b>配息</b>（撥款後損益、和 0050 比、資產趨勢、策略績效）用公開的除權息資料，除息日當天就算（除息日前一天的股數 × 每股現金股利），兩邊同一天入帳，不用記配息、不看月結；「💼 損益總覽」的已實現與股利和券商 App 一樣，記了配息才算。下面一行是信貸的 A／C。</li>
 <li><b>提醒列</b>：可以直接處理。營收、財報 → 一鍵「✅ 仍成立／⚠️ 有疑慮」；除息等事件到期 →「記配息」或「✓ 完成」（2026-12-09 起，事件只提醒還有持股、有進行中論點或在觀察名單的股票，賣光的不提醒但紀錄保留；同一天同一檔同類型的事件合併成一行；個股頁的事件不用等到期也能按「✓ 不用再看」）；論點有待確認的條件 →「確認」；已出場還沒選原因 →「補填」。</li>
 <li><b>配置</b>：被動／主動／現金的實際比例與目標，以及各族群占主動部位的比例。</li>
 <li><b>📦 持股</b>：上方「分組」選部位、策略、族群或不分組（族群＝族群標籤；沒填標籤用個股頁的「所屬主題」，再沒有用族群分類（和財報週報同一套）自動判斷，最後才用產業別），「排序」選市值、損益 %、占比、離停損或判斷結果；下面的按鈕可以只看「✅ 可以買／加碼」「⛔ 不買」「⚠️ 有提醒」；選過的會記住。可顯示已出清的股票。每一檔：股數、均價、現價（「收盤 11/05」＝自動，「手填」＝自己改過）、市值、占比、未實現損益、撥款後損益、股利、論點標籤（T001·S01 或「未分類」）。跌破停損、達到目標價、超過個股上限會標示。</li>
@@ -541,33 +541,33 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261210b"></script>
-<script src="data/stocks.js?v=20261210b"></script>
-<script src="js/theme.js?v=20261210b"></script>
-<script src="js/icons.js?v=20261210b"></script>
-<script src="js/tip.js?v=20261210b"></script>
-<script src="js/engine.js?v=20261210b"></script>
-<script src="js/ui.js?v=20261210b"></script>
-<script src="js/strategy-engine.js?v=20261210b"></script>
-<script src="js/asset-engine.js?v=20261210b"></script>
-<script src="js/us-engine.js?v=20261210b"></script>
-<script src="js/prices.js?v=20261210b"></script>
-<script src="js/check.js?v=20261210b"></script>
-<script src="js/outlook.js?v=20261210b"></script>
-<script src="js/strategy-ui.js?v=20261210b"></script>
-<script src="js/order.js?v=20261210b"></script>
-<script src="js/asset-ui.js?v=20261210b"></script>
-<script src="js/us-ui.js?v=20261210b"></script>
-<script src="js/eval.js?v=20261210b"></script>
-<script src="js/ai-import.js?v=20261210b"></script>
-<script src="js/ai-ask.js?v=20261210b"></script>
-<script src="js/back.js?v=20261210b"></script>
-<script src="js/watch.js?v=20261210b"></script>
-<script src="js/season.js?v=20261210b"></script>
-<script src="js/month.js?v=20261210b"></script>
-<script src="js/brief-sync.js?v=20261210b"></script>
-<script src="js/cloud.js?v=20261210b"></script>
-<script src="js/wk-cand.js?v=20261210b"></script>
-<script src="js/scen.js?v=20261210b"></script>
-<script src="js/main.js?v=20261210b"></script>
+<script src="data/etf-ref.js?v=20261211a"></script>
+<script src="data/stocks.js?v=20261211a"></script>
+<script src="js/theme.js?v=20261211a"></script>
+<script src="js/icons.js?v=20261211a"></script>
+<script src="js/tip.js?v=20261211a"></script>
+<script src="js/engine.js?v=20261211a"></script>
+<script src="js/ui.js?v=20261211a"></script>
+<script src="js/strategy-engine.js?v=20261211a"></script>
+<script src="js/asset-engine.js?v=20261211a"></script>
+<script src="js/us-engine.js?v=20261211a"></script>
+<script src="js/prices.js?v=20261211a"></script>
+<script src="js/check.js?v=20261211a"></script>
+<script src="js/outlook.js?v=20261211a"></script>
+<script src="js/strategy-ui.js?v=20261211a"></script>
+<script src="js/order.js?v=20261211a"></script>
+<script src="js/asset-ui.js?v=20261211a"></script>
+<script src="js/us-ui.js?v=20261211a"></script>
+<script src="js/eval.js?v=20261211a"></script>
+<script src="js/ai-import.js?v=20261211a"></script>
+<script src="js/ai-ask.js?v=20261211a"></script>
+<script src="js/back.js?v=20261211a"></script>
+<script src="js/watch.js?v=20261211a"></script>
+<script src="js/season.js?v=20261211a"></script>
+<script src="js/month.js?v=20261211a"></script>
+<script src="js/brief-sync.js?v=20261211a"></script>
+<script src="js/cloud.js?v=20261211a"></script>
+<script src="js/wk-cand.js?v=20261211a"></script>
+<script src="js/scen.js?v=20261211a"></script>
+<script src="js/main.js?v=20261211a"></script>
 </body></html>

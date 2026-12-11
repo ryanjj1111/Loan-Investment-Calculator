@@ -60,13 +60,37 @@ function stBmPx(S,dt,explicit){const b=num(explicit);if(b!=null)return b;const c
 function xirrD(fl){if(fl.length<2)return null;const t0=Date.parse(fl[0].d);const f=r=>fl.reduce((a,c)=>a+c.v/Math.pow(1+r,(Date.parse(c.d)-t0)/864e5/365),0);
  let lo=-0.99,hi=10;if(!(fl.some(x=>x.v<0)&&fl.some(x=>x.v>0)))return null;if(f(lo)*f(hi)>0)return null;for(let i=0;i<120;i++){const m=(lo+hi)/2;f(lo)*f(m)<=0?hi=m:lo=m}return(lo+hi)/2*100}
 
-// 基準 ETF 的配息（依除息日；同一天只算一次）
-function stBmDivs(S){const c=bmC(S),m={};for(const x of S.trades||[]){if(x.k!='div'||cU(x.n)!=c||!x.dt)continue;const d=num(x.dps);if(d!=null)m[x.dt]=d}return Object.keys(m).sort().map(d=>({d,dps:m[d]}))}
+// ================= 公開除權息資料的現金股利（2026-12-11）=================
+// 「和 0050 比」「撥款後損益」「資產趨勢的同金流 0050」「策略績效」的配息改用公開資料（data/ck/adj.json：除息日、每股現金股利）：
+// 除息日當天入帳＝除息日前一天收盤持有的股數 × 每股股利；自己的持股和 0050 同一天入帳，不看配息紀錄（月結不一定每個月做）。
+// 之前：自己的配息要記了配息、到發放日才算，0050 在除息日就算 → 除息到發放之間自己這邊偏低；沒記配息就整筆漏掉。
+// 公開資料涵蓋的月份（ADJC）以前、或還沒讀到公開資料時（離線），照舊用配息紀錄。
+// 信貸計算、「💼 損益總覽」（和券商 App 一樣，實際入帳才算）不受影響，仍用配息紀錄。
+let ADJ=null,ADJC='';
+async function adjLoad(){try{const j=await pxGet('ck/adj.json');if(j&&j.ev){ADJ=j.ev;const m=Object.keys(j.mon||{}).filter(k=>/-x\|/.test(k)).map(k=>k.split('|')[1]).sort();ADJC=m.length?m[0]+'-01':'';if(typeof ckRefresh=='function')ckRefresh()}}catch(e){}}
+const adjOn=d=>!!ADJ&&!!ADJC&&!!d&&d>=ADJC;
+// 某檔的現金股利（除息日、每股），只取公開資料涵蓋期間、今天以前
+function adjDivs(c){if(!ADJ)return[];const m={};for(const e of ADJ[cU(c)]||[]){const v=+e[4];if(e[3]=='x'&&v>0&&adjOn(e[0])&&e[0]<=TODAY)m[e[0]]=v}return Object.keys(m).sort().map(d=>({d,dps:m[d]}))}
+const adjPrev=d=>new Date(Date.parse(d)-864e5).toISOString().slice(0,10);
+// 撥款日之後（不含撥款日）自己持股的配息：[{d,c,ac,q,dps,v}]；ac 不填＝全部。公開資料涵蓋以前的部分用配息紀錄（發放日入帳）
+function asDivPub(S,ac){const out=[],keys=new Set(),from=S.dd||'';
+ if(hasInit(S))for(const r of S.init){const a=r.ac=='a'?'a':'p';if(!ac||a==ac)keys.add(a+'|'+cU(r.n))}
+ for(const x of S.trades||[]){if(!x.dt||!cU(x.n))continue;const a=x.ac=='a'?'a':'p';if(!ac||a==ac)keys.add(a+'|'+cU(x.n))}
+ for(const k of keys){const[a,c]=k.split('|');for(const e of adjDivs(c)){if(e.d<=from)continue;const q=sharesAt(S,adjPrev(e.d))[k]||0;if(q>0)out.push({d:e.d,c,ac:a,q,dps:e.dps,v:q*e.dps})}}
+ // 公開資料涵蓋以前（或沒讀到）：配息紀錄
+ for(const x of S.trades||[]){if(x.k!='div'||!x.dt||!cU(x.n)||adjOn(x.dt))continue;const a=x.ac=='a'?'a':'p';if(ac&&a!=ac)continue;const m=tradeAmt(S,x),d=x.pdt||x.dt;if(m.cash&&d<=TODAY)out.push({d,c:cU(x.n),ac:a,q:m.q,dps:num(x.dps),v:m.cash,rec:1})}
+ return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)}
+
+// 基準 ETF 的配息（依除息日；同一天只算一次）：公開資料涵蓋期間用公開資料，之前用配息紀錄
+function stBmDivs(S){const c=bmC(S),m={};for(const x of S.trades||[]){if(x.k!='div'||cU(x.n)!=c||!x.dt||adjOn(x.dt))continue;const d=num(x.dps);if(d!=null)m[x.dt]=d}
+ for(const e of adjDivs(c))m[e.d]=e.dps;return Object.keys(m).sort().map(d=>({d,dps:m[d]}))}
 
 // 跑一個「桶」的事件，算出損益與報酬。events：{d,k:'buy'|'sell'|'sdiv'|'div'|'divU',...}
 function stRun(S,code,events,opt){opt=opt||{};const asOf=opt.asOf||events.reduce((m,e)=>e.d&&e.d>m?e.d:m,TODAY),pxm=opt.px||S.px||{},px=num(pxm[code]),bmc=bmC(S),bmNow=num(pxm[bmc]);
  const bd=stBmDivs(S).map(z=>({d:z.d,k:'bmdiv',dps:z.dps}));
- const ev=events.filter(e=>e.d&&e.d<=asOf).concat(bd.filter(z=>z.d<=asOf)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:((a.k.startsWith('div')||a.k=='bmdiv')?0:1)-((b.k.startsWith('div')||b.k=='bmdiv')?0:1));
+ // 配息（2026-12-11）：公開資料涵蓋期間不用配息紀錄，改成除息日當天「這個桶當時的股數 × 每股股利」（divP）
+ const dp=adjDivs(code).map(z=>({d:z.d,k:'divP',dps:z.dps}));
+ const ev=events.filter(e=>e.d&&e.d<=asOf&&!((e.k=='div'||e.k=='divU')&&adjOn(e.d))).concat(bd.filter(z=>z.d<=asOf),dp.filter(z=>z.d<=asOf)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:((a.k.startsWith('div')||a.k=='bmdiv')?0:1)-((b.k.startsWith('div')||b.k=='bmdiv')?0:1));
  let q=0,cost=0,real=0,div=0,inv=0,first=null,last=null,bmU=0,bmCost=0,bmCash=0;const miss=[],fl=[];
  for(const e of ev){
   if(e.k=='buy'){if(!first)first=e.d;const amt=e.g+e.fee;q+=e.q;cost+=amt;inv+=amt;fl.push({d:e.d,v:-amt});if(e.bm!=null){bmU+=amt/e.bm;bmCost+=amt}else miss.push(e)}
@@ -75,6 +99,7 @@ function stRun(S,code,events,opt){opt=opt||{};const asOf=opt.asOf||events.reduce
   else if(e.k=='convOut'){if(q<=0)continue;const cash=q*e.px;real+=cash-cost;cost=0;fl.push({d:e.d,v:cash});last=e.d;if(e.bm!=null){bmCash+=bmU*e.bm;bmU=0}else miss.push(e);q=0}
   else if(e.k=='div'){div+=e.cash;fl.push({d:e.pd||e.d,v:e.cash})}
   else if(e.k=='divU'){const m=tradeAmt(S,e.x),tot=m.q||0;if(tot>0&&q>0){const v=m.cash*Math.min(1,q/tot);div+=v;fl.push({d:e.x.pdt||e.x.dt,v})}}
+  else if(e.k=='divP'){if(q>0){const v=q*e.dps;div+=v;fl.push({d:e.d,v})}}
   else if(e.k=='bmdiv'){if(bmU>0)bmCash+=bmU*e.dps}}
  const open=q>0.0001,mv=open?(px!=null?q*px:null):0,un=open?(mv!=null?mv-cost:null):0,pl=un==null?null:real+un+div,ret=inv>0&&pl!=null?pl/inv*100:null;
  const end=opt.exitDate||(open?asOf:(last||asOf));
