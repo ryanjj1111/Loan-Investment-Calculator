@@ -26,13 +26,14 @@ node tools/test/ai-text-test.mjs
 node tools/test/brief-sync-test.mjs
 node tools/test/cloud-test.mjs
 node tools/test/trend-test.mjs
+node tools/test/pie-test.mjs
 node tools/test/conf-test.mjs
 node tools/test/us-test.mjs
 python3 tools/test/us-fetch-test.py
 ```
 
 ## 結構
-- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心）、`asset-*`、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）、`scen.js`（族群輪動劇本：「📋 問 AI」的評估、買進、復盤每檔多一行劇本提示，讀使用者私人 repo 的劇本檔）。
+- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心）、`asset-*`、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）、`pie.js`（配置圓餅圖：台股、美股「🧩 配置」與總覽「🌐 全資產」共用）、`scen.js`（族群輪動劇本：「📋 問 AI」的評估、買進、復盤每檔多一行劇本提示，讀使用者私人 repo 的劇本檔）。
 - `tools/fetch-*`：抓資料；`.github/workflows/`：排程；`catchup.yml` 補跑過期資料。
 
 ## 畫面慣例
