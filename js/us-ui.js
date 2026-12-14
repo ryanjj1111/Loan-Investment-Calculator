@@ -103,7 +103,7 @@ function usViewHtml(T,fx,AL,W){const al=usAlloc(T),om=typeof ORDM!='undefined'?O
    <div class=c><small>未實現損益</small><b class="${usCl(T.plN?T.plC:null)}">${T.plN?usSg(T.plC,fx):'—'}</b><small>${T.plN?[usPc(T.plp),usFreeTxt(T.freeC,fx)].filter(Boolean).join('，')+(T.noCost?`（成本 ${usMn(T.costC,fx)}）`:''):'沒有填成本'}</small></div>
    <div class=c><small>現金（USD）</small><b>${usU(T.cashC)}</b><small>${fx&&T.cashC?'約 '+W2(T.cashC/100*fx.v)+' 萬新台幣':'美元現金'}</small></div>
    <div class=c><small>帳戶總值</small><b>${usMn(T.valC,fx)}</b><small>${fx?(USC=='TWD'?usU(T.valC):'約 '+W2(T.valC/100*fx.v)+' 萬新台幣'):'<span class=wn>沒有匯率</span>'}</small></div></div>`)}</div>`;
- if(T.mvC>0)h+=usSec('alloc','🧩 配置',`前三大 ${al.top3.toFixed(0)}%｜持股 ${al.stockP.toFixed(0)}%、現金 ${al.cashP.toFixed(0)}%`,`
+ if(T.mvC>0)h+=usSec('alloc','🧩 配置',`前三大 ${al.top3.toFixed(0)}%｜持股 ${al.stockP.toFixed(0)}%、現金 ${al.cashP.toFixed(0)}%`,`${typeof pieHtml=='function'?pieHtml('us',pieUsTabs(T),'usd'):''}
   <div class=asl>前三大：${al.top.map(x=>`${esc(x.n)} ${x.p.toFixed(0)}%`).join('、')}（合計 ${al.top3.toFixed(0)}%）</div>
   ${al.byAcct.length>1?`<div class=asl>帳戶：${al.byAcct.map(x=>`${esc(x.name)} ${x.p.toFixed(0)}%`).join('、')}</div>`:''}
   ${al.byTag.length?`<div class=asl>主題：${al.byTag.map(x=>`${esc(x.tag)} ${x.p.toFixed(0)}%`).join('、')}</div>`:''}
@@ -236,8 +236,7 @@ function allViewHtml(T,fx){let grp={};try{grp=stExposure(S).grp||{}}catch(e){}co
  const bar=L=>`<div class=asbar>${L.map(s=>s.v>0?`<span style="width:${s.p}%;background:${CO[s.k]}" title="${s.l||s.k}"${s.go?` onclick="avSet('${s.go}')"`:''}></span>`:'').join('')}</div>`;
  return`<div class=p><b>🌐 全資產（新台幣）</b>${tipI('不含信貸計算；信貸數字請看 💰 信貸。','全資產')}<div class=allb>${W2(V.tot)} 萬</div>
   ${(V.noFx||z.miss.length||T.miss.length||(V.cashNull&&V.tot>0))?'<div class=h>':''}${V.noFx?'<span class=wn>沒有匯率，美股還沒算進來。</span>':''}${z.miss.length?`<span class=wn>台股有 ${z.miss.length} 檔沒有現價。</span>`:''}${T.miss.length?`<span class=wn>美股有 ${T.miss.length} 檔沒有現價，沒算進來。</span>`:''}${V.cashNull&&V.tot>0?'台股帳戶現金還沒填。':''}${(V.noFx||z.miss.length||T.miss.length||(V.cashNull&&V.tot>0))?'</div>':''}
-  ${V.tot>0?`<div class=sub>配置</div>${bar(V.segs)}
-  ${V.segs.filter(s=>s.v>0).map(s=>`<div class="asl alll" onclick="avSet('${s.go}')"><span><span class=dot style="background:${CO[s.k]}"></span>${s.l}</span><span>${W2(s.v)} 萬　<b>${pc(s.p)}%</b></span></div>`).join('')}
+  ${V.tot>0?`<div class=sub>配置</div>${typeof pieHtml=='function'?pieHtml('all',pieAllTabs(V,T,fx)):`${bar(V.segs)}${V.segs.filter(s=>s.v>0).map(s=>`<div class="asl alll" onclick="avSet('${s.go}')"><span><span class=dot style="background:${CO[s.k]}"></span>${s.l}</span><span>${W2(s.v)} 萬　<b>${pc(s.p)}%</b></span></div>`).join('')}`}
   <div class=sub>幣別曝險</div>${bar(V.ccy)}
   <div class=asl><span class=dot style="background:${CO.TWD}"></span>新台幣 ${pc(V.ccy[0].p)}%　<span class=dot style="background:${CO.USD}"></span>美元 ${pc(V.ccy[1].p)}%</div>`:`<div class=asl>還沒有資料。台股到「台股」記交易或填持股；美股到「美股」新增帳戶。</div>`}
   ${V.loan?`<div class="asl h">剩餘貸款本金 ${W2(V.loan.rem)} 萬</div>`:''}</div>
@@ -257,7 +256,7 @@ window.usWSet=(k,v)=>{v=usNum(v);if(v==null||v<=0||v>100){toast('請填 0～100 
 function usEtfGrp(){const M={};try{for(const r of asRows(S))if(r.ac=='p'&&r.open&&r.mv>0){const g=(typeof nameOf=='function'&&nameOf(r.c))||r.c;M[g]=(M[g]||0)+r.mv}}catch(e){}return M}
 function usThemeHtml(grp,T,fx,tot){const C=usThemeCols(grp,usEtfGrp(),T,fx,tot,5);if(!C.tw.rows.length&&!C.us.rows.length)return'';
  const mx=Math.max(1,...C.tw.rows.map(x=>x.p),...C.us.rows.map(x=>x.p)),pc=p=>p.toFixed(p>=10?0:1);
- const col=(t,c,clr,empty)=>`<div class=thc><div class=thh><b>${t}</b><span class=h>${pc(c.p)}%</span></div>${c.rows.length?c.rows.map(x=>`<div class=thr onclick="this.classList.toggle('sh')"><div class=thl><span title="${esc(x.g)}">${esc(x.g)}</span><b>${pc(x.p)}%</b></div><div class=thb><span style="width:${(x.p/mx*100).toFixed(1)}%;background:${clr}"></span></div><div class="h tha">${W2(x.v)} 萬</div></div>`).join(''):`<div class=h>${empty}</div>`}</div>`;
+ const col=(t,c,clr,empty)=>`<div class=thcol><div class=thh><b>${t}</b><span class=h>${pc(c.p)}%</span></div>${c.rows.length?c.rows.map(x=>`<div class=thr onclick="this.classList.toggle('sh')"><div class=thl><span title="${esc(x.g)}">${esc(x.g)}</span><b>${pc(x.p)}%</b></div><div class=thb><span style="width:${(x.p/mx*100).toFixed(1)}%;background:${clr}"></span></div><div class="h tha">${W2(x.v)} 萬</div></div>`).join(''):`<div class=h>${empty}</div>`}</div>`;
  return`<div class=p><b>🧭 主題集中度</b>${tipI('台股：主動持股依主題（族群標籤 → 所屬主題；都沒填的用族群分類自動判斷），被動 ETF 每檔一列。\n美股：每一檔在「美股」點進去填的主題；沒填的各自一列。\n百分比都是占全資產（含現金），兩邊可以直接比；各欄前 5 項，其餘合成「其他」。名稱太長會截斷，點一列看全名和金額。','主題集中度')}
   <div class=thg>${col('🇹🇼 台股',C.tw,'var(--c3)','還沒有台股持股')}${col('🇺🇸 美股',C.us,'var(--c5)',C.noFx?'沒有匯率，美股還沒算進來':'還沒有美股持股')}</div>
   ${C.us.rows.some(x=>/（未分主題）$/.test(x.g))?'<div class=h style="margin-top:4px">美股標「未分主題」的，到「美股」點那一檔填主題。</div>':''}</div>`}
