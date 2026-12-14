@@ -1,7 +1,7 @@
 // 資料補跑：檢查公開資料是不是最新，過期的就列出對應的抓資料流程（GitHub 排程停跑或延誤時自動補上）
 // 由「資料補跑」流程執行；那個流程同時有 GitHub 排程和外部定時器（workflow_dispatch）兩條路觸發，互為備援
 // 資料已是最新就什麼都不列，重複觸發沒有副作用。只讀公開資料，不含任何個人持股
-// 用法：node tools/catchup.mjs        每行印一個過期的流程檔名（prices.yml、checks.yml、mkt.yml、us-prices.yml）
+// 用法：node tools/catchup.mjs        每行印一個過期的流程檔名（prices.yml、checks.yml、mkt.yml、us-prices.yml、fx.yml）
 import fs from 'node:fs';
 const rd=f=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return null}};
 const H=rd('data/mkt/holidays.json')||{},TW=H.tw||[],US=H.us||[];
@@ -29,6 +29,8 @@ const chk=(wf,name,have,want)=>{const bad=!have||have<want;note.push(`${bad?'⚠
  // 排程時間點後 40 分鐘內還在等排程，不算過期
  const due=slot&&(Date.parse(tw.t.replace(' ','T')+'Z')-Date.parse(slot.replace(' ','T')+'Z'))>=40*6e4;
  const have=String(M.upd||'');note.push(`${due&&have<slot?'⚠️':'✓'} 台股市場面：更新於 ${have||'無'}，最近排程 ${slot||'—'}`);if(due&&have<slot)out.push('mkt.yml')}
+// 匯率（排程 16:37、18:07；2026-12-14 加：排程整天沒跑時匯率停在前一個營業日）：臺灣銀行營業日 17:20 以後要有當天
+{const F=rd('data/fx/usdtwd.json')||{};chk('fx.yml','匯率',F.d||'',twExp(17*60+20))}
 // 美股收盤價
 {const U=rd('data/us/prices.json')||{};chk('us-prices.yml','美股收盤價',U.tradeDate||U.d||'',usExp())}
 for(const s of note)console.error(s);
