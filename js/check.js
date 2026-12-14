@@ -398,10 +398,10 @@ function exCtx(T){const p=stPerf(S,T),c=cU(T.code),avg=p.q>0?p.cost/p.q:null;let
  if(p.first&&typeof PXH!='undefined')for(const d in PXH){if(d>=p.first&&num(PXH[d][c])!=null)peak=Math.max(peak??-Infinity,num(PXH[d][c])*ckAdjF(c,d))}
  const px=num((S.px||{})[c]);if(px!=null&&p.first)peak=Math.max(peak??-Infinity,px);return{c,st:stStrat(S,T.sid),T,avg,first:p.first,start:T.baseD||p.first||T.created||'',peak,hi0:num(T.hi0),mg0:num(T.mg0)}}
 function exEval(T){const st=stStrat(S,T.sid);if(!st||!CK)return[];const L=exRules(st);if(!L.length)return[];const c=cU(T.code),m=ckM(c),k=CK.mkt,X=exCtx(T);
- return L.map(x=>{const t=exNorm(x.cond);let r=null,hit='';if(ckAuto(t)){if(!m)r={v:null,why:'',miss:'沒有這檔的資料'};else if(ckJump(m,t))r=ckJump(m,t);else{CKX=X;EXPRE=false;r=ckRun(ckParse(t),m,k);if(r&&r.v!==true&&EXPRE)r=Object.assign({},r,{pre:1});
-  // 「或」的條件：找出是哪一段成立，提醒只寫那一段
-  if(r&&r.v===true){for(const p of ckN(t).split(/,或者?/)){const P=ckParse(p);if(!P)continue;CKX=X;const o=ckRun(P,m,k);if(o&&o.v===true){hit=o.why;break}}}}}
-  return Object.assign({},x,{r,hit})})}
+ return L.map(x=>{const t=exNorm(x.cond);let r=null,hit='';const hits=[];if(ckAuto(t)){if(!m)r={v:null,why:'',miss:'沒有這檔的資料'};else if(ckJump(m,t))r=ckJump(m,t);else{CKX=X;EXPRE=false;r=ckRun(ckParse(t),m,k);if(r&&r.v!==true&&EXPRE)r=Object.assign({},r,{pre:1});
+  // 「或」的條件：找出是哪幾段成立，提醒只寫成立的（hit＝第一段的數字；hits＝全部成立的段落，不照做之後多一段就重新提醒）
+  if(r&&r.v===true){for(const p of ckN(t).split(/,或者?/)){const P=ckParse(p);if(!P)continue;CKX=X;const o=ckRun(P,m,k);if(o&&o.v===true){if(!hit)hit=o.why;hits.push({p:p.trim(),why:o.why||''})}}}}}
+  return Object.assign({},x,{r,hit,hits})})}
 // 系統性下跌的三項客觀檢查（2026-11-24）：停損、出場條件觸發時顯示。
 // 策略版本有填「系統性下跌停損」（sysStop，2026-12-07）的論點，三項都成立時停損改用均價 −N%（exSysStop）；其他論點只是資訊。
 // ① 加權離 250 日高點 ≤ −10%
@@ -446,6 +446,9 @@ const exAckOf=(T,key)=>{const v=(T.exAck||{})[key];return v==null?null:typeof v=
 // pd＝做決定時「明天要做的事」用的資料日（計畫日）；跌破停損的不照做只對這個計畫日有效（每天都要重新確認）
 function exMark(T,key,k,n,d,pd){if(!T)return;T.exAck=T.exAck||{};const x=key=='stop'?EX_STOP:(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==key);if(pd==null&&typeof asDataStat=='function')try{pd=asDataStat().d||''}catch(e){pd=''}
  T.exAck[key]={d:d||TODAY,k,n:n||'',pd:pd||''};T.exLog=T.exLog||[];const L={d:d||TODAY,key,lb:x?x.lb:'',k,n:n||'',pd:pd||''};
+ // 不照做時記下當時成立的是哪幾段（2026-12-14）：之後多成立一段就重新提醒（exRearm）
+ if(k=='skip'&&key!='stop'&&typeof CK!='undefined'&&CK){try{const E=exEval(T).find(z=>z.key==key);if(E&&E.hits&&E.hits.length)L.hits=T.exAck[key].hits=E.hits.map(h=>h.p)}catch(e){}}
+ if(T.exNew&&T.exNew[key]){delete T.exNew[key];if(!Object.keys(T.exNew).length)delete T.exNew}
  // 不照做、續抱時把當天的客觀檢查一起記下（2026-11-24）
  if(k=='skip'){try{const X=exSys(T);if(X){L.sys=X.sys===true?1:X.sys===false?0:null;L.sysT=X.txt}}catch(e){}}
  // 從「問 AI」接著做的決定：把 AI 當時的看法一起記下（之後檢討「照 AI／不照 AI」的結果）
@@ -470,8 +473,18 @@ const exRebuy=(T,d)=>(S.trades||[]).some(t=>t.thesisId==T.id&&t.k=='buy'&&(t.dt|
 // 連到的那筆賣出已經刪掉了，就不算照規則賣過（2026-12-10：刪掉重記之後規則被藏起來、新的那筆連不上）
 const exTrOk=a=>!a.tr||(S.trades||[]).some(t=>t.id==a.tr);
 const exSold=(T,key)=>{const a=exAckOf(T,key);return!!(a&&a.k=='sell'&&exTrOk(a)&&!exRebuy(T,a.d))};
+// 不照做之後多成立一段（2026-12-14）：「A、B 或 C」的規則（例如理由失效）不照做時記下當時成立的段落（exAck.hits）；
+//   之後多一段成立就解除不照做、重新提醒，T.exNew[key] 寫出新成立的段落和上次的決定（理由留在 exLog）。
+//   舊的不照做沒有記段落：現在成立 2 段以上就重新提醒一次（不知道當時是哪一段）；只有 1 段就當成那一段
 function exRearm(T){if(!T.exAck||!CK)return 0;let ch=0;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(!a||a.k=='na')continue;
- if(a.k=='sell'?(exRebuy(T,a.d)||!exTrOk(a)):x.r&&x.r.v===false){delete T.exAck[x.key];ch++}}return ch}
+ if(a.k=='sell'?(exRebuy(T,a.d)||!exTrOk(a)):x.r&&x.r.v===false){delete T.exAck[x.key];if(T.exNew)delete T.exNew[x.key];ch++;continue}
+ if(a.k=='sell'||!(x.r&&x.r.v===true)||!x.hits||!x.hits.length||x.key=='stop')continue;
+ const cur=x.hits.map(h=>h.p),old=Array.isArray(a.hits)?a.hits:null;
+ if(!old&&cur.length<2){if(T.exAck[x.key]&&typeof T.exAck[x.key]=='object'){T.exAck[x.key].hits=cur;ch++}continue}
+ const nw=old?x.hits.filter(h=>!old.includes(h.p)):x.hits;if(!nw.length)continue;
+ T.exNew=T.exNew||{};T.exNew[x.key]={d:TODAY,nw:nw.map(h=>h.p),old:old||[],od:a.d,k:a.k,n:a.n||''};delete T.exAck[x.key];ch++}return ch}
+// 「新成立」那一行：個股頁出場條件卡、提醒列共用
+const exNewTxt=(T,key)=>{const z=T&&T.exNew&&T.exNew[key];if(!z)return'';return`新成立：${z.nw.join('、')}（${ckMD(z.od)} ${EX_KN[z.k]||'不照做'}時${z.old.length?'只有：'+z.old.join('、'):'沒有記下成立哪幾項'}${z.n?'；當時原因：'+z.n:''}）`};
 const EX_KN={sell:'照規則賣出',na:'這條不適用',skip:'不照做',ack:'已處理'};
 const exBtns=(id,key)=>`<button class=ckmb onclick="exDecide('${id}','${key}','sell')">照規則賣出</button><button class=ckmb onclick="exDecide('${id}','${key}','na')">這條不適用</button><button class=ckmb onclick="exDecide('${id}','${key}','skip')">不照做</button><button class=ckmb onclick="aiOpen({q:'exit',th:'${id}',rule:'${key}'})">🤖 問 AI</button>`;
 // 個股頁、完整論點：出場條件卡
@@ -480,7 +493,7 @@ function ckExitHtml(T,st){if(!st||T.status!='hold')return'';const L=exRules(st);
  const E=exEval(T),X=exCtx(T),SY=exSysStop(T);
  const p=stPerf(S,T),rm=typeof stRmul=='function'?stRmul(T,p.ret):null;
  return`<div class="asck ckc"><b>🚪 出場條件</b> <span class=h>策略均價 ${X.avg!=null?f2(X.avg):'—'}${X.peak!=null?`｜持有期間最高 ${f2(X.peak)}`:''}${num(T.risk0)?`｜進場停損 ${f2(num(T.stop0))}（每股風險 ${f1(num(T.risk0))}%${T.rec0=='補記'?'，補記':''}）${rm!=null?`，目前 ${rm>=0?'+':''}${rm.toFixed(2)}R`:''}`:''}</span>${tipI('🔴 成立（照規則處理）\n✓ 沒有成立\n⏸ 起算前就已知、等新資料；或系統性下跌期間暫停\n⏳ 資料不足\n❔ 要自己判斷','圖示')}${SY||E.some(x=>x.r&&x.r.v===true)||(typeof stStopBroken=='function'&&stStopBroken(num(T.stop),num((S.px||{})[cU(T.code)])))?exSysHtml(T,'h'):''}${SY?`<div class=wn>🧭 ${esc(exSysTxt(SY))}</div>`:''}${E.map(x=>{const r=x.r,off=exSysOff(x,SY),ic=(exAckOf(T,x.key)||{}).k=='na'?'🚫':exSold(T,x.key)?'✓':off?'⏸':!r?'❔':r.v===true?'🔴':r.pre?'⏸':r.v===false?'✓':'⏳';
-  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(a&&exSold(T,x.key))return`<div class=h>✓ ${ckMD(a.d)} 已照規則賣出${a.q?` ${Number(a.q).toLocaleString()} 股`:''}${a.px?` @${a.px}`:''}：剩下的部位看其他出場條件，之後加碼才重新判斷 <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
+  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(a&&exSold(T,x.key))return`<div class=h>✓ ${ckMD(a.d)} 已照規則賣出${a.q?` ${Number(a.q).toLocaleString()} 股`:''}${a.px?` @${a.px}`:''}：剩下的部位看其他出場條件，之後加碼才重新判斷 <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(r&&r.v===true&&!a&&exNewTxt(T,x.key))return`<div class=bad>🆕 ${esc(exNewTxt(T,x.key))}</div>${exBtns(T.id,x.key)}`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
   ${exTrigHtml(T)}<div class=h style="margin-top:4px">自動判斷只看公開資料與你記的交易，僅供參考，不是投資建議。</div></div>`}
 
 // ---------- 今天的觸發價：和價格有關的出場規則，今天收盤到哪個價位就成立

@@ -120,6 +120,25 @@ C.push(sysStopCk('新版論點、系統性下跌、現價 85 → 只提醒停損
 C.push(sysStopCk('新版論點、系統性下跌、現價 78（0050 −15%）→ 跌破均價 −20%（均價含手續費 100.14 → 80.11）',{sver:2,px:78,bm:85,tx:88},'stop@80.11'));
 C.push(sysStopCk('舊版論點（沒有 sysStop）→ 照原本停損價、跌破季線',{sver:1,px:85,bm:88,tx:88},'exit,stop'));
 C.push(sysStopCk('新版論點、大盤只跌 5%（不是系統性）→ 照原本規則',{sver:2,px:85,bm:95,tx:95},'exit,stop'));
+// 不照做之後多成立一段（2026-12-14）：「A 或 B」的規則不照做時記下當時成立的段落，之後多一段成立就重新提醒
+function newCk(name,o,want){ctx.__o=o;run(`{for(const k in CKM)delete CKM[k];PXH={};PXL=undefined;
+ const ex='1. 理由失效：月營收年增率轉負連 2 個月，或毛利率連 2 季下滑，全部賣出';
+ S={bm:'0050',outlook:{},init:[],rules:[],events:[],strategies:[{id:'S01',ver:1,name:'測試',exit:ex,riskPct:'1',hist:[]}],
+  theses:[{id:'T1',code:'9999',sid:'S01',sver:1,status:'hold',created:'2026-11-04',stop:'50'}],
+  trades:[{id:'x1',dt:'2026-11-04',k:'buy',ac:'a',n:'9999',q:200,px:90,thesisId:'T1'}],px:{'9999':90},pxd:{},pxa:{}};
+ const mk=ry=>({d:'2026-11-10',f:${JSON.stringify(F)},s:{'9999':${JSON.stringify(F)}.map(k=>({c:90,ry,gm:[35,34,32,30],rLag:0})[k]??null)},rM:'2026-10',mkt:{taiex:{c:100,hi250:100}}});
+ const T=S.theses[0];CK=mk(__o.ry0);for(const k in CKM)delete CKM[k];
+ if(__o.legacy)T.exAck={'1':{d:'2026-11-17',k:'skip',n:'毛利率是一次性'}};else{exMark(T,'1','skip','毛利率是一次性','2026-11-17')}
+ const h0=((T.exAck||{})['1']||{}).hits;CK=mk(__o.ry1);for(const k in CKM)delete CKM[k];
+ const re=exRearm(T),al=stAlerts(S).filter(a=>a.th=='T1'&&a.k=='exit'&&a.key=='1');
+ if(__o.again&&al.length){exMark(T,'1','skip','兩個都看過','2026-11-20')}
+ __r=[h0?'hits:'+h0.length:'',al.length?'alert':'',(T.exAck||{})['1']?'ack':'',re?'rearm':'',T.exNew&&T.exNew['1']?'new':'',al.length&&/新成立：月營收/.test(al[0].t)?'txt':'',al.length&&/沒有記下/.test(exNewTxt(T,'1'))?'legacy':'',__o.again?'hits2:'+((T.exAck['1']||{}).hits||[]).length:''].filter(Boolean).join(',')||'none'}`);
+ const got=ctx.__r,ok=got===want;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${want}，得到 ${got}`}`);return ok}
+C.push(newCk('只有毛利率成立時不照做 → 記下 1 段；之後沒有新的 → 不提醒',{ry0:[5,3,1],ry1:[5,3,1]},'hits:1,ack'));
+C.push(newCk('只有毛利率時不照做，之後月營收也轉負 → 解除不照做、重新提醒並寫「新成立」',{ry0:[5,3,1],ry1:[4,-1,-2]},'hits:1,alert,rearm,new,txt'));
+C.push(newCk('重新提醒後再選不照做 → 記下 2 段、「新成立」清掉',{ry0:[5,3,1],ry1:[4,-1,-2],again:1},'hits:1,alert,ack,rearm,txt,hits2:2'));
+C.push(newCk('舊的不照做（沒記段落）、現在 2 段成立 → 重新提醒一次',{ry0:[-2,-1,4],ry1:[4,-1,-2],legacy:1},'alert,rearm,new,txt,legacy'));
+C.push(newCk('舊的不照做（沒記段落）、現在只有 1 段 → 當成那一段、不提醒',{ry0:[5,3,1],ry1:[5,3,1],legacy:1},'ack,rearm'));
 // 部位風險提醒用論點跟隨的版本的每筆風險（2026-12-07）：v1 每筆 5%、v2 每筆 1%；部位風險 3%
 function rkCk(name,sver,want){ctx.__v=sver;run(`{const v1={name:'測試',riskPct:'5'},v2={name:'測試',riskPct:'1'};
  S={bm:'0050',outlook:{},init:[],rules:[],events:[],Wa:100,strategies:[Object.assign({id:'S01',ver:2,hist:[{ver:1,date:'2026-10-01',reason:'初版',snap:v1},{ver:2,date:'2026-11-01',reason:'調低每筆風險',snap:v2}]},v2)],
