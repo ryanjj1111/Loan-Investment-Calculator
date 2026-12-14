@@ -57,7 +57,7 @@ jobs:
             node tools/catchup.mjs > /tmp/stale 2>/dev/null
           fi
           # 檢核資料要跑比較久，觸發就好，不等
-          for w in checks.yml mkt.yml us-prices.yml; do
+          for w in checks.yml mkt.yml us-prices.yml fx.yml; do
             if grep -qx "$w" /tmp/stale && can_run "$w"; then gh workflow run "$w" --ref main && echo "已觸發 $w" | tee -a "$GITHUB_STEP_SUMMARY"; fi
           done
           [ -s /tmp/stale ] || echo "資料都是最新，不用補跑"
