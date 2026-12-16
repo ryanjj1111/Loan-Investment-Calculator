@@ -77,7 +77,7 @@ function asGroups(S){const E=stExposure(S),L=[];for(const g in E.grp)L.push({g,v
 function asSizeHint(S,px,stopPct,riskPct){px=num(px);stopPct=num(stopPct);riskPct=num(riskPct);if(!px||!stopPct||!riskPct)return null;
  const base=stExposure(S).tot;if(!base)return null;const loss=base*riskPct/100,q=Math.floor(loss/(px*stopPct/100));return{base,loss,q}}
 
-// ================= 風險：未平倉風險、槓桿、離虧損上限 =================
+// ================= 風險：未平倉風險、曝險倍數、離虧損上限 =================
 // 沒設停損、或已經跌破停損還沒賣的部位，用回測 v4 各策略「持有期間最大跌幅」最差 10% 估
 // 2026-11-10 審查 v6：已跌破停損不再算 0；離停損再近也至少算 3%（跳空）
 // 壓力跌幅：策略庫每個策略自己填（stressP），沒填用 20%
