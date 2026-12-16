@@ -253,7 +253,9 @@ window.usWSet=(k,v)=>{v=usNum(v);if(v==null||v<=0||v>100){toast('請填 0～100 
 
 // ---------- 主題集中度（總覽；2026-11-30 改成台股、美股左右兩欄，ETF 也算）
 // 台股：主動持股的主題（族群取法同 stGrpOf）＋被動部位每檔 ETF 一列；美股：每檔填的主題，沒填的各自一列。百分比都是占全資產，兩欄可以直接比
-function usEtfGrp(){const M={};try{for(const r of asRows(S))if(r.ac=='p'&&r.open&&r.mv>0){const g=(typeof nameOf=='function'&&nameOf(r.c))||r.c;M[g]=(M[g]||0)+r.mv}}catch(e){}return M}
+function usEtfGrp(){const M={};try{for(const r of asRows(S))if(r.ac=='p'&&r.open&&r.mv>0){const g=(typeof nameOf=='function'&&nameOf(r.c))||r.c;M[g]=(M[g]||0)+r.mv}}catch(e){}
+ // 期貨（F3）：用曝險算，多單算一列「加權指數期貨」（空單是避險，從這列扣）
+ try{if(typeof futOn=='function'&&futOn(S)){const F=futAt(S,TODAY,futMk(S));if(F&&F.ex>0)M['加權指數期貨（曝險）']=F.ex}}catch(e){}return M}
 function usThemeHtml(grp,T,fx,tot){const C=usThemeCols(grp,usEtfGrp(),T,fx,tot,5);if(!C.tw.rows.length&&!C.us.rows.length)return'';
  const mx=Math.max(1,...C.tw.rows.map(x=>x.p),...C.us.rows.map(x=>x.p)),pc=p=>p.toFixed(p>=10?0:1);
  const col=(t,c,clr,empty)=>`<div class=thcol><div class=thh><b>${t}</b><span class=h>${pc(c.p)}%</span></div>${c.rows.length?c.rows.map(x=>`<div class=thr onclick="this.classList.toggle('sh')"><div class=thl><span title="${esc(x.g)}">${esc(x.g)}</span><b>${pc(x.p)}%</b></div><div class=thb><span style="width:${(x.p/mx*100).toFixed(1)}%;background:${clr}"></span></div><div class="h tha">${W2(x.v)} 萬</div></div>`).join(''):`<div class=h>${empty}</div>`}</div>`;

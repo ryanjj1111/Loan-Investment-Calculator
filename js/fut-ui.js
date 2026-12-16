@@ -7,7 +7,7 @@ let FUTMK=null,futMkBusy=0,FUTE=null;
 async function futMkLoad(){if(futMkBusy||(FUTMK&&Date.now()-FUTMK._t<18e5))return;futMkBusy=1;try{const j=await pxGet('mkt/tw.json');if(j){j._t=Date.now();FUTMK=j;if(typeof asCalc=='function')asCalc()}}catch(e){}finally{futMkBusy=0}}
 const futPx=v=>v==null||!isFinite(v)?'—':Math.round(v).toLocaleString();
 const futX=v=>v==null||!isFinite(v)?'—':v.toFixed(2)+' 倍';
-const futSrcN={m:'手填',st:'結算價',tx:'台指期近月結算價',ix:'加權指數收盤暫代',est:'依基準 ETF 換算'};
+const futSrcN={avg:'沒有價格，暫用均價',m:'手填',st:'結算價',tx:'台指期近月結算價',ix:'加權指數收盤暫代',est:'依基準 ETF 換算'};
 const futAcctN=(id)=>{const a=(S.fut.accts||[]).find(x=>x.id==id);return a?(a.name||a.id):id};
 
 // 目前的狀態：期貨、準備金、四種倍數需要的數字（元）
@@ -20,13 +20,15 @@ const futMg=(S,F)=>futMgOf(S,F.pos,futMk(S));
 // 明天要做的事用（asset-ui.js 的 asTmr 呼叫）
 function futTmr(){if(!futOn(S))return null;const C=futCtx();if(!C)return null;const M=futMk(S),hol=typeof HOL!='undefined'&&HOL?HOL.tw:[];let seen='';try{seen=ls('lcfmg')||''}catch(e){}
  const R=futTodo(S,{F:C.F,L:C.L,hol,seenMg:seen},TODAY,M),st=S.fut.set||{},sc=FUT_SC[st.main]?st.main:'fut',mg=futMg(S,C.F),cl=C.F.ex>0?futCall(C.F.eq,C.F.ex,mg&&mg.im,mg&&mg.mm):null;
+ try{const H=typeof asHeatCap=='function'?asHeatCap(S):null,tn=H&&H.L?futTierNow(S,H.L.used):null;if(tn&&tn.act&&C.F.pos.length)R.watch.unshift({k:'tier',t:`信貸虧損上限已用 ${H.L.used.toFixed(0)}%（到 ${tn.th}% 那一段）：期貨照你設的「${FUT_TIER[tn.act]}」`})}catch(e){}
  R.line=C.F.pos.length?`期貨：${FUT_SC[sc]} ${futX(C.L[sc])}${C.F.ex>0?`｜權益占曝險 ${(C.F.eq/C.F.ex*100).toFixed(0)}%`:''}${cl?`｜離追繳 ${(-cl.call*100).toFixed(0)}%`:''}`:'';return R}
 // 下一次轉倉：持有中最近到期的月份
 function futNextRoll(F){const L=[...new Set(F.pos.map(o=>o.ym))].map(ym=>({ym,exp:futExp(ym)})).filter(o=>o.exp).sort((a,b)=>a.exp<b.exp?-1:1);return L[0]||null}
 
 // ---------- 區塊
-function futDraw(){const el=$('asFut'),b=$('futAddB');if(b)b.textContent=futOn(S)?'📈 期貨設定':'📈 ＋新增期貨帳戶';if(!el)return;
- if(!futOn(S)){el.innerHTML='';el.style.display='none';return}el.style.display='';futMkLoad();
+function futDraw(){const el=$('asFut');if(!el)return;el.style.display='';
+ // 入口（F3）：沒有期貨時只有一行，不放在頁面最下面
+ if(!futOn(S)){const off=S.fut&&Array.isArray(S.fut.accts)&&S.fut.accts.length;el.innerHTML=`<div class=asl style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>📈 期貨 <span class=h>${off?'功能已關閉，資料還在':'大台、小台、微台'}</span></span><button onclick="futStart()">${off?'打開期貨':'＋新增期貨帳戶'}</button></div>`;return}futMkLoad();
  const C=futCtx();if(!C){el.innerHTML='';return}const{F,X,RV,L}=C,st=S.fut.set||{},sc=FUT_SC[st.main]?st.main:'fut',main=L[sc],tg=(S.fut.tgt||{})[sc];
  const mg=futMg(S,F),call=F.ex>0?futCall(F.eq,F.ex,mg&&mg.im,mg&&mg.mm):null,nr=futNextRoll(F),snapEst=F.accts.some(a=>a.eqSrc=='est');
  const sum=`${FUT_SC[sc]} ${futX(main)}｜曝險 ${W2(F.ex)} 萬｜權益 ${W2(F.eq)} 萬`;
@@ -34,7 +36,7 @@ function futDraw(){const el=$('asFut'),b=$('futAddB');if(b)b.textContent=futOn(S
  const bar=eqOn&&r!=null?`<div class=rkr><span>權益占曝險</span><span><b class="${r*100<lo?'bad':r*100>hi?'wn':''}">${(r*100).toFixed(0)}%</b> <span class=h>提醒範圍 ${lo}～${hi}%</span></span></div><div style="position:relative;height:8px;border-radius:4px;background:var(--line);margin:2px 0 6px"><div style="position:absolute;left:${Math.min(100,lo)}%;width:${Math.max(0,Math.min(100,hi)-Math.min(100,lo))}%;top:0;bottom:0;background:var(--okbg);border-radius:4px"></div><div style="position:absolute;left:0;width:${Math.min(100,r*100)}%;top:3px;height:2px;background:var(--pri)"></div></div>`:'';
  const posL=F.pos.length?F.pos.map(o=>`<div class=rkr><span>${esc((FUT_P[o.prod]||{}).n||o.prod)} ${esc(futYm(o.ym))}</span><span>${o.side>0?'多':'<b class=wn>空</b>'} ${o.q} 口${o.avg!=null?'｜均 '+futPx(o.avg):''}${o.mk?`｜現 ${futPx(o.mk.v)} <span class=h>${esc(futSrcN[o.mk.src]||'')} ${esc(String(o.mk.d||'').slice(5))}</span>`:'｜<span class=wn>沒有價格</span>'}</span></div>`).join(''):`<div class=h>目前沒有部位。</div>`;
  const others=Object.keys(FUT_SC).filter(k=>k!=sc).map(k=>{const t=(S.fut.tgt||{})[k];return`<div class=rkr><span>${FUT_SC[k]}</span><span>${futX(L[k])}${t&&num(t.L)!=null?` <span class=h>目標 ${(+t.L).toFixed(2)}</span>`:''}</span></div>`}).join('');
- const warn=[];if(F.noEq.length)warn.push(`快照帳戶「${F.noEq.map(esc).join('、')}」還沒填權益`);if(F.miss.length)warn.push(`${F.miss.map(futYm).join('、')} 沒有價格（設定裡可以手填）`);if(F.warn.length)warn.push(F.warn.map(esc).join('、'));if(!C.cashKnown)warn.push('還沒填交割戶現金，被動、台股、全帳戶的倍數不含現金');
+ const warn=[];if(F.noEq.length)warn.push(`快照帳戶「${F.noEq.map(esc).join('、')}」還沒填權益`);if(F.miss.length)warn.push(`${F.miss.map(futYm).join('、')} 沒有價格，暫用均價算曝險（設定裡可以手填）`);if(F.warn.length)warn.push(F.warn.map(esc).join('、'));if(!C.cashKnown)warn.push('還沒填交割戶現金，被動、台股、全帳戶的倍數不含現金');
  if(F.src.includes('ix'))warn.push('沒有同月份的結算價，暫用加權指數收盤估');if(snapEst)warn.push('快照帳戶的權益用填了之後的價格變動估算');
  const band=tg&&num(tg.L)!=null&&num(tg.band)!=null&&main!=null&&Math.abs(main-tg.L)>tg.band?`<div class=wn>超出目標範圍：${FUT_SC[sc]} ${futX(main)}，目標 ${(+tg.L).toFixed(2)} ± ${(+tg.band).toFixed(2)}</div>`:'';
  const warnLine=tg&&num(tg.warn)!=null&&main!=null&&main>=tg.warn?`<div class=wn>到了你設的提醒線 ${(+tg.warn).toFixed(2)} 倍</div>`:'';
@@ -48,6 +50,7 @@ function futDraw(){const el=$('asFut'),b=$('futAddB');if(b)b.textContent=futOn(S
   ${call?`<div class=rkr><span>離追繳／強制平倉</span><span>大盤 ${(-call.call*100).toFixed(0)}%／${(-call.liq*100).toFixed(0)}% <span class=h>${mg.src=='set'?'用你填的保證金':'期交所公告保證金'}</span></span></div>`:F.ex>0?`<div class=rkr><span>離追繳</span><span class=h>沒有保證金資料，可以在設定填</span></div>`:''}
   ${nr?`<div class=rkr><span>下次結算</span><span>${esc(futYm(nr.ym))}：${esc(nr.exp)}${nr.exp<TODAY?' <b class=wn>已過結算日</b>':nr.exp==TODAY?' <b class=wn>今天結算</b>':''}</span></div>`:''}
   <details style="margin-top:4px"><summary class=h>其他曝險倍數</summary>${others}</details>
+  ${F.ex>0?`<details style="margin-top:4px"><summary class=h>大跌時要補多少</summary>${(()=>{const r0=((num(st.eqLo)??35)+(num(st.eqHi)??65))/200,R=[0.1,0.2,0.3,0.4].map(d=>futDrop(F,mg,d,r0));return`<table class=ftb><thead><tr><th scope=col style="width:16%">大盤</th><th scope=col style="width:22%">權益剩</th><th scope=col style="width:18%">占曝險</th><th scope=col style="width:22%">補到維持</th><th scope=col style="width:22%">補回 ${(r0*100).toFixed(0)}%</th></tr></thead><tbody>${R.map(x=>`<tr><th scope=row>−${(x.d*100).toFixed(0)}%</th><td class="${x.eq1<0?'bad':''}">${W2(x.eq1)} 萬</td><td>${x.r1!=null?(x.r1*100).toFixed(0)+'%':'—'}</td><td class="${x.call?'bad':''}">${x.toMm!=null?(x.toMm>0?W2(x.toMm)+' 萬':'不用'):'—'}</td><td>${x.toR>0?W2(x.toR)+' 萬':'不用'}</td></tr>`).join('')}</tbody></table><div class=h>準備金 ${W2(RV.t)} 萬${RV.t1?`（第一層現金 ${W2(RV.t1)} 萬，當天就能轉）`:''}。保證金${mg?(mg.src=='set'?'用你填的':'用期交所公告'):'沒有資料，補到維持那欄不算'}。</div>`})()}</details>`:''}
   ${warn.length?`<div class=h style="margin-top:4px">${warn.join('；')}</div>`:''}
   <div class=asbtn><button onclick="futTr()">＋記期貨</button><button onclick="futFl()">資金移轉</button><button onclick="futCalc()">槓桿試算</button><button onclick="futDet()">詳情</button><button onclick="futSet()">設定</button></div>`)}
 
@@ -105,6 +108,10 @@ window.futSet=()=>{const f=S.fut,st=f.set,MK=futMk(S),tm=MK.mg&&MK.mg.TMF;if(MK.
  <div class=ash>帳戶</div>${acc}<button class=lk onclick="futAE(-1,'add')">＋新增期貨帳戶</button>
  <div class=ash style="margin-top:10px">準備金${tipI('標記哪些錢是期貨的準備金，算「期貨組合」倍數用。第一層：被動交割戶裡保留的現金（元）；第二層：被動部位裡當準備金的代號（例如債券 ETF），用市值算。不另外記帳，只是標記。','準備金')}</div>
  <div class=g><label>第一層：被動現金中保留（元）<input type=number step=any value="${esc(f.resv.cash)}" onchange="S.fut.resv.cash=this.value;save()"></label><label>第二層：代號（用、分隔）<input value="${esc((f.resv.codes||[]).join('、'))}" placeholder="例如 00720B" onchange="S.fut.resv.codes=this.value.split(/[、,，\\s]+/).map(cU).filter(Boolean);save()"></label></div>
+ <div class=g><label class=ck style="grid-column:span 2"><input type=checkbox ${+st.resvLiq===1?'checked':''} onchange="S.fut.set.resvLiq=this.checked?1:0;save()"> 期貨權益和準備金也算進「可撐月數」「月付金保留」</label></div>
+ <div class=h>預設不算：大跌時這些錢要拿去補保證金，不能同時拿來付月付金。</div>
+ <div class=ash style="margin-top:10px">信貸虧損上限到了時，期貨要做什麼${tipI('只提醒，不會自動下單。到了那一段，「明天要做的事 → 要注意」會寫出你選的動作；同時到好幾段時取最嚴的。','虧損上限的期貨動作')}</div>
+ <div class=g>${['l1','l2','l3','l4'].map(k=>{const v=Object.assign({},FUT_TIER_DEF,f.tier||{})[k];return`<label>用掉 ${FUT_TIER_TH[k]}%<select onchange="S.fut.tier=Object.assign({},FUT_TIER_DEF,S.fut.tier||{},{${k}:this.value});save()">${Object.keys(FUT_TIER).map(a=>`<option value="${a}" ${a==v?'selected':''}>${FUT_TIER[a]}</option>`).join('')}</select></label>`}).join('')}</div>
  <div class=ash style="margin-top:10px">保證金與費用</div>
  <div class=g><label>微台每口原始保證金（元）<input type=number step=any value="${esc(st.im)}" placeholder="${tm?'期交所 '+Math.round(tm.im):'期貨商網站查'}" onchange="S.fut.set.im=this.value;save()"></label><label>微台每口維持保證金（元）<input type=number step=any value="${esc(st.mm)}" placeholder="${tm?'期交所 '+Math.round(tm.mm):''}" onchange="S.fut.set.mm=this.value;save()"></label>
  <label>每口每邊手續費（元）<input type=number step=any value="${esc(st.fee)}" placeholder="期貨商報價" onchange="S.fut.set.fee=this.value;save()"></label><label>主要顯示<select onchange="S.fut.set.main=this.value;save()">${Object.keys(FUT_SC).map(k=>`<option value=${k} ${st.main==k?'selected':''}>${FUT_SC[k]}</option>`).join('')}</select></label></div>
@@ -114,7 +121,7 @@ window.futSet=()=>{const f=S.fut,st=f.set,MK=futMk(S),tm=MK.mg&&MK.mg.TMF;if(MK.
  <div class=g><label class=ck><input type=checkbox ${+st.eqOn!==0?'checked':''} onchange="S.fut.set.eqOn=this.checked?1:0;save()"> 權益占曝險的提醒範圍</label><span></span><label>下限 %<input type=number value="${esc(st.eqLo)}" onchange="S.fut.set.eqLo=this.value;save()"></label><label>上限 %<input type=number value="${esc(st.eqHi)}" onchange="S.fut.set.eqHi=this.value;save()"></label></div>
  <div class=ash style="margin-top:10px">手填結算價${tipI('每個交易日抓期交所各月份的一般交易時段結算價（微台、小台和大台同月份相同）；沒有資料的月份暫用加權指數收盤。手填的價格日期比較新時用手填的。','手填結算價')}</div>
  ${yms.length?yms.map(ym=>{const p=(f.px||{})[ym]||{};return`<div class=g style="grid-template-columns:auto 1fr 1fr;gap:6px;align-items:end"><span>${esc(futYm(ym))}</span><input type=number step=any value="${esc(p.v)}" placeholder="點" onchange="futPxE('${ym}','v',this.value)"><input type=date value="${esc(p.d)}" onchange="futPxE('${ym}','d',this.value)"></div>`}).join(''):'<div class=h>有部位後才列出月份。</div>'}
- <div class=asbtn><button onclick="futOff()">關閉期貨功能</button></div><div class=h>關閉只是不顯示、不計算；資料保留，按頁面最下方「📈 ＋新增期貨帳戶」再打開。</div>`)};
+ <div class=asbtn><button onclick="futOff()">關閉期貨功能</button></div><div class=h>關閉只是不顯示、不計算；資料保留，在台股「🛡️ 風險」下面按「打開期貨」再打開。</div>`)};
 window.futAE=(i,k,v)=>{const A=S.fut.accts;if(k=='add'){A.push(futAcctDef(futNewId(A,'f'),'期貨帳戶 '+(A.length+1)));save();futSet();return}
  if(k=='del'){const a=A[i];if((S.fut.trades||[]).some(x=>x.acct==a.id)||(S.fut.flows||[]).some(x=>x.acct==a.id)){toast('這個帳戶有交易或資金移轉，先在「詳情」刪掉才能刪帳戶',1);return}A.splice(i,1);save();futSet();return}
  A[i][k]=v;if(k=='mode'&&v=='snap'&&!A[i].pos)A[i].pos=[];save();if(k=='mode')futSet()};
@@ -155,3 +162,11 @@ window.futCalc=(sc,Lt,prod,side)=>{const C=futCtx();if(!C)return;const st=S.fut.
 window.futTgtSave=()=>{const sc=futV('fcS'),L=num(futV('fcL'));if(!FUT_SC[sc]||L==null){toast('請填目標倍數',1);return}S.fut.tgt=S.fut.tgt||{};S.fut.tlog=S.fut.tlog||[];const old=S.fut.tgt[sc];
  S.fut.tgt[sc]={L,band:num(futV('fcB')),warn:num(futV('fcW')),d:TODAY};S.fut.tlog.push({dt:TODAY,sc,from:old?old.L:null,to:L,why:futV('fcY')});save();asClose();toast('已設定目標，並記下原因',0)};
 window.futTgtClr=sc=>{const old=(S.fut.tgt||{})[sc];if(!old)return;delete S.fut.tgt[sc];S.fut.tlog.push({dt:TODAY,sc,from:old.L,to:old.L,why:'取消目標'});save();asClose()};
+
+// 配置卡的「曝險配置」（F3）：資金配置（期貨用權益）和曝險配置（期貨用曝險，現金扣掉曝險超過權益的部分）並列
+function futAllocHtml(z,cash){if(!futOn(S))return'';const F=futAt(S,TODAY,futMk(S));if(!F||!F.pos.length)return'';const c=cash||0,eq=F.eq,ex=F.ex,mon=z.p.mv+z.a.mv+c+eq;if(!(mon>0))return'';
+ const cE=c+eq-ex,pc=v=>(v/mon*100).toFixed(0)+'%',sum=z.p.mv+z.a.mv+ex+Math.max(0,cE),seg=(v,col,l)=>v>0?`<span style="width:${Math.min(100,v/Math.max(mon,sum)*100)}%;background:${col}" title="${l}"></span>`:'';
+ return`<div class=sub>資金配置（期貨用權益）</div><div class=asbar>${seg(z.p.mv,'var(--c2)','被動持股')}${seg(eq,'var(--c5)','期貨權益')}${seg(z.a.mv,'var(--c3)','主動')}${seg(c,'var(--c8)','現金')}</div>
+ <div class=asl>被動持股 ${pc(z.p.mv)}｜期貨權益 ${pc(eq)}｜主動 ${pc(z.a.mv)}｜現金 ${pc(c)}</div>
+ <div class=sub>曝險配置（期貨用曝險）${tipI('分母都是資金（持股＋現金＋期貨權益）。期貨用曝險算，現金扣掉曝險超過權益的部分；有槓桿時現金會是負的、股票曝險合計會超過 100%。','曝險配置')}</div><div class=asbar>${seg(z.p.mv,'var(--c2)','被動持股')}${seg(ex,'var(--c5)','期貨曝險')}${seg(z.a.mv,'var(--c3)','主動')}${seg(Math.max(0,cE),'var(--c8)','現金')}</div>
+ <div class=asl>被動持股 ${pc(z.p.mv)}｜期貨曝險 ${pc(ex)}｜主動 ${pc(z.a.mv)}｜現金 ${pc(cE)}${cE<0?' <span class=h>（負的＝曝險超過資金的部分）</span>':''}<br>股票曝險合計 <b class="${z.p.mv+z.a.mv+ex>mon*1.001?'wn':''}">${pc(z.p.mv+z.a.mv+ex)}</b> <span class=h>（超過 100%＝有槓桿）</span></div>`}

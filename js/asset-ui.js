@@ -50,6 +50,7 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
  const W=(+S.Wp||0)+(+S.Wa||0)+(+S.Wc||0),G=asGroups(S);
  $('asAlloc').innerHTML=tot>0?fold('alloc','🧩 配置',`被動 ${(z.p.mv/tot*100).toFixed(0)}%｜主動 ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?'｜現金 '+(cash/tot*100).toFixed(0)+'%':''}`,`${typeof pieHtml=='function'?pieHtml('tw',pieTwTabs()):''}<div class=sub>和目標比</div><div class=asbar>${seg(z.p.mv,'var(--c2)','被動')}${seg(z.a.mv,'var(--c3)','主動')}${seg(cash,'var(--c8)','現金')}</div>
   <div class=asl><span class=dot style="background:var(--c2)"></span>被動 ${(z.p.mv/tot*100).toFixed(0)}%　<span class=dot style="background:var(--c3)"></span>主動 ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?`　<span class=dot style="background:var(--c8)"></span>現金 ${(cash/tot*100).toFixed(0)}%`:''}${W>0?`<br><span class=h>目標：被動 ${((+S.Wp||0)/W*100).toFixed(0)}%｜主動 ${((+S.Wa||0)/W*100).toFixed(0)}%｜現金 ${((+S.Wc||0)/W*100).toFixed(0)}%</span>`:''}</div>
+  ${typeof futAllocHtml=='function'?futAllocHtml(z,cash):''}
   <div class=asl>現金 ${CS.v==null?'<span class=h>還沒填</span>':`現在約 <b>主動 ${CS.a.toFixed(1)} 萬｜被動 ${CS.p.toFixed(1)} 萬</b> <span class="${CS.old?'wn':'h'}">（上次填 ${esc(asD(CS.d))}：主動 ${(+CS.L.a).toFixed(1)}、被動 ${(+CS.L.p).toFixed(1)} 萬${CS.est?'；之後的買賣、配息已自動加減，買進在交易當天就先扣':''}${CS.old?'；超過 30 天沒更新':''}）</span>`}
    <div class="h cashln">更新交割帳戶餘額：主動 <input type=number step=any value="${S.cur&&S.cur.ca!=null?S.cur.ca:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.a:''}" onchange="asCashSet('ca',this.value)"> 萬<span style="width:6px"></span>被動 <input type=number step=any value="${S.cur&&S.cur.cp!=null?S.cur.cp:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.p:''}" onchange="asCashSet('cp',this.value)"> 萬${tipI('照交割帳戶今天的餘額填。\n信貸結算用的就是這兩格；兩格合計就是信貸頁的「追蹤帳戶現金合計」。','帳戶現金')}</div>
    ${CS.legacy?`<div class=wn>舊資料只有現金合計 ${CS.L.t} 萬，先全部算在主動帳戶；請分成主動、被動兩格各填一次。</div>`:''}</div>
@@ -312,7 +313,7 @@ function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
  const nG=typeof lossLog=='function'?lossLog().length:0,mx=typeof lossRbMax=='function'?lossRbMax():1;
  const es=asExitStat(S);
  const row=(l,v,sub)=>`<div class=rkr><span>${l}</span><span>${v}</span></div>${sub||''}`;
- const stIn=`<div class=rks>被動壓力跌幅 <input type=number step=any value="${num(S.stressP)??25}" onchange="S.stressP=this.value===''?25:+this.value;save();asCalc()" style="width:52px"> %</div>`;
+ const stIn=`<div class=rks>被動${typeof futOn=='function'&&futOn(S)?'（含期貨曝險）':''}壓力跌幅 <input type=number step=any value="${num(S.stressP)??25}" onchange="S.stressP=this.value===''?25:+this.value;save();asCalc()" style="width:52px"> %</div>`;
  const r1=H.tot!=null?row('壓力虧損',`<b class="${H.over?'bad':H.tot>H.cap*0.75?'wn':''}">${W2(H.tot)}</b>／${W2(H.cap)} 萬${H.over?' <span class=bad>超過</span>':' ✓'}${tipI(`只算信貸資金。左邊是壓力虧損，右邊是剩下的虧損額度；壓力虧損低於額度就打 ✓，超過時先降風險再加碼。\n壓力虧損＝主動停損合計 ${W2(R.tot)} 萬 × 信貸占比 ${(H.q*100).toFixed(0)}%（${W2(H.act)} 萬）＋ 信貸資金裡的被動 ${W2(H.pas)} 萬 × 被動壓力跌幅（${W2(H.ps)} 萬）。`,'壓力虧損')}`,stIn)
   :row('壓力虧損','<span class=h>先在上方「更新交割帳戶餘額」填現金</span>');
  const r2=row('停損同時觸發',`<b>${W2(R.tot)} 萬</b>${R.pct!=null?`（主動 ${R.pct.toFixed(1)}%）`:''}${tipI(`主動部位（含撥款前持股）全部碰到停損時，一共會虧多少。${R.pct!=null?`\n括號是占主動資本的比例，分母 ${W2(R.base)} 萬＝${R.baseSrc}。`:''}`,'停損同時觸發')}`,

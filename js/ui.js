@@ -209,13 +209,17 @@ function ruleNow(list,s,emM,lev,aprE,tNow,afNow){const init=(S.sv0+S.sc0)*1e4,r=
 const lossAf=af=>af-(num(S.lossRef)||0);
 function slCalc(af,act,pas){af=lossAf(af);const B=lossB(S),Z=Math.max(1,+S.lossZ||20),used=B>0?Math.max(0,-af)/B*100:0,rb=B+af,risky=Math.max(0,act)+Math.max(0,pas),x=Math.max(0,risky-Math.max(0,rb)/(Z/100)),sa=Math.min(x,Math.max(0,act));return{B,Z,used,rb,risky,Y:risky>0?Math.max(0,rb)/risky*100:null,x,sa,sp:x-sa,af,act:Math.max(0,act),pas:Math.max(0,pas)}}
 // 信貸資金部位：帳戶股票 × 信貸占比；持股明細模式下，你選的轉入標的視為低風險、不計入
-const slSplit=(r)=>{const q=r.scope>0?Math.max(0,(r.scope-r.nle)/r.scope):0;let tv=0;if(S.lossTo&&S.lossTo!='__cash'){const c=String(S.lossTo).trim().toUpperCase();holdings(S).forEach(o=>{if(o.ac=='p'&&o.n.toUpperCase()==c&&o.q>0){const px=num((S.px||{})[c]);tv+=px!=null?o.q*px:o.cost}})}return{act:r.a*1e4*q,pas:Math.max(0,r.p*1e4*q-tv)}};
+const slSplit=(r)=>{const q=r.scope>0?Math.max(0,(r.scope-r.nle)/r.scope):0;let tv=0;if(S.lossTo&&S.lossTo!='__cash'){const c=String(S.lossTo).trim().toUpperCase();holdings(S).forEach(o=>{if(o.ac=='p'&&o.n.toUpperCase()==c&&o.q>0){const px=num((S.px||{})[c]);tv+=px!=null?o.q*px:o.cost}})}const pE=r.fx!=null?r.p-(r.f||0)+r.fx:r.p;// 有期貨時被動用曝險（F3）
+ return{act:r.a*1e4*q,pas:Math.max(0,pE*1e4*q-tv)}};
 // 重新起算的紀錄：lossRefLog＝[{d,ref}]，最後一筆是目前的起算點；次數上限 lossRebuyMax（預設 1）
 const lossLog=()=>{if(!Array.isArray(S.lossRefLog))S.lossRefLog=num(S.lossRef)!=null&&S.lossRef!==''?[{d:S.lossRefD||'',ref:num(S.lossRef)}]:[];return S.lossRefLog};
 const lossRbMax=()=>{const v=num(S.lossRebuyMax);return v==null?1:Math.max(0,Math.floor(v))};
 window.lossRefSet=on=>{const G=lossLog();if(on){if(G.length>=lossRbMax()){alert(`已經重新起算 ${G.length} 次（上限 ${lossRbMax()} 次），虧損上限不再重新起算。`);return}const r=settle(S,curEff());if(!r){alert('要先在結算填現金');return}if(!confirm('用今天的狀態重新起算虧損上限？之後的虧損從現在開始算。'))return;G.push({d:TODAY,ref:Math.round(r.af)})}else{if(!G.length)return;if(!confirm('取消最近一次重新起算？'))return;G.pop()}const p=G[G.length-1];S.lossRef=p?p.ref:'';S.lossRefD=p?p.d:'';save();build();upd()};
 // 月付金保留：現金＋你選的低風險標的 ÷ 當月信貸月付金（r＝一次結算結果）
-function liqOf(r){if(!r)return null;let lo=Math.max(0,(+r.c||0)*1e4);if(S.lossTo&&S.lossTo!='__cash'){const c=String(S.lossTo).trim().toUpperCase();holdings(S).forEach(o=>{if(o.ac=='p'&&o.n.toUpperCase()==c&&o.q>0){const px=num((S.px||{})[c]);lo+=px!=null?o.q*px:o.cost}})}
+// 期貨（F3）：期貨帳戶權益與準備金要留著補保證金，預設不算進可撐月數、月付金保留（期貨設定裡可以改成計入）
+function futLiqU(r,cashOnly){if(typeof futOn!='function'||!futOn(S)||+(S.fut.set||{}).resvLiq===1)return 0;try{const cp=asCash?asCash():null,cashP=cp&&cp.v!=null?cp.p*1e4:(+r.c||0)*1e4,rows=asRows(S),mvOf=c=>{const x=rows.find(z=>z.open&&z.c==cU(c));return x&&x.mv?x.mv:0},R=futResv(S,cashP,mvOf);
+ return cashOnly?R.t1:(r.f||0)*1e4+R.t}catch(e){return 0}}
+function liqOf(r){if(!r)return null;let lo=Math.max(0,(+r.c||0)*1e4-futLiqU(r,1));if(S.lossTo&&S.lossTo!='__cash'){const c=String(S.lossTo).trim().toUpperCase();holdings(S).forEach(o=>{if(o.ac=='p'&&o.n.toUpperCase()==c&&o.q>0&&!(typeof futOn=='function'&&futOn(S)&&+(S.fut.set||{}).resvLiq!==1&&((S.fut.resv||{}).codes||[]).includes(c))){const px=num((S.px||{})[c]);lo+=px!=null?o.q*px:o.cost}})}
  const ln=loanS(S,1),t=Math.max(1,Math.min(ln.N||1,r.ts||1)),pay=ln.pay[t]||ln.pay[1]||0;return{lo,pay,m:pay>0?lo/pay:Infinity}}
 // 設定的每一段記住打開或收合
 const dOpen=(k,d)=>{const v=ls('lcd_'+k);return`${(v==null?d:v=='1')?'open':''} ontoggle="ls('lcd_${k}',this.open?'1':'0')"`};
@@ -310,7 +314,7 @@ function calc(){
  if(L){const sp=slSplit(L.r);sAf=L.r.af;sAct=sp.act;sPas=sp.pas;sT=L.r.ts;sSrc='最新結算 '+L.s.m}
  else{const t0_=ym2t(S,TODAY.slice(0,7)),t=Math.max(0,Math.min(H,isNaN(t0_)?0:t0_)),q=rec[t];sAf=q.af;sAct=q.va;sPas=q.stk-q.va-q.vt;sT=t;sSrc='試算 '+t2ym(S,t)}
  const SL=slCalc(sAf,sAct,sPas),B=SL.B;let minA=null;for(let t=fc.from;t<=H;t++)if(!minA||rec[t].af<minA.af)minA=rec[t];
- const tE=L?L.r.ts:1,cfE=cf[Math.max(1,Math.min(H,tE))]||f1,em=L?(L.r.p+L.r.c)*1e4:((+S.Wp||0)+(+S.Wc||0)+(+S.sv0p||0)+S.sc0)*1e4,need=cfE.lv+cfE.lp,emM=need>0?em/need:Infinity;
+ const tE=L?L.r.ts:1,cfE=cf[Math.max(1,Math.min(H,tE))]||f1,em=L?Math.max(0,(L.r.p+L.r.c)*1e4-futLiqU(L.r)):((+S.Wp||0)+(+S.Wc||0)+(+S.sv0p||0)+S.sc0)*1e4,need=cfE.lv+cfE.lp,emM=need>0?em/need:Infinity;
  // 績效拆解
  const ss=sortedSnaps(),tw=twr(S,ss.map(o=>o.s)),lastTw=tw.length?tw[tw.length-1]:null;
  const ec=earlyCmp(S);
