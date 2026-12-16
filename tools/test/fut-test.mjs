@@ -1,0 +1,81 @@
+// 期貨計算測試（數字都是虛構的）：node tools/test/fut-test.mjs
+// 1) 設定檔有 fut 但沒有部位、沒有移轉（或 on 不是 true）：信貸與台股資產的輸出和沒有 fut 時逐字相同
+// 2) 資金移轉：和交割戶之間是帳戶內移動（真實淨資產不變）；和追蹤範圍外之間算入金／出金
+// 3) 帳本計算（開倉、平倉、轉倉）、價格優先順序、四種曝險倍數、槓桿試算、追繳距離和手算答案一致
+import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),TODAY='2026-11-10';
+const rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
+const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/fut-engine.js'].map(rd).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`const TODAY='${TODAY}';`);
+if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
+const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
+const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futCall,futExp,futCost,futResv,futPl};',ctx);const E=ctx.__E;
+let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
+const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
+const near=(a,b,m,e=1e-6)=>ok(Math.abs(a-b)<e,m+(Math.abs(a-b)<e?'':`：得到 ${a}，預期 ${b}`));
+const J=o=>JSON.parse(JSON.stringify(o));
+
+// ---- 1) 沒有部位、沒有移轉時不影響任何輸出
+function out(raw){const S=E.migrate(raw).o,rec=E.project(S,E.planInit(S)),fc=E.forecast(S);
+ const loan=JSON.stringify({ln:E.loanS(S,0),rec,fc:fc.rec,be:E.breakeven(S),st:[...(S.snaps||[]),S.cur].map(s=>E.settle(S,s)),cf:E.cashflow(S),nb:E.netBuy(S,null,'9999-12-31'),ca:E.cashAt(S,TODAY)});
+ let tw='';try{tw=JSON.stringify({sum:E.asSum(S),rows:E.asRows(S),bm:E.asVsBm(S),g:E.asGroups(S),risk:E.asOpenRisk(S)})}catch(e){tw='ERR '+e.message}return{S,loan,tw}}
+for(const f of fs.readdirSync(path.join(ROOT,'tools/test/fixtures')).filter(f=>f.endsWith('.json')).sort()){
+ const raw=JSON.parse(rd('tools/test/fixtures/'+f)),a=out(J(raw));
+ const F1=Object.assign(J(raw),{fut:Object.assign(E.futDef(),{accts:[E.futAcctDef('f1','測試')]})}),b=out(F1);
+ const F2=Object.assign(J(raw),{fut:Object.assign(E.futDef(),{on:false,flows:[{id:'f1',dt:'2026-03-02',acct:'f1',amt:100000,src:'p'}]})}),c=out(F2);
+ ok(b.S.fut&&b.S.fut.accts.length==1,f+'：migrate() 後 fut 原樣保留');
+ ok(a.loan===b.loan&&a.tw===b.tw,f+'：有 fut 但沒有部位與移轉，信貸與台股輸出逐字相同');
+ ok(a.loan===c.loan&&a.tw===c.tw,f+'：fut.on 不是 true 時，移轉不算進任何數字');ok(!E.futOn(a.S)&&E.futOn(b.S)&&!E.futOn(c.S),f+'：futOn 判斷')}
+
+// ---- 2) 資金移轉與結算
+{const raw=JSON.parse(rd('tools/test/fixtures/b-detail.json')),S0=E.migrate(J(raw)).o,base=E.settle(S0,S0.cur);
+ const S=E.migrate(Object.assign(J(raw),{fut:Object.assign(E.futDef(),{accts:[E.futAcctDef('f1','測試')],flows:[{id:'f1',dt:'2026-10-01',acct:'f1',amt:200000,src:'p'}]})})).o;
+ // 交割戶轉 20 萬進期貨帳戶：現金少 20 萬、期貨權益 20 萬 → 帳戶總值、真實淨資產不變
+ const r=E.settle(S,Object.assign({},S.cur,{c:S.cur.c-20,f:20,fx:40}));
+ near(r.scope,base.scope,'轉進期貨帳戶：帳戶總值不變');near(r.real,base.real,'轉進期貨帳戶：真實淨資產不變');near(r.ao,base.ao,'轉進期貨帳戶：比定投不變');
+ eq([r.cin,r.cout],[base.cin,base.cout],'交割戶轉帳不算入金、出金');near(r.p,base.p+20,'結算的被動含期貨權益');eq([r.f,r.fx],[20,40],'結算回傳期貨權益與曝險');
+ near(E.netBuy(S,'2026-09-30','2026-10-31').p,20,'轉進期貨帳戶算被動淨投入（萬）');
+ const S2=E.migrate(Object.assign(J(raw),{fut:Object.assign(E.futDef(),{accts:[E.futAcctDef('f1','測試')],flows:[{id:'f1',dt:'2026-10-01',acct:'f1',amt:200000,src:'ext'},{id:'f2',dt:'2026-10-15',acct:'f1',amt:-50000,src:'ext'}]})})).o;
+ const r2=E.settle(S2,Object.assign({},S2.cur,{f:15}));
+ near(r2.cin-base.cin,200000,'從追蹤範圍外轉進＝入金');near(r2.cout-base.cout,50000,'轉到追蹤範圍外＝出金');near(r2.real,base.real,'外部入金換成期貨權益：真實淨資產不變');
+ // 現金推算：填現金之後的移轉會從交割戶扣掉
+ const S3=E.migrate(Object.assign(J(raw),{cur:Object.assign({},raw.cur,{cp:20,ca:10,dt:'2026-11-10'}),cashD:'2026-10-01',fut:Object.assign(E.futDef(),{accts:[E.futAcctDef('f1','測試')],flows:[{id:'f1',dt:'2026-10-20',acct:'f1',amt:50000,src:'p'},{id:'f2',dt:'2026-10-21',acct:'f1',amt:30000,src:'a'},{id:'f3',dt:'2026-10-22',acct:'f1',amt:99999,src:'ext'}]})})).o;
+ const c0=E.cashAt(E.migrate(Object.assign(J(raw),{cur:Object.assign({},raw.cur,{cp:20,ca:10,dt:'2026-11-10'}),cashD:'2026-10-01'})).o,'2026-11-10'),c1=E.cashAt(S3,'2026-11-10');
+ near(c0.p-c1.p,50000,'現金推算：被動交割戶扣掉轉出的錢');near(c0.a-c1.a,30000,'現金推算：主動交割戶扣掉轉出的錢');
+ const tw=E.twr(S,[Object.assign({},S.cur,{dt:'2026-10-31',c:S.cur.c-20,f:20})]);ok(tw[0]&&isFinite(tw[0].rp),'時間加權報酬：被動含期貨權益')}
+
+// ---- 3) 帳本計算
+const mk=(x)=>Object.assign({},E.futDef(),{accts:[E.futAcctDef('f1','測試')]},x);
+{const S={fut:mk({set:Object.assign(E.futDef().set,{fee:15}),flows:[{id:'f1',dt:'2026-12-01',acct:'f1',amt:372000,src:'p'}],
+  trades:[{id:'x1',dt:'2026-12-02',acct:'f1',k:'open',prod:'TMF',side:1,ym:'202701',q:2,px:37150},{id:'x2',dt:'2026-12-03',acct:'f1',k:'close',prod:'TMF',side:1,ym:'202701',q:1,px:37350},
+   {id:'x3',dt:'2027-01-14',acct:'f1',k:'roll',prod:'TMF',side:1,ym:'202701',ym2:'202702',q:1,spr:-35}]})};
+ const B1=E.futBook(S,S.fut.accts[0],'2026-12-31');
+ near(B1.real,2000,'平倉 1 口（+200 點 × 10 元）已實現 2,000');eq(B1.pos.map(o=>[o.ym,o.q,o.avg]),[['202701',1,37150]],'剩 1 口、均價不變');
+ eq([B1.fee,B1.tax],[45,15+7],'手續費 15 × 3 邊；期交稅 0.002% 每筆四捨五入');
+ const B2=E.futBook(S,S.fut.accts[0],'2027-01-31');eq(B2.pos.map(o=>[o.ym,o.q,o.avg]),[['202702',1,37115]],'轉倉只填價差：近月用均價平倉、遠月＝均價＋價差');
+ near(B2.real,2000,'轉倉只填價差：不產生已實現損益');eq([B2.fee,B2.tax],[45+30,22+7+7],'轉倉兩邊的手續費與期交稅');
+ const M={ix:{v:37200,d:'2027-01-31'}},F=E.futAt(S,'2027-01-31',M);
+ near(F.ex,372000,'曝險＝1 口 × 37,200 × 10');near(F.un,(37200-37115)*10,'未實現＝（現價 − 均價）× 10');
+ near(F.eq,372000+2000-75-36+850,'權益＝淨轉入＋已實現 − 費用＋未實現');near(E.futPl(S,F,'2027-01-31'),2000-75-36+850,'期貨損益合計＝權益 − 淨轉入');
+ // 空單
+ const Ss={fut:mk({trades:[{id:'s1',dt:'2026-12-02',acct:'f1',k:'open',prod:'MTX',side:-1,ym:'202612',q:1,px:37000,fee:0,tax:0}]})},Fs=E.futAt(Ss,'2026-12-10',{ix:{v:36000,d:'2026-12-10'}});
+ near(Fs.ex,-36000*50,'空單曝險為負（小台每點 50 元）');near(Fs.un,1000*50,'空單下跌賺錢')}
+// 價格優先順序
+{const S={fut:mk({px:{'202701':{v:37500,d:'2026-12-10'}}})},M={tx:{ym:'202701',v:37400,d:'2026-12-11'},ix:{v:37600,d:'2026-12-11'},bm:d=>({'2026-12-01':80,'2026-12-11':88})[d]||null};
+ eq(E.futMark(S,'202701','2026-12-11',M).src,'tx','同一天：台指期結算價（比較新）');eq(E.futMark(S,'202702','2026-12-11',M).src,'ix','其他月份：加權指數暫代');
+ eq(E.futMark(S,'202701','2026-12-10',M).src,'m','只取 asOf 當天或之前的價格');const e=E.futMark({fut:mk({})},'202701','2026-12-01',M);eq(e.src,'est','都比 asOf 新：用基準 ETF 換算');near(e.v,37400*80/88,'換算後的價格')}
+// 快照模式
+{const S={fut:mk({accts:[Object.assign(E.futAcctDef('f1','快照'),{mode:'snap',eq:180000,eqD:'2026-12-10',pos:[{prod:'TMF',ym:'202701',side:1,q:'2',avg:37000}]})],flows:[{id:'f1',dt:'2026-12-12',acct:'f1',amt:20000,src:'p'}]})};
+ const F=E.futAt(S,'2026-12-15',{ix:{v:37200,d:'2026-12-15'}});near(F.eq,200000,'快照：權益＝填的權益＋之後的移轉');near(F.ex,744000,'快照：曝險照填的部位');
+ ok(E.futAt(S,'2026-12-09',{ix:{v:37200,d:'2026-12-09'}}).noEq.length==1,'快照：填權益之前的日子沒有權益')}
+// 四種曝險倍數（虛構數字）
+{const X={pMv:1000000,aMv:0,cashP:250000,cashA:0,rem:0,eq:372000,ex:744000,resv:372000},L=E.futLevs(X);
+ near(L.fut,1,'期貨組合 1 倍');near(L.pas,(1000000+744000)/(1000000+250000+372000),'被動＝（被動持股＋曝險）÷（被動持股＋現金＋權益）');
+ const L2=E.futLevs(Object.assign({},X,{rem:500000}));near(L2.all,(1000000+744000)/(1000000+250000+372000-500000),'全帳戶扣剩餘本金');
+ const R=E.futCalcN({pMv:1000000,aMv:0,cashP:600000,cashA:0,rem:0,eq:0,ex:0,resv:0},'pas',1.2,372000,1);eq(R.best,2,'被動 1.2 倍約 2 口');eq(R.rows.map(o=>o.n),[1,2,3],'列出前後各一個口數');
+ const Rd=E.futCalcN({pMv:0,aMv:0,cashP:0,cashA:0,rem:0,eq:300000,ex:744000,resv:0},'fut',1.3,372000,1,-2);eq(Rd.best,-1,'目標比現在低：建議減口數（2 口 → 1 口）');ok(Rd.rows.every(o=>o.n>=-2),'減的口數不超過持有');
+ const c=E.futCall(186000,372000,35050,26900);near(c.call,(186000-26900)/372000,'追繳跌幅');near(c.liq,(186000-35050*0.25)/372000,'強制平倉跌幅');
+ const rv=E.futResv({fut:mk({resv:{cash:500000,codes:['00720B']}})},300000,c=>c=='00720B'?212000:0);eq([rv.t1,rv.t2],[300000,212000],'準備金第一層不超過被動現金、第二層用市值')}
+eq([E.futExp('202701'),E.futExp('202702'),E.futExp('202612')],['2027-01-20','2027-02-17','2026-12-16'],'結算日＝第 3 個星期三');
+
+console.log(`\n${n-bad}／${n} 通過`);if(bad)process.exit(1);

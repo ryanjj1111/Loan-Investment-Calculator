@@ -277,7 +277,10 @@ window.curToday=()=>{S.cur.dtFix=0;curAuto();build();upd()};
 // 現金是在結算日之前填的：用填的那天的餘額，加減之後的買賣、配息推算到結算日（換算回「交割帳戶餘額」，結算時再處理未交割）
 function curCash(c,dt){const L=typeof cashLast=='function'?cashLast(S):null;if(!L||L.src!='cur'||!(L.d<dt))return;const A=cashAt(S,dt);if(!A)return;const pa=pendAt(S,dt),v=+((A.t-pa.adj)/1e4).toFixed(4);
  if(Math.abs(v-L.t)<0.0001)return;c.c=v;c._cashEst={from:L.d,raw:L.t}}
-function curEff(){const c=Object.assign({},S.cur);curCash(c,sDate(c)||TODAY);if(!usePx(S))return c;const dt=sDate(c)||TODAY,px=S.px||{},mv=marketVals(S,px,dt),nl=nleAt(S,px,dt),miss=[...new Set(mv.miss.concat(nl.miss))];
+function curEff(){const c=Object.assign({},S.cur);curCash(c,sDate(c)||TODAY);
+ // 期貨帳戶權益與曝險（2026-12-16）：權益算進被動（結算的帳戶總值），曝險另外存，給之後的風險計算用
+ if(typeof futOn=='function'&&futOn(S)){try{const F=futAt(S,sDate(c)||TODAY,futMk(S));if(F){if(num(c.f)==null)c.f=+(F.eq/1e4).toFixed(4);if(num(c.fx)==null)c.fx=+(F.ex/1e4).toFixed(4);c._fut=F}}catch(e){console.error(e)}}
+ if(!usePx(S))return c;const dt=sDate(c)||TODAY,px=S.px||{},mv=marketVals(S,px,dt),nl=nleAt(S,px,dt),miss=[...new Set(mv.miss.concat(nl.miss))];
  c._mv=mv;c._miss=miss;if(miss.length){if(num(c.p)==null||num(c.a)==null){c.p='';c.a=''}return c}
  if(num(c.p)==null)c.p=+(mv.p/1e4).toFixed(4);if(num(c.a)==null)c.a=+(mv.a/1e4).toFixed(4);c.nleS=+(nl.v/1e4).toFixed(4);c.pxs=Object.assign({},px);if(num(c.x50)==null&&num(px[bmC(S)])!=null)c.x50=px[bmC(S)];return c}
 function sortedSnaps(){return(S.snaps||[]).map((s,i)=>({s,i})).filter(o=>sDate(o.s)).sort((a,b)=>sDate(a.s)>sDate(b.s)?1:sDate(a.s)<sDate(b.s)?-1:a.i-b.i)}
@@ -365,7 +368,7 @@ function calc(){
   const put=()=>{let tot={co:0,mv:0,un:0,re:0,dv:0,plan:0,mvAll:true,mvN:0,ln:0};rows.forEach(({ac,L})=>{L.forEach(o=>{const k=cell(o),b='hc_'+ac+'_'+k.c;fmt(b+'_mv',k.mv==null?'—':W2(k.mv));fmt(b+'_un',k.un==null?'—':`<span class="${k.un<0?'dn':'up'}">${R(k.un)}</span>`);fmt(b+'_gap',k.gap==null?'':W2(k.gap))});
     const s=sub(ac,L);fmt('hs_'+ac+'_mv',mvF(s));fmt('hs_'+ac+'_un',unF(s));fmt('hs_'+ac+'_gap',W2(s.gap));['co','mv','un','re','dv','plan','mvN','ln'].forEach(k=>tot[k]+=s[k]);tot.mvAll=tot.mvAll&&s.mvAll});
    fmt('hs_t_mv',mvF(tot));fmt('hs_t_un',unF(tot));fmt('hs_t_gap',W2(tot.plan-tot.ln));
-   {const ce_=curEff(),mv=ce_._mv;if($('mvLine'))$('mvLine').innerHTML=usePx(S)?(ce_._miss&&ce_._miss.length?'<span class=wn>還缺現價：'+ce_._miss.map(c=>c+' '+esc(nameOf(c))).join('、')+'</span>':'依現價計算：被動市值 '+W2(mv.p)+' 萬｜主動市值 '+W2(mv.a)+' 萬'+((num(S.cur.p)!=null||num(S.cur.a)!=null)?'（「修正」有覆寫，以覆寫值計算）':'')):''}};
+   {const ce_=curEff(),mv=ce_._mv;if($('mvLine'))$('mvLine').innerHTML=usePx(S)?(ce_._miss&&ce_._miss.length?'<span class=wn>還缺現價：'+ce_._miss.map(c=>c+' '+esc(nameOf(c))).join('、')+'</span>':'依現價計算：被動市值 '+W2(mv.p)+' 萬｜主動市值 '+W2(mv.a)+' 萬'+(ce_._fut?'｜期貨帳戶權益 '+W2(ce_._fut.eq)+' 萬（算進被動）':'')+((num(S.cur.p)!=null||num(S.cur.a)!=null)?'（「修正」有覆寫，以覆寫值計算）':'')):''}};
   const tbl=$('trh'),act=document.activeElement;
   if(tbl&&(key!=lastHK||!(act&&tbl.contains(act)))){lastHK=key;const any=rows.some(r=>r.L.length),all={co:0,re:0,dv:0,plan:0};rows.forEach(r=>{const s=sub(r.ac,r.L);all.co+=s.co;all.re+=s.re;all.dv+=s.dv;all.plan+=s.plan});
    tbl.innerHTML=any?`<thead><tr>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(({ac,L})=>{if(!L.length)return'';const op=hsOpen[ac]!==false;
@@ -493,10 +496,10 @@ cvs.addEventListener('pointerdown',e=>{drag=true;try{cvs.setPointerCapture(e.poi
 cvs.addEventListener('pointermove',e=>{if(drag)setHi(e)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>cvs.addEventListener(n,()=>{drag=false}));
 window.snap=()=>{const ce=curEff(),r=settle(S,ce);if(!r){alert('請先選結算日期（撥款日以後），並填入被動、主動市值與追蹤帳戶現金');return}
- const first=!hasSettle(),c=clone(ce);delete c.h;delete c._mv;delete c._miss;delete c.dtFix;if(c._cashEst){c.cEst=c._cashEst.from;delete c._cashEst}if(usePx(S)){if(num(S.cur.p)==null)c.p_auto=1;}
+ const first=!hasSettle(),c=clone(ce);delete c.h;delete c._mv;delete c._miss;delete c._fut;delete c.dtFix;if(c._cashEst){c.cEst=c._cashEst.from;delete c._cashEst}if(usePx(S)){if(num(S.cur.p)==null)c.p_auto=1;}
  const dk=sDate(S.cur),i=S.snaps.findIndex(s=>sDate(s)==dk);if(i>=0){if(!confirm(dk+' 已有結算，要覆蓋嗎？'))return;S.snaps[i]=c}else S.snaps.push(c);
  if(first)S.plan.d=TODAY;save();calc();toast('已儲存 '+dk+' 結算',0)};
-window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=clone(s.pxs);if(s.p_auto){s.p='';s.a=''}delete s.p_auto;delete s.nleS;delete s.pxs;S.cur=Object.assign(clone(DEF.cur),s);build();upd();sNowOpen()};
+window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=clone(s.pxs);if(s.p_auto){s.p='';s.a=''}delete s.f;delete s.fx;delete s.p_auto;delete s.nleS;delete s.pxs;S.cur=Object.assign(clone(DEF.cur),s);build();upd();sNowOpen()};
 window.freshCur=()=>{S.cur=Object.assign(clone(DEF.cur),{dt:TODAY,m:TODAY.slice(0,7)});build();upd()};
 window.sNowOpen=()=>{const d=$('sNow');if(!d)return;d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),0)};
 // 打開信貸頁時停在哪個分頁：還沒結算過→試算（不停在空的結算紀錄）；結算過→上次看的分頁
