@@ -294,7 +294,7 @@ window.asAtMet=(gi,ix,on)=>{const st=stStrat(S,AT.sid),g=stCondEval(st,AT.met)[g
 // 個股頁開著時改了現價（例如填盤中價），重畫個股頁，讓價格條件用新價格試算
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.px&&asCur&&e.target.closest&&e.target.closest('#asOvB')){setTimeout(()=>{const b=$('asOvB'),h=b?b.scrollTop:0;asStock(asCur.c,asCur.ac);const b2=$('asOvB');if(b2)b2.scrollTop=h},0)}});
 
-// ---------- 🛡️ 風險：未平倉風險、槓桿、離虧損上限、今天要注意的價位
+// ---------- 🛡️ 風險：未平倉風險、曝險倍數、離虧損上限、今天要注意的價位
 // 壓力虧損（2026-11-10 審查 v6）：只算信貸資金那一塊，和「剩下的虧損額度」直接比
 // ＝ 信貸占比 × 主動所有停損同時觸發的虧損 ＋ 信貸資金裡的被動 × 壓力跌幅（預設 25%：回測 v6 五次大跌 0050 最大跌幅中位數 −23%）
 // 撥款前就有的持股下跌時，撥款前淨資產也一起跌，不會用掉虧損額度，所以只算信貸占比
@@ -305,7 +305,7 @@ function asHeatCap(S){const R=asOpenRisk(S),sp=num(S.stressP)??25;let L=null,q=n
 // 出場訊號的決定：照規則賣出／不照做（不適用的不算）
 function asExitStat(S){let f=0,n=0,na=0;for(const T of S.theses||[])for(const x of T.exLog||[]){if(x.k=='sell'){f++;n++}else if(x.k=='skip')n++;else if(x.k=='na')na++}return{f,n,na}}
 function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
- try{const r=settle(S,curEff());if(r){const nw=r.scope-r.rem;lvX=nw>0?{x:((r.p+r.a)*1e4/nw).toFixed(2),t:`持股＋現金 ${W2(r.scope)} 萬，扣掉剩餘本金 ${W2(r.rem)} 萬後是 ${W2(nw)} 萬；持股市值是它的 ${((r.p+r.a)*1e4/nw).toFixed(2)} 倍。`}:null;if(typeof liqOf=='function')lq=liqOf(r)}}catch(e){}
+ try{const r=settle(S,curEff());if(r){const nw=r.scope-r.rem;lvX=nw>0?{x:((r.p+r.a)*1e4/nw).toFixed(2),t:`曝險倍數（全帳戶）＝持股市值 ÷（持股＋現金 − 剩餘本金）。持股＋現金 ${W2(r.scope)} 萬，扣掉剩餘本金 ${W2(r.rem)} 萬後是 ${W2(nw)} 萬；持股市值是它的 ${((r.p+r.a)*1e4/nw).toFixed(2)} 倍。和信貸頁的「負債比」（剩餘本金 ÷ 帳戶總值）不同。`}:null;if(typeof liqOf=='function')lq=liqOf(r)}}catch(e){}
  const lr=(S.rules||[]).find(x=>x.k=='liq'),l1=(S.rules||[]).find(x=>x.k=='loss1');
  const nG=typeof lossLog=='function'?lossLog().length:0,mx=typeof lossRbMax=='function'?lossRbMax():1;
  const es=asExitStat(S);
@@ -318,7 +318,7 @@ function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
  const lqB=lq&&lr&&lr.on&&lq.m<+lr.th;
  const r3=lq?row('月付金保留',`<b class="${lqB?'bad':''}">${isFinite(lq.m)?lq.m.toFixed(1):'—'} 個月</b>${lr&&lr.on&&!lqB?' ✓':''}${tipI(`現金${S.lossTo&&S.lossTo!='__cash'?'＋'+S.lossTo:''} ${W2(lq.lo)} 萬 ÷ 月付金 ${Math.round(lq.pay).toLocaleString()} 元／月。${lr&&lr.on?`門檻 ${lr.th} 個月；低於門檻時先補現金、不再加碼。`:''}`,'月付金保留')}`):'';
  const r4=L?row(`<button class=lk onclick="setWs('loan');tab('R')">虧損上限 ›</button>`,`已用 <b class="${L.used>=75?'bad':L.used>=50?'wn':''}">${L.used.toFixed(0)}%</b>${L.Y!=null?'・約再跌 '+L.Y.toFixed(1)+'%':''}${tipI(`上限 ${W2(L.B)} 萬，剩 ${W2(Math.max(0,L.rb))} 萬${L.Y!=null?'，約可再跌 '+L.Y.toFixed(1)+'%':''}。\n買回後重新起算 ${nG}／${mx} 次${num(S.lossRef)?'（'+(S.lossRefD||'')+'）':''}。`,'虧損上限')}`,l1&&l1.on&&L.used>=+l1.th?`<div class="rks wn">① ${esc(l1.a||'停止加碼')}</div>`:''):'';
- const r5=lvX?row('槓桿',`<b>${lvX.x} 倍</b>${tipI(lvX.t,'槓桿')}`):row('槓桿','<span class=h>先在上方「更新交割帳戶餘額」填現金</span>');
+ const r5=lvX?row('曝險倍數（全帳戶）',`<b>${lvX.x} 倍</b>${tipI(lvX.t,'曝險倍數（全帳戶）')}`):row('曝險倍數（全帳戶）','<span class=h>先在上方「更新交割帳戶餘額」填現金</span>');
  const r6=es.n||es.na?row('出場紀律',`照規則 <b>${es.f}／${es.n}</b>${es.n?'（'+(es.f/es.n*100).toFixed(0)+'%）':''}${es.na?tipI(`出場訊號標為不適用 ${es.na} 次，不算在裡面。`,'出場紀律'):''}`):'';
  return`<div>${r1+r2+r3+r4+r5+r6}</div>`}
 
