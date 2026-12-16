@@ -43,13 +43,17 @@ const futSnapPos=a=>(a.pos||[]).map(o=>({prod:o.prod||'TMF',ym:String(o.ym||''),
 // 資金移轉（元，正＝轉進期貨帳戶）
 const futFlowSum=(S,acct,from,to)=>(S.fut.flows||[]).filter(f=>(f.acct||'')==(acct.id||'')&&f.dt&&f.dt<=to&&(!from||f.dt>from)).reduce((a,f)=>a+(futN(f.amt)||0),0);
 
-// 價格：M＝市場資料 {tx:{ym,v,d}（台指期近月一般交易時段結算價）, ix:{v,d}（加權指數收盤）, bm:d=>基準 ETF 在 d 的收盤（往前找）}
-// 順序：手填（該月份）→ 台指期結算價（同月份）→ 加權指數收盤暫代。只取 asOf 當天或之前的；都比 asOf 新時（看過去的日子），用基準 ETF 漲跌換算
+// 價格：M＝市場資料 {hist:{月份:[[日期,結算價]]}（期交所各月份一般交易時段結算價，F2）, tx:{ym,v,d}（台指期近月結算價，夜盤資料附的）, ix:{v,d}（加權指數收盤）, bm:d=>基準 ETF 在 d 的收盤（往前找）}
+// 順序：只取 asOf 當天或之前、日期最新的；同一天依手填 → 結算價 → 台指期近月 → 加權指數收盤暫代。都比 asOf 新時（看過去的日子），用基準 ETF 漲跌換算
 function futMark(S,ym,asOf,M){ym=String(ym||'');const C=[],mp=(S.fut.px||{})[ym];
  if(mp&&futN(mp.v)>0&&mp.d)C.push({v:+mp.v,d:mp.d,src:'m'});
+ if(M&&M.hist&&Array.isArray(M.hist[ym])){let z=null;for(const x of M.hist[ym])if(x[0]<=asOf&&(!z||x[0]>z[0]))z=x;if(z&&+z[1]>0)C.push({v:+z[1],d:z[0],src:'st'});else{const f=M.hist[ym].filter(x=>+x[1]>0).sort((a,b)=>a[0]<b[0]?-1:1)[0];if(f)C.push({v:+f[1],d:f[0],src:'st'})}}
  if(M&&M.tx&&String(M.tx.ym)==ym&&M.tx.v>0&&M.tx.d)C.push({v:M.tx.v,d:M.tx.d,src:'tx'});
  if(M&&M.ix&&M.ix.v>0&&M.ix.d)C.push({v:M.ix.v,d:M.ix.d,src:'ix'});
- if(!C.length)return null;const ok=C.filter(c=>c.d<=asOf).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);if(ok.length)return ok[0];
+ if(!C.length)return null;const ok=C.filter(c=>c.d<=asOf).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+ // 加權指數只是暫代（沒有期現貨價差）：同月份的結算價在 4 天內時用結算價（例如晚上新的結算價還沒抓到、加權指數已經是今天的）
+ if(ok.length&&ok[0].src=='ix'){const s=ok.find(c=>c.src=='st'||c.src=='m');if(s&&Date.parse(ok[0].d)-Date.parse(s.d)<=4*864e5)return s}
+ if(ok.length)return ok[0];
  const c=C.sort((a,b)=>a.d<b.d?-1:1)[0];if(M&&typeof M.bm=='function'){const b0=M.bm(c.d),b1=M.bm(asOf);if(b0>0&&b1>0)return{v:c.v*b1/b0,d:asOf,src:'est'}}return null}
 
 // 一個帳戶在 asOf 的狀態：部位（含現價與曝險）、權益、已實現、費用
@@ -57,7 +61,9 @@ function futAcctAt(S,a,asOf,M){const led=a.mode!='snap',B=led?futBook(S,a,asOf):
  const pos=B.pos.map(o=>{const mk=futMark(S,o.ym,asOf,M),m=futMul(o.prod),r=Object.assign({},o,{m,mk});if(mk){r.ex=o.side*o.q*m*mk.v;r.un=o.avg!=null?(mk.v-o.avg)*o.side*o.q*m:null;ex+=r.ex;if(r.un!=null)un+=r.un;srcs.add(mk.src)}else miss.push(o.ym);return r});
  let eq=null,eqSrc='';
  if(led){eq=futFlowSum(S,a,null,asOf)+B.real-B.fee-B.tax+un;eqSrc='book'}
- else{const e=futN(a.eq);if(e!=null&&a.eqD&&a.eqD<=asOf){eq=e+futFlowSum(S,a,a.eqD,asOf);eqSrc='snap'}}
+ else{const e=futN(a.eq);if(e!=null&&a.eqD&&a.eqD<=asOf){eq=e+futFlowSum(S,a,a.eqD,asOf);eqSrc='snap';
+  // 權益估算（F2）：填權益之後的價格變動 ×（多空 × 口數 × 每點金額）；兩個日期都有價格才算
+  if(a.eqD<asOf){let dv=0,n=0;for(const o of pos){if(!o.mk)continue;const m0=futMark(S,o.ym,a.eqD,M);if(!m0||m0.src=='est'&&o.mk.src=='est')continue;dv+=(o.mk.v-m0.v)*o.side*o.q*o.m;n++}if(n){eq+=dv;eqSrc='est'}}}}
  return{id:a.id,name:a.name,mode:led?'ledger':'snap',pos,ex,un,real:B.real,fee:B.fee,tax:B.tax,eq,eqSrc,eqD:led?'':a.eqD,miss,src:[...srcs],warn:B.warn}}
 // 全部期貨帳戶合計
 function futAt(S,asOf,M){if(!futOn(S))return null;const A=(S.fut.accts||[]).map(a=>futAcctAt(S,a,asOf,M));const sum=k=>A.reduce((t,a)=>t+(a[k]||0),0);
@@ -91,7 +97,36 @@ const futPl=(S,F,asOf)=>F?F.eq-(S.fut.accts||[]).reduce((t,a)=>t+(a.mode!='snap'
 function futPrevBD(d){const t=new Date(d+'T00:00:00Z');if(isNaN(t))return d;do{t.setUTCDate(t.getUTCDate()-1)}while(t.getUTCDay()==0||t.getUTCDay()==6);return t.toISOString().slice(0,10)}
 // 網頁上有的市場資料 → futMark 用的 M（測試環境沒有這些全域變數時回傳空物件）
 function futMk(S){const M={};
+ try{const f=typeof FUTMK!='undefined'&&FUTMK&&FUTMK.fut;if(f){if(f.hist)M.hist=f.hist;if(f.margin)M.mg=f.margin}}catch(e){}
  try{const t=typeof FUTMK!='undefined'&&FUTMK&&FUTMK.tx;if(t&&t.contract&&+t.ref>0&&t.tradeDate){const ym=String(t.contract).split(/\s+/)[1]||'';if(/^\d{6}$/.test(ym))M.tx={ym,v:+t.ref,d:futPrevBD(t.tradeDate)}}}catch(e){}
  try{const k=typeof CK!='undefined'&&CK&&CK.mkt;if(k&&k.taiex&&+k.taiex.c>0&&k.d)M.ix={v:+k.taiex.c,d:k.d}}catch(e){}
  try{if(typeof PXH!='undefined'&&S){const bm=cU(S.bm||'0050')||'0050';M.bm=d=>{let bd='';for(const k in PXH)if(k<=d&&k>bd&&PXH[k][bm]!=null)bd=k;return bd?+PXH[bd][bm]:null}}}catch(e){}
  return M}
+
+// 保證金（元）：設定有填（微台每口）就用設定；沒填用期交所公告（M.mg）。回傳 {im, mm, src}
+function futMgOf(S,pos,M){const im=futN((S.fut.set||{}).im),mm=futN((S.fut.set||{}).mm);let I=0,Mn=0,src='';
+ if(im>0&&mm>0){for(const o of pos){const k=futMul(o.prod)/10;I+=im*k*o.q;Mn+=mm*k*o.q}src='set'}
+ else if(M&&M.mg){for(const o of pos){const g=M.mg[o.prod]||(M.mg.TMF?{im:M.mg.TMF.im*futMul(o.prod)/10,mm:M.mg.TMF.mm*futMul(o.prod)/10}:null);if(!g)return null;I+=g.im*o.q;Mn+=g.mm*o.q}src='taifex'}
+ else return null;return{im:I,mm:Mn,src}}
+// 交易日（週一到週五，扣掉休市日 hol＝['YYYY-MM-DD',…]）：從 a（不含）到 b（含）有幾個
+function futTd(a,b,hol){const H=new Set(hol||[]);let n=0;const t=new Date(a+'T00:00:00Z'),e=new Date(b+'T00:00:00Z');if(isNaN(t)||isNaN(e))return null;if(e<=t)return 0;
+ while(t<e){t.setUTCDate(t.getUTCDate()+1);const w=t.getUTCDay(),d=t.toISOString().slice(0,10);if(w&&w<6&&!H.has(d))n++}return n}
+const futYmAdd=(ym,k)=>{const y=+String(ym).slice(0,4),m=+String(ym).slice(4,6)-1+k;return(y+Math.floor(m/12))+String(((m%12)+12)%12+1).padStart(2,'0')};
+// 明天要做的事（F2）：轉倉、到期、權益比例、目標與提醒線、保證金調整、快照權益太舊。只提醒，不擋
+// ctx＝{F, L（四種倍數）, hol, seenMg（已看過的保證金公告日期）}
+function futTodo(S,ctx,asOf,M){const F=ctx.F,st=S.fut.set||{},cards=[],watch=[];if(!F)return{cards,watch};
+ const rd=Math.max(1,futN(st.roll)??5),G={};for(const o of F.pos){const k=o.prod+'|'+o.ym+'|'+o.side;(G[k]||(G[k]={prod:o.prod,ym:o.ym,side:o.side,q:0})).q+=o.q}
+ for(const g of Object.values(G)){const exp=futExp(g.ym);if(!exp)continue;
+  if(exp<asOf){watch.push({k:'exp',t:`${(FUT_P[g.prod]||{}).n||g.prod} ${futYm(g.ym)} 已在 ${exp} 結算，部位應該已經現金結算：記一筆平倉（結算價）`});continue}
+  const td=futTd(asOf,exp,ctx.hol);if(td==null||td>rd)continue;const ym2=futYmAdd(g.ym,1),h=M&&M.hist||{},z=a=>a&&a.length?a[a.length-1]:null,s1=z(h[g.ym]),s2=z(h[ym2]);
+  cards.push({prod:g.prod,ym:g.ym,ym2,side:g.side,q:g.q,exp,td,today:exp==asOf,spr:s1&&s2&&s1[0]==s2[0]?Math.round((s2[1]-s1[1])*100)/100:null,sprD:s1&&s2&&s1[0]==s2[0]?s1[0]:''})}
+ if(F.ex){const r=F.eq/Math.abs(F.ex),lo=futN(st.eqLo)??35,hi=futN(st.eqHi)??65,mid=(lo+hi)/200;
+  if(+st.eqOn!==0&&r*100<lo)watch.push({k:'eq',t:`期貨權益占曝險 ${(r*100).toFixed(0)}%，低於你設的 ${lo}%：補到 ${(mid*100).toFixed(0)}% 約要轉進 ${Math.round((mid*Math.abs(F.ex)-F.eq)/1e3)/10} 萬`});
+  else if(+st.eqOn!==0&&r*100>hi)watch.push({k:'eq',t:`期貨權益占曝險 ${(r*100).toFixed(0)}%，高於你設的 ${hi}%：可以移回準備金約 ${Math.round((F.eq-mid*Math.abs(F.ex))/1e3)/10} 萬`})}
+ for(const sc in (S.fut.tgt||{})){const tg=S.fut.tgt[sc],v=ctx.L&&ctx.L[sc];if(!tg||v==null)continue;
+  if(futN(tg.warn)!=null&&v>=+tg.warn)watch.push({k:'warn',t:`${FUT_SC[sc]} ${v.toFixed(2)} 倍，到了你設的提醒線 ${(+tg.warn).toFixed(2)}`});
+  else if(futN(tg.band)!=null&&futN(tg.L)!=null&&Math.abs(v-tg.L)>tg.band)watch.push({k:'band',t:`${FUT_SC[sc]} ${v.toFixed(2)} 倍，超出目標 ${(+tg.L).toFixed(2)} ± ${(+tg.band).toFixed(2)}`})}
+ const mg=M&&M.mg;if(mg&&mg.d&&F.pos.length&&mg.d!=ctx.seenMg&&mg.d>=new Date(Date.parse(asOf)-7*864e5).toISOString().slice(0,10)&&mg.TMF)
+  watch.push({k:'mg',d:mg.d,t:`期交所公告的保證金（${mg.d}）：微台原始 ${Math.round(mg.TMF.im).toLocaleString()}、維持 ${Math.round(mg.TMF.mm).toLocaleString()} 元${futN(st.im)>0?'；你在設定填的是 '+Math.round(+st.im).toLocaleString()+'，要不要更新':''}`});
+ for(const a of F.accts)if(a.mode=='snap'&&a.eqD&&a.pos.length&&futTd(a.eqD,asOf,ctx.hol)>5)watch.push({k:'snap',t:`期貨帳戶「${a.name||a.id}」的權益是 ${a.eqD} 填的，${a.eqSrc=='est'?'現在用價格變動估算':'還沒有價格可以估算'}；有空照券商畫面更新`});
+ return{cards,watch}}
