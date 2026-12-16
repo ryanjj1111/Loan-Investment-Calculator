@@ -9,7 +9,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/fut-e
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futCall,futExp,futCost,futResv,futPl,futMgOf,futTd,futTodo,futYmAdd};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futCall,futExp,futCost,futResv,futPl,futMgOf,futTd,futTodo,futYmAdd,snapInit,futLiqOut,futDrop,futTierNow};',ctx);const E=ctx.__E;
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
 const near=(a,b,m,e=1e-6)=>ok(Math.abs(a-b)<e,m+(Math.abs(a-b)<e?'':`：得到 ${a}，預期 ${b}`));
@@ -96,5 +96,18 @@ eq([E.futExp('202701'),E.futExp('202702'),E.futExp('202612')],['2027-01-20','202
  ok(R.watch.some(w=>w.k=='eq'&&/低於你設的 35%/.test(w.t)),'權益占曝險低於下限：提醒補錢');ok(R.watch.some(w=>w.k=='band'),'超出目標範圍：提醒');ok(R.watch.some(w=>w.k=='mg'),'7 天內的保證金公告：提醒');
  ok(!E.futTodo(St,{F:Ft,L,hol:[],seenMg:'2026-12-10'},'2026-12-11',M2).watch.some(w=>w.k=='mg'),'保證金公告看過了就不再提醒');
  ok(E.futTodo(St,{F:E.futAt(St,'2026-12-17',M2),L,hol:[],seenMg:''},'2026-12-17',M2).watch.some(w=>w.k=='exp'),'過了結算日還有部位：提醒記平倉')}
+
+// ---- 5) F3：預測線用曝險、流動性扣準備金、大跌試算、虧損上限的期貨動作
+{const raw=JSON.parse(rd('tools/test/fixtures/b-detail.json')),S=E.migrate(J(raw)).o,r0=E.settle(S,S.cur),r1=E.settle(S,Object.assign({},S.cur,{c:S.cur.c-20,f:20,fx:40}));
+ const o0=E.snapInit(S,r0),o1=E.snapInit(S,r1),q=r0.scope>0?(r0.scope-r0.nle)/r0.scope:0,sum=a=>a.reduce((x,y)=>x+y,0);
+ near(sum(o1.etf)-sum(o0.etf),40*1e4*q,'預測線：被動用曝險（多出期貨曝險 40 萬 × 信貸占比）',1e-3);near(o0.cash-o1.cash,40*1e4*q,'預測線：現金扣掉轉進期貨的 20 萬和曝險超過權益的 20 萬',1e-3);
+ near(sum(o1.etf)+o1.cash,sum(o0.etf)+o0.cash,'預測線：被動＋現金的合計不變（只是換成曝險）',1e-3);
+ const r2=E.settle(S,Object.assign({},S.cur,{f:0}));eq(JSON.stringify(E.snapInit(S,r2)),JSON.stringify(o0),'沒有曝險欄位：預測起點和原本相同')}
+{const S={fut:mk({resv:{cash:100000,codes:['00720B']}})},F={eq:180000};const L=E.futLiqOut(S,F,300000,c=>c=='00720B'?50000:0);eq([L.eq,L.t1,L.t2,L.t],[180000,100000,50000,330000],'可撐月數要扣：期貨權益＋準備金');
+ S.fut.set.resvLiq=1;eq(E.futLiqOut(S,F,300000,()=>0).t,0,'設定改成計入時不扣');
+ const d=E.futDrop({eq:186000,ex:372000},{mm:26900},0.4,0.5);near(d.eq1,186000-148800,'跌 40%：權益剩多少');near(d.toR,372000*0.6*0.5-(186000-148800),'跌 40%：補回 50% 要多少');eq(d.call,false,'跌 40%：還沒到維持保證金');
+ const d2=E.futDrop({eq:100000,ex:372000},{mm:26900},0.3,0.5);eq(d2.call,true,'權益少時跌 30% 會被追繳');near(d2.toMm,26900-(100000-111600),'補到維持保證金的金額');
+ const St={fut:mk({})};eq(E.futTierNow(St,40),null,'虧損上限用不到 50%：沒有期貨動作');eq(E.futTierNow(St,60).act,'noadd','用到 50%：預設不加口數');eq(E.futTierNow(St,120).act,'noadd','100% 預設不動：沿用前面最嚴的');eq(E.futTierNow(St,160).act,'close','150%：預設全部平倉');
+ St.fut.tier={l2:'half'};eq(E.futTierNow(St,80).act,'half','自己改成 75% 口數減半')}
 
 console.log(`\n${n-bad}／${n} 通過`);if(bad)process.exit(1);

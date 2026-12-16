@@ -58,7 +58,8 @@ function futMark(S,ym,asOf,M){ym=String(ym||'');const C=[],mp=(S.fut.px||{})[ym]
 
 // 一個帳戶在 asOf 的狀態：部位（含現價與曝險）、權益、已實現、費用
 function futAcctAt(S,a,asOf,M){const led=a.mode!='snap',B=led?futBook(S,a,asOf):{pos:futSnapPos(a),real:0,fee:0,tax:0,warn:[]};let ex=0,un=0,miss=[],srcs=new Set();
- const pos=B.pos.map(o=>{const mk=futMark(S,o.ym,asOf,M),m=futMul(o.prod),r=Object.assign({},o,{m,mk});if(mk){r.ex=o.side*o.q*m*mk.v;r.un=o.avg!=null?(mk.v-o.avg)*o.side*o.q*m:null;ex+=r.ex;if(r.un!=null)un+=r.un;srcs.add(mk.src)}else miss.push(o.ym);return r});
+ const pos=B.pos.map(o=>{let mk=futMark(S,o.ym,asOf,M);const m=futMul(o.prod);if(!mk&&o.avg>0){mk={v:o.avg,d:'',src:'avg'};miss.push(o.ym)}const r=Object.assign({},o,{m,mk});if(mk){r.ex=o.side*o.q*m*mk.v;r.un=o.avg!=null?(mk.v-o.avg)*o.side*o.q*m:null;ex+=r.ex;if(r.un!=null)un+=r.un;srcs.add(mk.src)}else miss.push(o.ym);return r});
+ // 沒有任何價格時暫用均價算曝險（未實現 0），並列在 miss 提醒
  let eq=null,eqSrc='';
  if(led){eq=futFlowSum(S,a,null,asOf)+B.real-B.fee-B.tax+un;eqSrc='book'}
  else{const e=futN(a.eq);if(e!=null&&a.eqD&&a.eqD<=asOf){eq=e+futFlowSum(S,a,a.eqD,asOf);eqSrc='snap';
@@ -130,3 +131,16 @@ function futTodo(S,ctx,asOf,M){const F=ctx.F,st=S.fut.set||{},cards=[],watch=[];
   watch.push({k:'mg',d:mg.d,t:`期交所公告的保證金（${mg.d}）：微台原始 ${Math.round(mg.TMF.im).toLocaleString()}、維持 ${Math.round(mg.TMF.mm).toLocaleString()} 元${futN(st.im)>0?'；你在設定填的是 '+Math.round(+st.im).toLocaleString()+'，要不要更新':''}`});
  for(const a of F.accts)if(a.mode=='snap'&&a.eqD&&a.pos.length&&futTd(a.eqD,asOf,ctx.hol)>5)watch.push({k:'snap',t:`期貨帳戶「${a.name||a.id}」的權益是 ${a.eqD} 填的，${a.eqSrc=='est'?'現在用價格變動估算':'還沒有價格可以估算'}；有空照券商畫面更新`});
  return{cards,watch}}
+
+// ---------- F3
+// 流動性要扣掉的錢（元）：期貨帳戶權益＋準備金（大跌時要拿去補保證金，不能同時拿來付月付金）。設定 resvLiq＝1 時不扣
+function futLiqOut(S,F,cashP,mvOf){if(!futOn(S)||+(S.fut.set||{}).resvLiq===1)return{eq:0,t1:0,t2:0,t:0};const R=futResv(S,cashP,mvOf),eq=F?Math.max(0,F.eq||0):0;return{eq,t1:R.t1,t2:R.t2,t:eq+R.t}}
+// 大跌時要補多少（元）：跌 d（0.1＝10%）後的權益、維持保證金、要補到維持保證金／補回目標比例 r0 的金額
+function futDrop(F,mg,d,r0){if(!F||!(F.ex>0))return null;const ex1=F.ex*(1-d),eq1=F.eq-F.ex*d,mm=mg?mg.mm*(1):null;
+ return{d,ex1,eq1,r1:ex1>0?eq1/ex1:null,call:mm!=null&&eq1<mm,toMm:mm!=null?Math.max(0,mm-eq1):null,toR:r0!=null?Math.max(0,ex1*r0-eq1):null}}
+// 虧損上限各段的期貨動作（使用者自己選）：''＝不動、noadd 不加口數、half 口數減半、to1 降到期貨組合 1 倍、close 全部平倉
+const FUT_TIER={'':'不動',noadd:'不加口數',half:'口數減半',to1:'降到 1 倍',close:'全部平倉'};
+const FUT_TIER_DEF={l1:'noadd',l2:'',l3:'',l4:'close'};
+const FUT_TIER_TH={l1:50,l2:75,l3:100,l4:150};
+function futTierNow(S,used){if(used==null)return null;const T=Object.assign({},FUT_TIER_DEF,(S.fut&&S.fut.tier)||{});let k=null;for(const x of['l1','l2','l3','l4'])if(used>=FUT_TIER_TH[x])k=x;
+ if(!k)return null;const acts=['l1','l2','l3','l4'].filter(x=>FUT_TIER_TH[x]<=used&&T[x]).map(x=>T[x]);const rank=['noadd','half','to1','close'],a=acts.sort((p,q)=>rank.indexOf(q)-rank.indexOf(p))[0]||'';return{k,act:a,th:FUT_TIER_TH[k]}}

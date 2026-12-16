@@ -208,7 +208,9 @@ function twr(S,list){let P=+S.sv0p||0,A=+S.sv0a||0,gp=1,ga=1,pd=null;const out=[
   if(dp>0)gp*=1+(p-P-bp)/dp;if(da>0)ga*=1+(a-A-ba)/da;P=p;A=a;out.push({m:s.m,rp:(gp-1)*100,ra:(ga-1)*100})}
  return out}
 function snapInit(S,r){const q=r.scope>0?(r.scope-r.nle)/r.scope:0,ws=S.etfs.reduce((a,e)=>a+(+e.w),0)||1,K=Math.max(1,S.K|0),{wp,wa}=alloc(S);
- const o={t0:r.ts,etf:S.etfs.map(e=>r.p*1e4*q*e.w/ws),VA:r.a*1e4*q,cash:r.c*1e4*q,ext0:r.ext0,fv0:r.fv,ns:r.nleStk};
+ // 有期貨（2026-12-16 F3）：被動用曝險往後推（持股＋期貨曝險），現金扣掉曝險超過權益的部分（等於借來的錢；可以是負的）
+ const fq=num(r.f)||0,fxq=num(r.fx),pE=fxq!=null?r.p-fq+fxq:r.p,cE=fxq!=null?r.c-(fxq-fq):r.c;
+ const o={t0:r.ts,etf:S.etfs.map(e=>pE*1e4*q*e.w/ws),VA:r.a*1e4*q,cash:cE*1e4*q,ext0:r.ext0,fv0:r.fv,ns:r.nleStk};
  const ex=o.cash-S.Wc*1e4;if(r.ts<K-1&&ex>0){const tot=(wp+wa)||1;o.dep={from:r.ts+1,to:K-1,p:ex*wp/tot,a:ex*wa/tot}}return o}
 function latest(S){let b=null;for(const s of S.snaps||[]){const r=settle(S,s);if(r&&(!b||sDate(s)>=sDate(b.s)))b={s,r}}return b}
 function fcInit(S){const L=latest(S);return L?{o:snapInit(S,L.r),from:L.r.ts}:{o:planInit(S),from:0}}
