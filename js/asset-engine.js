@@ -92,7 +92,7 @@ function asOpenRisk(S){const E=stExposure(S),L=[];let tot=0,noStop=0,broken=0;
 
 // ================= 資產趨勢：每天收盤的持股市值、現金、真實淨資產、同金流 0050 =================
 // 收盤價來自網站的每月收盤價檔（撥款日起）；現金用最近一次填的現金依交易推算；真實淨資產用和結算相同的公式
-function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const D=Object.keys(PXH).filter(d=>d>=S.dd&&d<=TODAY).sort();if(D.length<2)return null;
+function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const FK=typeof futOn=='function'&&futOn(S)?futMk(S):null;const D=Object.keys(PXH).filter(d=>d>=S.dd&&d<=TODAY).sort();if(D.length<2)return null;
  const bm=bmC(S),last={},out=[],hasCash=!!cashLast(S),bd=stBmDivs(S);
  // 同金流 0050（2026-11-30 改成和總覽「改買 0050 會是 Y 萬」完全相同的算法，asVsBm）：
  // 期初持股與每筆買進＝同一天買同金額的 0050；每筆賣出＝賣同金額的 0050，賣得的錢離開這條線（和持股市值一樣，賣出的錢進現金、不算在線上）；
@@ -111,8 +111,10 @@ function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const D=Object
   while(bi<bd.length&&bd[bi].d<=d){bc+=u*bd[bi].dps;bi++}
   const mv=marketVals(S,last,d);if(mv.miss.length){miss++;continue}
   const C=hasCash?cashAt(S,d):null,cash=C?C.t:null;let real=null,nw0=null;
-  if(C&&typeof settle=='function'){try{const pa=pendAt(S,d),nl=nleAt(S,last,d),r=settle(S,{dt:d,p:mv.p/1e4,a:mv.a/1e4,c:(cash-pa.adj)/1e4,nleS:nl.miss.length?'':nl.v/1e4});if(r)real=r.real}catch(e){}}
-  out.push({d,p:mv.p,a:mv.a,mv:mv.p+mv.a,cash,tot:mv.p+mv.a+(cash??0),real,bm:bmOk&&last[bm]?u*last[bm]+bc:null,tr:tr.has(d)})}
+  // 期貨帳戶權益（2026-12-16）：算進總資產與真實淨資產；過去的日子用基準 ETF 漲跌換算期貨價格
+  const FQ=FK?futAt(S,d,FK):null,fe=FQ?FQ.eq:0;
+  if(C&&typeof settle=='function'){try{const pa=pendAt(S,d),nl=nleAt(S,last,d),r=settle(S,Object.assign({dt:d,p:mv.p/1e4,a:mv.a/1e4,c:(cash-pa.adj)/1e4,nleS:nl.miss.length?'':nl.v/1e4},FQ?{f:fe/1e4}:{}));if(r)real=r.real}catch(e){}}
+  out.push({d,p:mv.p,a:mv.a,mv:mv.p+mv.a,cash,tot:mv.p+mv.a+(cash??0)+fe,real,...(FQ?{fe}:{}),bm:bmOk&&last[bm]?u*last[bm]+bc:null,tr:tr.has(d)})}
  if(out.length<2)return null;
  // 每日回撤（持股，時間加權：扣掉當天買賣的金額）
  let idx=1,pk=1,mdd=0,cur=0;const nb={};for(const x of S.trades||[]){if(!x.dt||(x.k!='buy'&&x.k!='sell')||!cU(x.n))continue;nb[x.dt]=(nb[x.dt]||0)-tradeAmt(S,x).cash}

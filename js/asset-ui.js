@@ -75,6 +75,8 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
   const act=g.L.every(r=>r.ac=='a'),gp=act&&k!='2'&&k!='0'&&E.tot>0?mv/E.tot*100:null;
   return`<div class=asgh data-gk="${esc(k)}"><span>${esc(g.l)}${gp!=null?' <small class=h>占主動 '+gp.toFixed(0)+'%</small>':''}</span><span>${W2(mv)} 萬　<span class="${asC(un)}">${asY(un)}</span></span></div>${g.L.map(r=>asRow(r,z.p.mv,E)).join('')}`}).join('')||(asF!='all'?'<div class=h style="margin:8px 0">沒有符合這個篩選的持股。</div>':'')||'<div class=h style="margin:8px 0">還沒有持股。按「＋記交易」記下第一筆，或在信貸頁的「撥款前狀態」填期初持股。</div>';
  if(asCur&&$('asStopD')){const T=asThesisOf(S,asCur.c),px=num((S.px||{})[asCur.c]),st=T?num(T.stop):null;$('asStopD').innerText=px&&st?(stStopBroken(st,px)?stStopTxt(st,px):`現價距離停損 ${((st/px-1)*100).toFixed(1)}%`):''}
+ // 📈 期貨區塊：fut-ui.js（沒有期貨資料時不顯示）
+ if(typeof futDraw=='function')try{futDraw()}catch(e){console.error(e)}
  // 導覽（今日｜總覽｜台股｜美股）與美股、總覽兩格：us-ui.js
  if(typeof avAfter=='function')avAfter()}
 // 帳戶現金（萬）：這一期結算填的；還沒填就沿用最近一次儲存的結算
@@ -305,7 +307,7 @@ function asHeatCap(S){const R=asOpenRisk(S),sp=num(S.stressP)??25;let L=null,q=n
 // 出場訊號的決定：照規則賣出／不照做（不適用的不算）
 function asExitStat(S){let f=0,n=0,na=0;for(const T of S.theses||[])for(const x of T.exLog||[]){if(x.k=='sell'){f++;n++}else if(x.k=='skip')n++;else if(x.k=='na')na++}return{f,n,na}}
 function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
- try{const r=settle(S,curEff());if(r){const nw=r.scope-r.rem;lvX=nw>0?{x:((r.p+r.a)*1e4/nw).toFixed(2),t:`曝險倍數（全帳戶）＝持股市值 ÷（持股＋現金 − 剩餘本金）。持股＋現金 ${W2(r.scope)} 萬，扣掉剩餘本金 ${W2(r.rem)} 萬後是 ${W2(nw)} 萬；持股市值是它的 ${((r.p+r.a)*1e4/nw).toFixed(2)} 倍。和信貸頁的「負債比」（剩餘本金 ÷ 帳戶總值）不同。`}:null;if(typeof liqOf=='function')lq=liqOf(r)}}catch(e){}
+ try{const r=settle(S,curEff());if(r){const nw=r.scope-r.rem,fe=r.f||0,fx=r.fx||0,ex=r.p-fe+r.a+fx;lvX=nw>0?{x:(ex*1e4/nw).toFixed(2),t:`曝險倍數（全帳戶）＝（持股市值${fe||fx?'＋期貨曝險':''}）÷（持股＋現金${fe||fx?'＋期貨帳戶權益':''} − 剩餘本金）。${fe||fx?`持股 ${W2((r.p-fe+r.a)*1e4)} 萬、期貨曝險 ${W2(fx*1e4)} 萬；`:''}持股＋現金${fe||fx?'＋期貨權益':''} ${W2(r.scope)} 萬，扣掉剩餘本金 ${W2(r.rem)} 萬後是 ${W2(nw)} 萬；曝險是它的 ${(ex*1e4/nw).toFixed(2)} 倍。和信貸頁的「負債比」（剩餘本金 ÷ 帳戶總值）不同。`}:null;if(typeof liqOf=='function')lq=liqOf(r)}}catch(e){}
  const lr=(S.rules||[]).find(x=>x.k=='liq'),l1=(S.rules||[]).find(x=>x.k=='loss1');
  const nG=typeof lossLog=='function'?lossLog().length:0,mx=typeof lossRbMax=='function'?lossRbMax():1;
  const es=asExitStat(S);

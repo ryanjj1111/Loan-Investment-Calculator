@@ -72,8 +72,13 @@ function tradeAmt(S,x){const q=num(x.q)||0,px=num(x.px)||0,g=q*px;
  const ta=x.k=='sell'?Math.round(g*(/^00/.test(String(x.n||'').trim())?S.stE:S.stS)/100):0,tax=x.k=='sell'?(num(x.tax)!=null?num(x.tax):ta):0;
  return{g,fee,tax,cash:x.k=='buy'?-(g+fee):(x.k=='sell'?g-fee-tax:0),fa,ta}}
 // 期間 (from, to] 的被動／主動淨買進（萬元，買進含手續費、賣出扣費稅）與股息（萬元）
+// 期貨資金移轉（2026-12-16）：S.fut.flows，金額元（正＝轉進期貨帳戶）；src：p 被動交割戶、a 主動交割戶、ext 追蹤範圍外（算入金／出金）。沒有期貨時是空陣列
+const futFlows=S=>(S&&S.fut&&S.fut.on===true&&Array.isArray(S.fut.flows))?S.fut.flows.filter(f=>f&&f.dt&&num(f.amt)):[];
+// 結算的被動市值＝被動持股＋期貨帳戶權益（s.f，萬；期貨算被動）
+const sPf=s=>{const p=num(s.p);return p==null?null:p+(num(s.f)||0)};
 function netBuy(S,from,to){let p=0,a=0,dv=0;for(const x of S.trades||[]){if(x.k=='div'){const pd=x.pdt||x.dt||'';if(pd&&pd<=to&&!(from&&pd<=from))dv+=tradeAmt(S,x).cash;continue}if(x.k=='sdiv')continue;
-  const d=x.dt||'';if(!d||d>to||(from&&d<=from))continue;const m=tradeAmt(S,x);if(x.ac=='a')a-=m.cash;else p-=m.cash}return{p:p/1e4,a:a/1e4,d:dv/1e4}}
+  const d=x.dt||'';if(!d||d>to||(from&&d<=from))continue;const m=tradeAmt(S,x);if(x.ac=='a')a-=m.cash;else p-=m.cash}
+ for(const f of futFlows(S)){if(f.dt>to||(from&&f.dt<=from))continue;p+=num(f.amt)}return{p:p/1e4,a:a/1e4,d:dv/1e4}}
 // 某日的持股數（期初＋交易紀錄），key＝帳戶|代號
 function sharesAt(S,dt){const Q={};if(hasInit(S))for(const r of S.init){const k=(r.ac=='a'?'a':'p')+'|'+cU(r.n);Q[k]=(Q[k]||0)+(+r.q||0)}
  for(const x of S.trades||[]){if(!x.dt||x.dt>dt||!cU(x.n))continue;const k=(x.ac=='a'?'a':'p')+'|'+cU(x.n),s=num(x.q)||0;if(x.k=='buy'||x.k=='sdiv')Q[k]=(Q[k]||0)+s;else if(x.k=='sell')Q[k]=(Q[k]||0)-s}return Q}
@@ -180,21 +185,25 @@ function holdTot(h){let p=0,a=0,cp=0,ca=0;for(const r of h||[]){const q=num(r.q)
 // 0050 撥款以來累計報酬：手填優先，否則用還原價計算
 function sbEff(S,s){const m=num(s.sb);if(m!=null)return{v:m,src:'手填'};const b=num(S.p0050),px=s.pxs?num(s.pxs[bmC(S)]):null;if(px!=null&&b)return{v:((px+divPS(S,bmC(S),S.dd,sDate(s)))/b-1)*100,src:'現價＋配息'};const x=num(s.x50);return(x!=null&&b)?{v:(x/b-1)*100,src:'還原價'}:{v:null,src:''}}
 // 結算一期（輸入萬元）
-function settle(S,s){const dt=sDate(s),ts=ym2t(S,dt.slice(0,7)),p=num(s.p),a=num(s.a),c=num(s.c);if(isNaN(ts)||ts<0||p==null||a==null||c==null)return null;
+function settle(S,s){const dt=sDate(s),ts=ym2t(S,dt.slice(0,7)),p=sPf(s),a=num(s.a),c=num(s.c);if(isNaN(ts)||ts<0||p==null||a==null||c==null)return null;
  const pa=pendAt(S,dt),cc=c+pa.adj/1e4,ln=loanS(S,0),n=paidD(S,dt),rem=num(s.rem)!=null?num(s.rem)*1e4:ln.rem[n],br=mr(S.br),scope=(p+a+cc)*1e4,pf=pocketFee(S);
  let cum=0,fv=pf*Math.pow(1+br,ts),cin=0,cout=0,cost=0;
  for(let t=1;t<=n;t++){cum+=ln.pay[t];fv+=ln.pay[t]*Math.pow(1+br,ts-t)}
  const f=new Array(ts+1).fill(0);f[0]=-((S.sv0+S.sc0)*1e4+deposit(S));
  for(const e of S.ledger||[]){const ed=e.dt||(e.m?e.m+'-01':''),te=ym2t(S,ed.slice(0,7)),v=(num(e.a)||0)*1e4;if(!ed||isNaN(te)||ed>dt||te<0)continue;
   if(e.k=='out'){cout+=v;fv-=v*Math.pow(1+br,ts-te);f[te]+=v}else if(e.k=='cost'){cost+=v;fv+=v*Math.pow(1+br,ts-te)}else{cin+=v;fv+=v*Math.pow(1+br,ts-te);f[te]-=v}}
+ // 期貨帳戶和追蹤範圍外之間的資金移轉＝入金／出金（和交割戶之間的移轉是帳戶內移動，不算）
+ for(const x of futFlows(S)){if(x.src!='ext'||x.dt>dt)continue;const te=ym2t(S,x.dt.slice(0,7)),v=num(x.amt);if(isNaN(te)||te<0)continue;
+  if(v<0){cout-=v;fv+=v*Math.pow(1+br,ts-te);f[te]-=v}else{cin+=v;fv+=v*Math.pow(1+br,ts-te);f[te]-=v}}
  // 匯到追蹤範圍以外的配息＝出金
  for(const x of S.trades||[]){const pd=x.pdt||x.dt;if(x.k!='div'||!+x.out||!pd||pd>dt)continue;const te=ym2t(S,pd.slice(0,7)),v=tradeAmt(S,x).cash;if(isNaN(te)||te<0)continue;cout+=v;fv-=v*Math.pow(1+br,ts-te);f[te]+=v}
  f[ts]+=scope;const se=sbEff(S,s),sb=se.v??0,nleStk=num(s.nleS)!=null?num(s.nleS)*1e4:S.sv0*1e4*(1+sb/100),nle=nleStk+S.sc0*1e4;
  const real=scope-rem-cum-pf-(cin-cout)-cost,im=ts>0?irrM(f):NaN;
- return{ts,n,rem,cum,cin,cout,cost,scope,nle,real,af:real-nle,ao:scope-rem-fv-nle,d0:real-(S.sv0+S.sc0)*1e4,x:isNaN(im)?NaN:(Math.pow(1+im,12)-1)*100,ext0:cum+pf+(cin-cout)+cost,fv,sb,sbOk:se.v!=null,sbSrc:se.src,p,a,c:cc,cRaw:c,pa,dt,nleStk,nleDet:num(s.nleS)!=null}}
+ const fq=num(s.f)||0,fxq=num(s.fx);
+ return{ts,n,rem,cum,cin,cout,cost,scope,nle,real,af:real-nle,ao:scope-rem-fv-nle,d0:real-(S.sv0+S.sc0)*1e4,x:isNaN(im)?NaN:(Math.pow(1+im,12)-1)*100,ext0:cum+pf+(cin-cout)+cost,fv,sb,sbOk:se.v!=null,sbSrc:se.src,p,a,c:cc,cRaw:c,pa,dt,nleStk,nleDet:num(s.nleS)!=null,...(fq||fxq!=null?{f:fq,fx:fxq}:{})}}
 // 被動／主動 時間加權報酬（Modified Dietz 逐期串接），list 需依月份排序
 function twr(S,list){let P=+S.sv0p||0,A=+S.sv0a||0,gp=1,ga=1,pd=null;const out=[];
- for(const s of list){const p=num(s.p),a=num(s.a);if(p==null||a==null){out.push(null);continue}
+ for(const s of list){const p=sPf(s),a=num(s.a);if(p==null||a==null){out.push(null);continue}
   const dt=sDate(s),nb=netBuy(S,pd,dt),bp=num(s.bp)??nb.p,ba=num(s.ba)??nb.a;pd=dt;const dp=P+bp/2,da=A+ba/2;
   if(dp>0)gp*=1+(p-P-bp)/dp;if(da>0)ga*=1+(a-A-ba)/da;P=p;A=a;out.push({m:s.m,rp:(gp-1)*100,ra:(ga-1)*100})}
  return out}
@@ -266,6 +275,8 @@ function cashAt(S,asOf){asOf=asOf||TODAY;const L=cashLast(S);if(!L)return null;c
  for(const x of S.trades||[]){if(!x.dt||!cU(x.n)||x.k=='sdiv')continue;const k=x.ac=='a'?'a':'p';
   const pend=x.k=='div'?(x.dt<=L.d&&L.d<(x.pdt||x.dt)):(x.dt<=L.d&&L.d<addBD(x.dt,2));if(pend){const m=tradeAmt(S,x);o[k]+=m.cash||0}
   if(!(x.dt>lo&&x.dt<=hi))continue;if(x.k=='div'&&+x.out)continue;const m=tradeAmt(S,x);if(!m.cash)continue;o[k]+=sg*m.cash;o.est=1}
+ // 交割戶和期貨帳戶之間的資金移轉（轉進期貨帳戶＝交割戶現金減少）
+ for(const f of futFlows(S)){if(f.src!='p'&&f.src!='a')continue;if(!(f.dt>lo&&f.dt<=hi))continue;o[f.src]-=sg*num(f.amt);o.est=1}
  o.t=o.a+o.p;return o}
 
 // ================= ETF 歷史參考資料（由 Yahoo Finance 月資料計算，見 ETFREF.src）=================
