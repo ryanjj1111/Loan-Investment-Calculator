@@ -3,6 +3,8 @@
 //   集中市場融資餘額（證交所信用交易統計，億元）：保留最近 40 個交易日，算「近 10 日」變化用
 //   集中市場融券、融資餘額（張）：同一份資料，算券資比與融券 10 日變化（2026-11-26）
 //   台指期未平倉（2026-11-28）：一般交易時段收盤後的全市場未平倉口數，和外資的多空未平倉淨額（口）
+//   台指期各月份結算價（2026-12-16）：一般交易時段的每日結算價，近 60 天；微台、小台的結算價和大台同月份相同（App 期貨功能估權益用）
+//   期貨保證金（2026-12-16）：期交所公告的臺股期貨、小型臺指、微型臺指結算／維持／原始保證金
 // 用法：node tools/fetch-mkt.mjs
 // 任何一段抓不到就保留上一次的那一段，不寫半套；交易日一律寫出來，晨報用它判斷資料新不新。
 import fs from 'node:fs';
@@ -15,7 +17,7 @@ const rd=f=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return nu
 async function get(u,opt={},type='json'){for(let k=0;k<3;k++){try{const r=await fetch(u,{...opt,headers:{...UA,...(opt.headers||{})},signal:AbortSignal.timeout(60000)});
  if(r.ok){const b=Buffer.from(await r.arrayBuffer());const t=new TextDecoder(opt.enc||'utf-8').decode(b);return type=='json'?JSON.parse(t):t}console.log(`  HTTP ${r.status} ${u}`)}catch(e){console.log(`  失敗 ${u}：${e.message}`)}await sleep(3000*(k+1))}return null}
 
-const OUT='data/mkt/tw.json',old=rd(OUT)||{},out={...old,upd:stamp(),note:'公開資料。tx：台指期夜盤（盤後交易時段；tradeDate 是期交所的交易日，也就是這場夜盤所屬的下一個交易日，例如週五晚上的夜盤是下週一；chg 相對前一個一般交易時段的結算價）；margin：集中市場融資餘額（億元）；oi：台指期未平倉（口，一般交易時段）。'};
+const OUT='data/mkt/tw.json',old=rd(OUT)||{},out={...old,upd:stamp(),note:'公開資料。tx：台指期夜盤（盤後交易時段；tradeDate 是期交所的交易日，也就是這場夜盤所屬的下一個交易日，例如週五晚上的夜盤是下週一；chg 相對前一個一般交易時段的結算價）；margin：集中市場融資餘額（億元）；oi：台指期未平倉（口，一般交易時段）；fut：台指期各月份一般交易時段結算價（settle 最新一天、hist 近 60 天）與期交所公告的期貨保證金（margin，元／口）。'};
 const CAL=rd('data/mkt/holidays.json')||{};
 const twTrading=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w>0&&w<6&&!(CAL.tw||[]).includes(d)};
 // 台股交易日：以 data/px 已經有收盤的日期為準（只用來回補融資，不用來判斷今天開不開）
@@ -87,9 +89,13 @@ function csvRows(t){return t.trim().split(/\r?\n/).map(x=>x.split(',').map(y=>y.
 async function oiTotal(a,z){const s=x=>x.toISOString().slice(0,10).replace(/-/g,'/');
  const t=await get('https://www.taifex.com.tw/cht/3/futDataDown',{method:'POST',body:new URLSearchParams({down_type:'1',commodity_id:'TX',queryStartDate:s(a),queryEndDate:s(z)}),headers:{'Content-Type':'application/x-www-form-urlencoded'},enc:'big5'},'text');
  if(!t||!/交易日期/.test(t))return {};const L=csvRows(t),H=L[0],ix=n=>H.findIndex(h=>h.includes(n));
- const iD=ix('交易日期'),iM=ix('到期月份'),iS=ix('交易時段'),iO=ix('未沖銷契約數');if(iO<0){console.log('期貨行情 CSV 沒有未沖銷契約數欄位：'+H.join('、'));return {}}
+ const iD=ix('交易日期'),iM=ix('到期月份'),iS=ix('交易時段'),iO=ix('未沖銷契約數'),iST=ix('結算價');
+ // 各月份結算價（一般交易時段）：順便從同一份資料取出，存到 STL（日期 → {月份: 結算價}）
+ if(iST<0)console.log('期貨行情 CSV 沒有結算價欄位：'+H.join('、'));else for(const a of L.slice(1)){if(/盤後/.test(a[iS]||'')||!/^\d{6}$/.test((a[iM]||'').trim()))continue;const v=nz(a[iST]);if(v==null||v<=0)continue;const d=ymdIso(a[iD]);(STL[d]||(STL[d]={}))[a[iM].trim()]=v}
+ if(iO<0){console.log('期貨行情 CSV 沒有未沖銷契約數欄位：'+H.join('、'));return {}}
  const T={};for(const a of L.slice(1)){if(/盤後/.test(a[iS]||'')||/\//.test(a[iM]||''))continue;const v=nz(a[iO]);if(v==null)continue;const d=ymdIso(a[iD]);T[d]=(T[d]||0)+v}
  return T}
+const STL={};
 // 期交所 OpenAPI「三大法人－區分各期貨契約－依日期」：路徑從說明文件（swagger.json）找，不寫死；回應是 CSV（2026-11-28 實測），也接受 JSON
 // 只有最近一個交易日，所以每天抓一次累積到 hist（網站的區間下載 CSV 2026-11-28 實測只回空白頁，不用）
 async function oiForeign(){const F={};
@@ -119,8 +125,33 @@ async function oi(){const d=twNow(),a=new Date(d.getTime()-14*864e5);let T={},F=
  const z=hist[hist.length-1];out.oi={src:'期交所每日行情、三大法人區分各期貨契約（一般交易時段）',unit:'口',tradeDate:z[0],total:z[1],fi:z[2],hist,histNote:'hist：[日期, 全市場台指期未平倉口數, 外資多空未平倉口數淨額]'};
  console.log(`台指期未平倉：${z[0]} 全市場 ${z[1]} 口、外資淨額 ${z[2]} 口（新增 ${Object.keys(T).length}／${Object.keys(F).length} 天）`)}
 
+// ---------- 台指期各月份結算價（2026-12-16）：oi() 下載的每日行情 CSV 裡就有，存近 60 天
+// fut.settle＝最新一天各月份；fut.hist＝{月份: [[日期, 結算價], …]}；過期超過 30 天的月份丟掉
+function settle(){const D=Object.keys(STL).sort();const H={};const oh=(old.fut&&old.fut.hist)||{};
+ for(const ym in oh)H[ym]=new Map(oh[ym]);for(const d of D)for(const ym in STL[d])(H[ym]||(H[ym]=new Map())).set(d,STL[d][ym]);
+ const today=twNow().toISOString().slice(0,10),hist={};
+ for(const ym in H){const y=+ym.slice(0,4),m=+ym.slice(4,6),end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end<new Date(Date.parse(today)-30*864e5).toISOString().slice(0,10))continue;
+  hist[ym]=[...H[ym]].sort((a,b)=>a[0]<b[0]?-1:1).slice(-60)}
+ const last=Object.values(hist).flatMap(a=>a.map(x=>x[0])).sort().pop();if(!last){console.log('台指期結算價：抓不到，保留上一次');return}
+ const st={};for(const ym in hist){const z=hist[ym].find(x=>x[0]==last);if(z)st[ym]=z[1]}
+ out.fut={...(out.fut||{}),tradeDate:last,src:'期交所每日行情下載（臺股期貨，一般交易時段結算價；微台、小台同月份結算價相同）',settle:st,hist};
+ console.log(`台指期結算價：${last} `+Object.entries(st).map(([k,v])=>k+' '+v).join('、'))}
+// ---------- 期貨保證金（期交所公告；期貨商可能收得比較多，App 裡可以改成自己期貨商的數字）
+async function margins(){let t=null;for(const enc of['utf-8','big5']){t=await get('https://www.taifex.com.tw/cht/5/indexMargingDown',{enc},'text');if(t&&/微型/.test(t))break}
+ if(!t||!/微型/.test(t)){console.log('期貨保證金：抓不到，保留上一次'+(t?'：'+String(t).replace(/\s+/g,' ').slice(0,200):''));return}
+ if(DEBUG)console.log('保證金原始資料：'+t.replace(/\s+/g,' ').slice(0,400));
+ const dm=t.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/),d=dm?`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`:'';
+ const L=csvRows(t.replace(/^\uFEFF/,'')),H=L.find(r=>r.some(x=>/原始保證金/.test(x)))||[],ix=n=>H.findIndex(h=>h.includes(n)),iS=ix('結算保證金'),iM=ix('維持保證金'),iI=ix('原始保證金');
+ const pick=re=>{const r=L.find(a=>re.test((a[0]||'').trim()));if(!r)return null;const v=k=>nz(r[k>=0?k:0]);const o={st:v(iS>=0?iS:1),mm:v(iM>=0?iM:2),im:v(iI>=0?iI:3)};return o.im>0&&o.mm>0?o:null};
+ const M={TX:pick(/^臺股期貨$|^台股期貨$/),MTX:pick(/^小型臺指(期貨)?$/),TMF:pick(/^微型臺指(期貨)?$/)};
+ if(!M.TMF){console.log('期貨保證金：找不到微型臺指那一列：'+L.slice(0,6).map(r=>r.join('|')).join(' / '));return}
+ out.fut={...(out.fut||{}),margin:{d,src:'期交所公告的保證金（一般交易；期貨商可能收得比較多）',...M}};
+ console.log(`期貨保證金（${d}）：微台 原始 ${M.TMF.im}、維持 ${M.TMF.mm}；小台 ${M.MTX?M.MTX.im:'—'}；大台 ${M.TX?M.TX.im:'—'}`)}
+
 await tx();
 await oi();
+settle();
+try{await margins()}catch(e){console.log('期貨保證金解析失敗：'+e.message)}
 await margin();
 fs.mkdirSync('data/mkt',{recursive:true});
 const s=JSON.stringify({...out,upd:undefined}),o=JSON.stringify({...old,upd:undefined});

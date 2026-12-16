@@ -9,7 +9,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/fut-e
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futCall,futExp,futCost,futResv,futPl};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futCall,futExp,futCost,futResv,futPl,futMgOf,futTd,futTodo,futYmAdd};',ctx);const E=ctx.__E;
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
 const near=(a,b,m,e=1e-6)=>ok(Math.abs(a-b)<e,m+(Math.abs(a-b)<e?'':`：得到 ${a}，預期 ${b}`));
@@ -77,5 +77,24 @@ const mk=(x)=>Object.assign({},E.futDef(),{accts:[E.futAcctDef('f1','測試')]},
  const c=E.futCall(186000,372000,35050,26900);near(c.call,(186000-26900)/372000,'追繳跌幅');near(c.liq,(186000-35050*0.25)/372000,'強制平倉跌幅');
  const rv=E.futResv({fut:mk({resv:{cash:500000,codes:['00720B']}})},300000,c=>c=='00720B'?212000:0);eq([rv.t1,rv.t2],[300000,212000],'準備金第一層不超過被動現金、第二層用市值')}
 eq([E.futExp('202701'),E.futExp('202702'),E.futExp('202612')],['2027-01-20','2027-02-17','2026-12-16'],'結算日＝第 3 個星期三');
+
+// ---- 4) F2：結算價歷史、快照權益估算、保證金、交易日、明天要做的事
+{const M={hist:{'202701':[['2026-12-14',36500],['2026-12-15',36800],['2026-12-16',37000]]},ix:{v:37100,d:'2026-12-16'}},S={fut:mk({})};
+ const a=E.futMark(S,'202701','2026-12-15',M);eq([a.src,a.v,a.d],['st',36800,'2026-12-15'],'結算價歷史：取 asOf 當天或之前最新一筆');
+ eq(E.futMark(S,'202701','2026-12-16',M).src,'st','同一天：結算價優先於加權指數');
+ eq(E.futMark(S,'202701','2026-12-18',Object.assign({},M,{ix:{v:37300,d:'2026-12-18'}})).src,'st','加權指數比較新、但結算價在 4 天內：用結算價');eq(E.futMark(S,'202701','2026-12-25',Object.assign({},M,{ix:{v:37300,d:'2026-12-25'}})).src,'ix','結算價太舊：用加權指數暫代');eq(E.futMark(S,'202702','2026-12-16',M).src,'ix','沒有那個月份：加權指數暫代');
+ const Sn={fut:mk({accts:[Object.assign(E.futAcctDef('f1','快照'),{mode:'snap',eq:200000,eqD:'2026-12-14',pos:[{prod:'TMF',ym:'202701',side:1,q:2,avg:36000}]})]})};
+ const F=E.futAt(Sn,'2026-12-16',M);near(F.eq,200000+(37000-36500)*2*10,'快照：權益＋填了之後的價格變動');eq(F.accts[0].eqSrc,'est','快照：標示為估算');
+ const g=E.futMgOf({fut:mk({})},[{prod:'TMF',q:2},{prod:'MTX',q:1}],{mg:{d:'2026-12-10',TMF:{im:35050,mm:26900},MTX:{im:175250,mm:134500}}});eq([g.im,g.mm,g.src],[35050*2+175250,26900*2+134500,'taifex'],'保證金：沒填用期交所公告');
+ const g2=E.futMgOf({fut:mk({set:Object.assign(E.futDef().set,{im:40000,mm:30000})})},[{prod:'TX',q:1}],null);eq([g2.im,g2.mm,g2.src],[800000,600000,'set'],'保證金：有填用設定（大台 ×20）');
+ eq([E.futTd('2026-12-14','2026-12-16',[]),E.futTd('2026-12-18','2026-12-21',[]),E.futTd('2026-12-14','2026-12-16',['2026-12-15'])],[2,1,1],'交易日：扣週末與休市日');
+ eq([E.futYmAdd('202612',1),E.futYmAdd('202701',2)],['202701','202703'],'月份加減');
+ const St={fut:mk({set:Object.assign(E.futDef().set,{roll:5,eqLo:35,eqHi:65}),trades:[{id:'x1',dt:'2026-12-01',acct:'f1',k:'open',prod:'TMF',side:1,ym:'202612',q:2,px:37000,fee:0,tax:0},{id:'x2',dt:'2026-12-01',acct:'f1',k:'open',prod:'TMF',side:1,ym:'202701',q:1,px:37000,fee:0,tax:0}],flows:[{id:'f1',dt:'2026-12-01',acct:'f1',amt:200000,src:'p'}],tgt:{fut:{L:1,band:0.1}}})};
+ const M2={hist:{'202612':[['2026-12-11',36000]],'202701':[['2026-12-11',36050]]},mg:{d:'2026-12-10',TMF:{im:35050,mm:26900}}},Ft=E.futAt(St,'2026-12-11',M2),L=E.futLevs({eq:Ft.eq,ex:Ft.ex,resv:0});
+ const R=E.futTodo(St,{F:Ft,L,hol:[],seenMg:''},'2026-12-11',M2);
+ eq(R.cards.map(c=>[c.ym,c.ym2,c.q,c.td,c.spr]),[['202612','202701',2,3,50]],'結算前 5 個交易日內：轉倉卡（附結算價差）');ok(!R.cards.some(c=>c.ym=='202701'),'還沒進轉倉期間的月份不列');
+ ok(R.watch.some(w=>w.k=='eq'&&/低於你設的 35%/.test(w.t)),'權益占曝險低於下限：提醒補錢');ok(R.watch.some(w=>w.k=='band'),'超出目標範圍：提醒');ok(R.watch.some(w=>w.k=='mg'),'7 天內的保證金公告：提醒');
+ ok(!E.futTodo(St,{F:Ft,L,hol:[],seenMg:'2026-12-10'},'2026-12-11',M2).watch.some(w=>w.k=='mg'),'保證金公告看過了就不再提醒');
+ ok(E.futTodo(St,{F:E.futAt(St,'2026-12-17',M2),L,hol:[],seenMg:''},'2026-12-17',M2).watch.some(w=>w.k=='exp'),'過了結算日還有部位：提醒記平倉')}
 
 console.log(`\n${n-bad}／${n} 通過`);if(bad)process.exit(1);

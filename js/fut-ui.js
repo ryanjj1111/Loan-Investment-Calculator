@@ -7,7 +7,7 @@ let FUTMK=null,futMkBusy=0,FUTE=null;
 async function futMkLoad(){if(futMkBusy||(FUTMK&&Date.now()-FUTMK._t<18e5))return;futMkBusy=1;try{const j=await pxGet('mkt/tw.json');if(j){j._t=Date.now();FUTMK=j;if(typeof asCalc=='function')asCalc()}}catch(e){}finally{futMkBusy=0}}
 const futPx=v=>v==null||!isFinite(v)?'—':Math.round(v).toLocaleString();
 const futX=v=>v==null||!isFinite(v)?'—':v.toFixed(2)+' 倍';
-const futSrcN={m:'手填',tx:'台指期結算價',ix:'加權指數收盤暫代',est:'依基準 ETF 換算'};
+const futSrcN={m:'手填',st:'結算價',tx:'台指期近月結算價',ix:'加權指數收盤暫代',est:'依基準 ETF 換算'};
 const futAcctN=(id)=>{const a=(S.fut.accts||[]).find(x=>x.id==id);return a?(a.name||a.id):id};
 
 // 目前的狀態：期貨、準備金、四種倍數需要的數字（元）
@@ -15,8 +15,12 @@ function futCtx(){const F=futAt(S,TODAY,futMk(S));if(!F)return null;const z=asSu
  const rows=asRows(S),mvOf=c=>{const r=rows.find(x=>x.open&&x.c==cU(c));return r&&r.mv?r.mv:0},RV=futResv(S,cashP,mvOf);
  let rem=0;try{const r=settle(S,curEff());if(r)rem=r.rem}catch(e){}
  const X={pMv:z.p.mv,aMv:z.a.mv,cashP,cashA,rem,eq:F.eq,ex:F.ex,resv:RV.t};return{F,X,RV,L:futLevs(X),cashKnown:CS.v!=null}}
-// 保證金（元）：設定填的是微台每口；小台、大台依每點金額換算
-function futMg(S,F){const im=num(S.fut.set.im),mm=num(S.fut.set.mm);if(!(im>0)||!(mm>0))return null;let I=0,Mn=0;for(const o of F.pos){const k=futMul(o.prod)/10;I+=im*k*o.q;Mn+=mm*k*o.q}return{im:I,mm:Mn}}
+// 保證金（元）：設定有填用設定（微台每口，小台、大台依每點金額換算），沒填用期交所公告
+const futMg=(S,F)=>futMgOf(S,F.pos,futMk(S));
+// 明天要做的事用（asset-ui.js 的 asTmr 呼叫）
+function futTmr(){if(!futOn(S))return null;const C=futCtx();if(!C)return null;const M=futMk(S),hol=typeof HOL!='undefined'&&HOL?HOL.tw:[];let seen='';try{seen=ls('lcfmg')||''}catch(e){}
+ const R=futTodo(S,{F:C.F,L:C.L,hol,seenMg:seen},TODAY,M),st=S.fut.set||{},sc=FUT_SC[st.main]?st.main:'fut',mg=futMg(S,C.F),cl=C.F.ex>0?futCall(C.F.eq,C.F.ex,mg&&mg.im,mg&&mg.mm):null;
+ R.line=C.F.pos.length?`期貨：${FUT_SC[sc]} ${futX(C.L[sc])}${C.F.ex>0?`｜權益占曝險 ${(C.F.eq/C.F.ex*100).toFixed(0)}%`:''}${cl?`｜離追繳 ${(-cl.call*100).toFixed(0)}%`:''}`:'';return R}
 // 下一次轉倉：持有中最近到期的月份
 function futNextRoll(F){const L=[...new Set(F.pos.map(o=>o.ym))].map(ym=>({ym,exp:futExp(ym)})).filter(o=>o.exp).sort((a,b)=>a.exp<b.exp?-1:1);return L[0]||null}
 
@@ -24,14 +28,14 @@ function futNextRoll(F){const L=[...new Set(F.pos.map(o=>o.ym))].map(ym=>({ym,ex
 function futDraw(){const el=$('asFut'),b=$('futAddB');if(b)b.textContent=futOn(S)?'📈 期貨設定':'📈 ＋新增期貨帳戶';if(!el)return;
  if(!futOn(S)){el.innerHTML='';el.style.display='none';return}el.style.display='';futMkLoad();
  const C=futCtx();if(!C){el.innerHTML='';return}const{F,X,RV,L}=C,st=S.fut.set||{},sc=FUT_SC[st.main]?st.main:'fut',main=L[sc],tg=(S.fut.tgt||{})[sc];
- const mg=futMg(S,F),call=F.ex>0?futCall(F.eq,F.ex,mg&&mg.im,mg&&mg.mm):null,nr=futNextRoll(F);
+ const mg=futMg(S,F),call=F.ex>0?futCall(F.eq,F.ex,mg&&mg.im,mg&&mg.mm):null,nr=futNextRoll(F),snapEst=F.accts.some(a=>a.eqSrc=='est');
  const sum=`${FUT_SC[sc]} ${futX(main)}｜曝險 ${W2(F.ex)} 萬｜權益 ${W2(F.eq)} 萬`;
  const r=F.ex>0?F.eq/F.ex:null,lo=num(st.eqLo)??35,hi=num(st.eqHi)??65,eqOn=+st.eqOn!==0;
  const bar=eqOn&&r!=null?`<div class=rkr><span>權益占曝險</span><span><b class="${r*100<lo?'bad':r*100>hi?'wn':''}">${(r*100).toFixed(0)}%</b> <span class=h>提醒範圍 ${lo}～${hi}%</span></span></div><div style="position:relative;height:8px;border-radius:4px;background:var(--line);margin:2px 0 6px"><div style="position:absolute;left:${Math.min(100,lo)}%;width:${Math.max(0,Math.min(100,hi)-Math.min(100,lo))}%;top:0;bottom:0;background:var(--okbg);border-radius:4px"></div><div style="position:absolute;left:0;width:${Math.min(100,r*100)}%;top:3px;height:2px;background:var(--pri)"></div></div>`:'';
  const posL=F.pos.length?F.pos.map(o=>`<div class=rkr><span>${esc((FUT_P[o.prod]||{}).n||o.prod)} ${esc(futYm(o.ym))}</span><span>${o.side>0?'多':'<b class=wn>空</b>'} ${o.q} 口${o.avg!=null?'｜均 '+futPx(o.avg):''}${o.mk?`｜現 ${futPx(o.mk.v)} <span class=h>${esc(futSrcN[o.mk.src]||'')} ${esc(String(o.mk.d||'').slice(5))}</span>`:'｜<span class=wn>沒有價格</span>'}</span></div>`).join(''):`<div class=h>目前沒有部位。</div>`;
  const others=Object.keys(FUT_SC).filter(k=>k!=sc).map(k=>{const t=(S.fut.tgt||{})[k];return`<div class=rkr><span>${FUT_SC[k]}</span><span>${futX(L[k])}${t&&num(t.L)!=null?` <span class=h>目標 ${(+t.L).toFixed(2)}</span>`:''}</span></div>`}).join('');
  const warn=[];if(F.noEq.length)warn.push(`快照帳戶「${F.noEq.map(esc).join('、')}」還沒填權益`);if(F.miss.length)warn.push(`${F.miss.map(futYm).join('、')} 沒有價格（設定裡可以手填）`);if(F.warn.length)warn.push(F.warn.map(esc).join('、'));if(!C.cashKnown)warn.push('還沒填交割戶現金，被動、台股、全帳戶的倍數不含現金');
- if(F.src.includes('ix'))warn.push('沒有同月份的台指期結算價，暫用加權指數收盤估');
+ if(F.src.includes('ix'))warn.push('沒有同月份的結算價，暫用加權指數收盤估');if(snapEst)warn.push('快照帳戶的權益用填了之後的價格變動估算');
  const band=tg&&num(tg.L)!=null&&num(tg.band)!=null&&main!=null&&Math.abs(main-tg.L)>tg.band?`<div class=wn>超出目標範圍：${FUT_SC[sc]} ${futX(main)}，目標 ${(+tg.L).toFixed(2)} ± ${(+tg.band).toFixed(2)}</div>`:'';
  const warnLine=tg&&num(tg.warn)!=null&&main!=null&&main>=tg.warn?`<div class=wn>到了你設的提醒線 ${(+tg.warn).toFixed(2)} 倍</div>`:'';
  el.innerHTML=fold('fut','📈 期貨'+tipI('金額用期貨帳戶權益（帳戶裡實際有的錢，已算進資產與信貸的被動部位），風險用曝險（口數 × 價格 × 每點金額）。四種曝險倍數：期貨組合＝期貨曝險 ÷（期貨權益＋準備金）；被動＝（被動持股＋期貨曝險）÷（被動持股＋被動現金＋期貨權益）；台股全部、全帳戶（含信貸，分母再扣剩餘本金）同理。價格：手填 → 台指期近月結算價 → 加權指數收盤暫代。App 只計算和提醒，不擋任何操作。','期貨'),sum,`
@@ -41,8 +45,8 @@ function futDraw(){const el=$('asFut'),b=$('futAddB');if(b)b.textContent=futOn(S
   <div class=c><small>期貨帳戶權益</small><b>${W2(F.eq)} 萬</b><small>未實現 <span class="${asC(F.un)}">${asM(F.un)}</span></small></div>
   <div class=c><small>準備金</small><b>${W2(RV.t)} 萬</b><small>${RV.t?`現金 ${W2(RV.t1)}｜${esc((S.fut.resv.codes||[]).join('、')||'—')} ${W2(RV.t2)}`:'設定裡標記'}</small></div></div>
   ${bar}${posL}
-  ${call?`<div class=rkr><span>離追繳／強制平倉</span><span>大盤 ${(-call.call*100).toFixed(0)}%／${(-call.liq*100).toFixed(0)}%</span></div>`:F.ex>0?`<div class=rkr><span>離追繳</span><span class=h>在設定填微台每口保證金後顯示</span></div>`:''}
-  ${nr?`<div class=rkr><span>下次結算</span><span>${esc(futYm(nr.ym))}：${esc(nr.exp)}${nr.exp<=TODAY?' <b class=wn>已到期</b>':''}</span></div>`:''}
+  ${call?`<div class=rkr><span>離追繳／強制平倉</span><span>大盤 ${(-call.call*100).toFixed(0)}%／${(-call.liq*100).toFixed(0)}% <span class=h>${mg.src=='set'?'用你填的保證金':'期交所公告保證金'}</span></span></div>`:F.ex>0?`<div class=rkr><span>離追繳</span><span class=h>沒有保證金資料，可以在設定填</span></div>`:''}
+  ${nr?`<div class=rkr><span>下次結算</span><span>${esc(futYm(nr.ym))}：${esc(nr.exp)}${nr.exp<TODAY?' <b class=wn>已過結算日</b>':nr.exp==TODAY?' <b class=wn>今天結算</b>':''}</span></div>`:''}
   <details style="margin-top:4px"><summary class=h>其他曝險倍數</summary>${others}</details>
   ${warn.length?`<div class=h style="margin-top:4px">${warn.join('；')}</div>`:''}
   <div class=asbtn><button onclick="futTr()">＋記期貨</button><button onclick="futFl()">資金移轉</button><button onclick="futCalc()">槓桿試算</button><button onclick="futDet()">詳情</button><button onclick="futSet()">設定</button></div>`)}
@@ -52,18 +56,19 @@ const futAcctSel=(v,on)=>{const A=S.fut.accts||[];return A.length>1?`<label>帳�
 const futV=id=>{const e=$(id);return e?e.value:''};
 
 // ---------- 記期貨（開倉／平倉／轉倉）
-window.futTr=k=>{k=k||'open';const A=(S.fut.accts||[]).filter(a=>a.mode!='snap');if(!A.length){asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>＋記期貨</b></div><div class=h>快照模式的帳戶不用記交易：到「設定」照券商畫面更新部位與權益。要逐筆記，先在設定把帳戶改成「逐筆」。</div>`);return}
+window.futTr=(k,pre)=>{k=k||'open';pre=pre||{};const A=(S.fut.accts||[]).filter(a=>a.mode!='snap');if(!A.length){asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>＋記期貨</b></div><div class=h>快照模式的帳戶不用記交易：到「設定」照券商畫面更新部位與權益。要逐筆記，先在設定把帳戶改成「逐筆」。</div>`);return}
  const F=futAt(S,TODAY,futMk(S)),held=F?F.pos:[],ymNear=held.length?held.map(o=>o.ym).sort()[0]:'',nb=(id,ph,v)=>`<input id=${id} type=number step=any inputmode=decimal placeholder="${ph}" value="${esc(v??'')}">`;
  const tab=(x,t)=>`<button class="${x==k?'on':''}" onclick="futTr('${x}')">${t}</button>`;
+ if(k=='roll'&&!pre.ym){const nr=F?futNextRoll(F):null;if(nr){const g=F.pos.filter(o=>o.ym==nr.ym);pre=Object.assign({ym:nr.ym,q:g.reduce((t,o)=>t+o.q,0),prod:(g[0]||{}).prod,side:(g[0]||{}).side},pre)}}
  asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>＋記期貨</b></div>
  <div class=asgs>${tab('open','開倉')}${tab('close','平倉')}${tab('roll','轉倉')}</div>
  <div class=g style="margin-top:8px"><label>日期<input id=ftD type=date value="${TODAY}"></label>${futAcctSel(A[0].id,'ftA')}
- <label>商品<select id=ftP>${Object.keys(FUT_P).map(p=>`<option value=${p}>${FUT_P[p].n}（每點 ${FUT_P[p].m} 元）</option>`).join('')}</select></label>
- <label>多／空<select id=ftS><option value=1>多</option><option value=-1>空</option></select></label>
- <label>${k=='roll'?'從（近月，YYYYMM）':'月份（YYYYMM）'}<input id=ftY inputmode=numeric placeholder="例 202701" value="${esc(k=='open'?'':ymNear)}"></label>
- ${k=='roll'?`<label>到（遠月，YYYYMM）<input id=ftY2 inputmode=numeric placeholder="例 202702"></label>`:''}
- <label>口數${nb('ftQ','1')}</label>
- ${k=='roll'?`<label>價差單成交價（遠月 − 近月）${nb('ftSp','例 -35')}</label>`:`<label>成交價（點）${nb('ftX','')}</label>`}
+ <label>商品<select id=ftP>${Object.keys(FUT_P).map(p=>`<option value=${p} ${pre.prod==p?'selected':''}>${FUT_P[p].n}（每點 ${FUT_P[p].m} 元）</option>`).join('')}</select></label>
+ <label>多／空<select id=ftS><option value=1>多</option><option value=-1 ${+pre.side==-1?'selected':''}>空</option></select></label>
+ <label>${k=='roll'?'從（近月，YYYYMM）':'月份（YYYYMM）'}<input id=ftY inputmode=numeric placeholder="例 202701" value="${esc(pre.ym||(k=='open'?'':ymNear))}"></label>
+ ${k=='roll'?`<label>到（遠月，YYYYMM）<input id=ftY2 inputmode=numeric placeholder="例 202702" value="${esc(pre.ym2||(ymNear?futYmAdd(ymNear,1):''))}"></label>`:''}
+ <label>口數${nb('ftQ','1',pre.q)}</label>
+ ${k=='roll'?`<label>價差單成交價（遠月 − 近月）${nb('ftSp',pre.spr!=null?'昨日結算價差 '+pre.spr:'例 -35')}</label>`:`<label>成交價（點）${nb('ftX','')}</label>`}
  ${k=='roll'?`<label>近月平倉價（選填）${nb('ftX','分兩筆下單時填')}</label>`:''}
  <label>手續費（元，選填）${nb('ftF','空白＝依設定估')}</label><label>期交稅（元，選填）${nb('ftT','空白＝0.002% 估')}</label>
  <label style="grid-column:span 2">備註<input id=ftN></label></div>
@@ -90,7 +95,7 @@ window.futFlSave=()=>{const v=num(futV('flV')),d=futV('flD');if(!d||!(v>0)){toas
  S.fut.flows.push({id:futNewId(S.fut.flows,'f'),dt:d,acct:futV('flA')||S.fut.accts[0].id,amt:(+futV('flK')==-1?-1:1)*v,src:['p','a','ext'].includes(futV('flS'))?futV('flS'):'p',note:futV('flN')});save();asClose();toast('已記下資金移轉',0)};
 
 // ---------- 設定：帳戶、準備金、保證金、提醒、手填價格
-window.futSet=()=>{const f=S.fut,st=f.set,F=futAt(S,TODAY,futMk(S)),yms=[...new Set([...(F?F.pos.map(o=>o.ym):[]),...Object.keys(f.px||{})])].sort();
+window.futSet=()=>{const f=S.fut,st=f.set,MK=futMk(S),tm=MK.mg&&MK.mg.TMF;if(MK.mg&&MK.mg.d)try{ls('lcfmg',MK.mg.d)}catch(e){}const F=futAt(S,TODAY,MK),yms=[...new Set([...(F?F.pos.map(o=>o.ym):[]),...Object.keys(f.px||{})])].sort();
  const acc=(f.accts||[]).map((a,i)=>`<div class=c style="padding:8px;margin-top:6px;border:1px solid var(--line);border-radius:8px">
   <div class=g><label>帳戶名稱<input value="${esc(a.name)}" onchange="futAE(${i},'name',this.value)"></label><label>記錄方式<select onchange="futAE(${i},'mode',this.value)"><option value=ledger ${a.mode!='snap'?'selected':''}>逐筆（記每筆交易）</option><option value=snap ${a.mode=='snap'?'selected':''}>快照（照券商畫面填）</option></select></label>
   ${a.mode=='snap'?`<label>帳戶權益（元）<input type=number step=any value="${esc(a.eq)}" onchange="futAE(${i},'eq',this.value)"></label><label>權益日期<input type=date value="${esc(a.eqD)}" onchange="futAE(${i},'eqD',this.value)"></label>`:''}</div>
@@ -101,12 +106,13 @@ window.futSet=()=>{const f=S.fut,st=f.set,F=futAt(S,TODAY,futMk(S)),yms=[...new 
  <div class=ash style="margin-top:10px">準備金${tipI('標記哪些錢是期貨的準備金，算「期貨組合」倍數用。第一層：被動交割戶裡保留的現金（元）；第二層：被動部位裡當準備金的代號（例如債券 ETF），用市值算。不另外記帳，只是標記。','準備金')}</div>
  <div class=g><label>第一層：被動現金中保留（元）<input type=number step=any value="${esc(f.resv.cash)}" onchange="S.fut.resv.cash=this.value;save()"></label><label>第二層：代號（用、分隔）<input value="${esc((f.resv.codes||[]).join('、'))}" placeholder="例如 00720B" onchange="S.fut.resv.codes=this.value.split(/[、,，\\s]+/).map(cU).filter(Boolean);save()"></label></div>
  <div class=ash style="margin-top:10px">保證金與費用</div>
- <div class=g><label>微台每口原始保證金（元）<input type=number step=any value="${esc(st.im)}" placeholder="期貨商網站查" onchange="S.fut.set.im=this.value;save()"></label><label>微台每口維持保證金（元）<input type=number step=any value="${esc(st.mm)}" onchange="S.fut.set.mm=this.value;save()"></label>
+ <div class=g><label>微台每口原始保證金（元）<input type=number step=any value="${esc(st.im)}" placeholder="${tm?'期交所 '+Math.round(tm.im):'期貨商網站查'}" onchange="S.fut.set.im=this.value;save()"></label><label>微台每口維持保證金（元）<input type=number step=any value="${esc(st.mm)}" placeholder="${tm?'期交所 '+Math.round(tm.mm):''}" onchange="S.fut.set.mm=this.value;save()"></label>
  <label>每口每邊手續費（元）<input type=number step=any value="${esc(st.fee)}" placeholder="期貨商報價" onchange="S.fut.set.fee=this.value;save()"></label><label>主要顯示<select onchange="S.fut.set.main=this.value;save()">${Object.keys(FUT_SC).map(k=>`<option value=${k} ${st.main==k?'selected':''}>${FUT_SC[k]}</option>`).join('')}</select></label></div>
- <div class=h>小台、大台的保證金依每點金額換算（小台 ×5、大台 ×20）。</div>
+ <div class=h>空白＝用期交所公告${MK.mg&&MK.mg.d?'（'+esc(MK.mg.d)+'）':''}；你的期貨商收得比較多時填期貨商的數字（小台、大台依每點金額換算）。</div>
+ <div class=g><label>結算前幾個交易日提醒轉倉<input type=number value="${esc(st.roll??5)}" onchange="S.fut.set.roll=this.value;save()"></label></div>
  <div class=ash style="margin-top:10px">提醒（可關）</div>
  <div class=g><label class=ck><input type=checkbox ${+st.eqOn!==0?'checked':''} onchange="S.fut.set.eqOn=this.checked?1:0;save()"> 權益占曝險的提醒範圍</label><span></span><label>下限 %<input type=number value="${esc(st.eqLo)}" onchange="S.fut.set.eqLo=this.value;save()"></label><label>上限 %<input type=number value="${esc(st.eqHi)}" onchange="S.fut.set.eqHi=this.value;save()"></label></div>
- <div class=ash style="margin-top:10px">手填結算價${tipI('有同月份的台指期近月結算價時自動帶入；其他月份沒有資料時暫用加權指數收盤。要更準可以手填（點，日期是那個價格的日期）。','手填結算價')}</div>
+ <div class=ash style="margin-top:10px">手填結算價${tipI('每個交易日抓期交所各月份的一般交易時段結算價（微台、小台和大台同月份相同）；沒有資料的月份暫用加權指數收盤。手填的價格日期比較新時用手填的。','手填結算價')}</div>
  ${yms.length?yms.map(ym=>{const p=(f.px||{})[ym]||{};return`<div class=g style="grid-template-columns:auto 1fr 1fr;gap:6px;align-items:end"><span>${esc(futYm(ym))}</span><input type=number step=any value="${esc(p.v)}" placeholder="點" onchange="futPxE('${ym}','v',this.value)"><input type=date value="${esc(p.d)}" onchange="futPxE('${ym}','d',this.value)"></div>`}).join(''):'<div class=h>有部位後才列出月份。</div>'}
  <div class=asbtn><button onclick="futOff()">關閉期貨功能</button></div><div class=h>關閉只是不顯示、不計算；資料保留，按頁面最下方「📈 ＋新增期貨帳戶」再打開。</div>`)};
 window.futAE=(i,k,v)=>{const A=S.fut.accts;if(k=='add'){A.push(futAcctDef(futNewId(A,'f'),'期貨帳戶 '+(A.length+1)));save();futSet();return}

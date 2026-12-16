@@ -400,6 +400,8 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
  if(H&&H.L){const u=H.L.used;if(u>=50)watch.push({t:`信貸虧損上限已用 ${u.toFixed(0)}%：${u>=150?'④ 被動也出':u>=100?'③ 主動全出':u>=75?'② 主動減半':'① 停止加碼'}`})}
  if(H&&H.over)watch.push({t:'壓力虧損超過剩下的虧損額度：先降風險再加碼'});
  for(const a of A)if(a.k!='exit'&&a.k!='stop')watch.push({a,t:a.t});
+ // 期貨（F2）：轉倉卡放在「開盤要下的單」；其他（權益比例、目標、保證金公告、到期）放要注意
+ let FT=null;try{FT=typeof futTmr=='function'?futTmr():null}catch(e){console.error(e)}if(FT)for(const w of FT.watch)watch.push({d:w.k=='mg'?w.d:undefined,t:w.t});
  // 還能買多少：壓力虧損剩餘、各候選最多幾股（風險、個股上限、主題上限、壓力虧損取最小）
  const room=H&&H.cap!=null&&H.tot!=null?H.cap-H.tot:null,cand=[];
  for(const T of S.theses||[]){if(T.status=='exit')continue;const v=typeof ckVerdict=='function'?ckVerdict(T):null;if(!v||v.cls!='ok')continue;const c=cU(T.code),px=pxOf(c),st=stStrat(S,T.sid);if(px==null||!st)continue;
@@ -407,7 +409,7 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
   // 股數和評估、記交易共用 stBuyQty（2026-11-23：停損太近用預設停損算，受各種上限限制）
   const z=stBuyQty(S,c,st,px,stop,1);if(!z||z.q==null)continue;const rq=z.q0,mn=[z.by,z.q];
   const pr=(T.plan||[]).find(r=>!r.tid),bq=pr&&num(pr.pct)?Math.min(mn[1],Math.floor(rq*num(pr.pct)/100)):mn[1];cand.push({T,c,px,stop,q:mn[1],by:mn[0],v,bq,bn:pr?pr.n:null,warn:z.warn,rwarn:z.rwarn});if(mn[1]>0)orders.push({side:'買',c,q:mn[1],px,why:`${T.id} ${v.t.replace(/^✅\s*/,'')}（最多 ${mn[1]} 股，受限於${mn[0]}）`,th:T.id,buy:1})}
- return{D,act,near,watch,orders,room,cand,H}}
+ return{D,act,near,watch,orders,room,cand,H,FT}}
 // 計畫和實際對帳：資料定案時存當天的清單（只存代號、買賣、股數），隔天比對實際交易
 function asTmrLog(R){if(!R.D.final)return;const d=R.D.d;S.tmrLog=S.tmrLog||[];if(S.tmrLog.some(x=>x.d==d))return;
  S.tmrLog.unshift({d,it:R.orders.map(o=>({c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0}))});S.tmrLog=S.tmrLog.slice(0,30);try{save()}catch(e){}}
@@ -450,15 +452,18 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const bCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-b">買</span>${nm(x.c)} ${asSid(x.T)}</span><span>最多 ${x.q.toLocaleString()} 股</span></div>
   <div class=r2><span>受限於${esc(x.by)}・停損 ${f2(x.stop)}・參考價 ${f2(x.px)}</span><span>${money(x.q*x.px)}</span></div>
   <div class=bt>${x.bq>0?`<button class=pri onclick="asTradeOpen({k:'buy',c:'${x.c}',ac:'a',q:${x.bq}})">記買進${x.bn?`（第 ${x.bn} 批 ${x.bq.toLocaleString()} 股）`:`（${x.bq.toLocaleString()} 股）`}</button>`:''}${see(x.c)}</div></div>`;
- const nO=sells.length+judge.length+buys.length,sumS=sells.reduce((a,x)=>a+(x.amt||0),0);
- const ord=nO||done.length?`<div class=tmsh id=tmO>開盤要下的單 <span>${nO}</span>${sells.length&&sumS?`<em>合計賣出 ${money(sumS)}</em>`:''}</div>${sells.map(sCard).join('')}${judge.map(jCard).join('')}${buys.map(bCard).join('')}
+ const rolls=R.FT?R.FT.cards:[],rCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-j">轉倉</span>${esc((FUT_P[x.prod]||{}).n||x.prod)} ${esc(futYm(x.ym))} → ${esc(futYm(x.ym2))}${x.side<0?'（空）':''}</span><span>${x.q} 口</span></div>
+  <div class=r2><span>${x.today?'今天結算（13:30 收盤前轉完）':`${esc(x.exp)} 結算（還有 ${x.td} 個交易日）`}${x.spr!=null?`・${asD(x.sprD)} 結算價差 ${x.spr>0?'+':''}${x.spr}`:''}</span></div>
+  <div class=bt><button class=pri onclick='futTr("roll",${esc(JSON.stringify({ym:x.ym,ym2:x.ym2,q:x.q,prod:x.prod,side:x.side,spr:x.spr}))})'>記轉倉</button></div></div>`;
+ const nO=sells.length+judge.length+buys.length+rolls.length,sumS=sells.reduce((a,x)=>a+(x.amt||0),0);
+ const ord=nO||done.length?`<div class=tmsh id=tmO>開盤要下的單 <span>${nO}</span>${sells.length&&sumS?`<em>合計賣出 ${money(sumS)}</em>`:''}</div>${sells.map(sCard).join('')}${judge.map(jCard).join('')}${rolls.map(rCard).join('')}${buys.map(bCard).join('')}
   ${done.map(x=>`<div class=tmdone>${ic('circle-pause')}今天已決定不照做：<b>${nm(x.c)}</b> ${esc(x.lb)}（${esc(x.dec.n)}） <button class=lk onclick="exUndo('${x.T.id}','stop')">撤銷</button></div>`).join('')}`:'';
  // ③ 接近觸發：全部列出，按距離排序
  const nr=R.near.length?`<div class=tmsh id=tmN>接近觸發 <span>${R.near.length}</span><em>${asTdNext(D.d).t}收盤碰到就成立</em></div>${R.near.map(x=>`<div class=tmn><b>${nm(x.c)} ${asSid(x.T)}</b><span class=tg>距 ${x.o.gap>=0?'+':''}${x.o.gap.toFixed(1)}%</span>
   <span class=h>${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span>${x.o.key?`<div class=bt>${dec(x.T,x.o.key,'盤中已賣：記賣出')}</div>`:''}</div>`).join('')}`:'';
  // ④ 要注意、還能買多少：收起來，只顯示一行摘要
  const wt=R.watch.length?`<details class=tmx id=tmW><summary><b>要注意</b> <span class=h>${R.watch.length}｜${esc(String(R.watch[0].t).slice(0,22))}${String(R.watch[0].t).length>22||R.watch.length>1?'…':''}</span></summary>${R.watch.map(x=>`<div class=tmr>${x.d?asD(x.d)+' ':''}${esc(x.t)}${x.a?asAlBtns(x.a):''}</div>`).join('')}</details>`:'';
- const cap=!(S.theses||[]).some(T=>T.status!='exit')?'':`<div class=tmcap>還能買：壓力虧損剩 ${R.room!=null?`<b>${W2(R.room)} 萬</b>`:'—（先在結算填現金）'}${buys.length?`｜可以買 ${buys.length} 檔（上面「買」）`:'｜沒有可以買的論點'}</div>`;
+ const cap=(R.FT&&R.FT.line?`<div class=tmcap>${esc(R.FT.line)}</div>`:'')+(!(S.theses||[]).some(T=>T.status!='exit')?'':`<div class=tmcap>還能買：壓力虧損剩 ${R.room!=null?`<b>${W2(R.room)} 萬</b>`:'—（先在結算填現金）'}${buys.length?`｜可以買 ${buys.length} 檔（上面「買」）`:'｜沒有可以買的論點'}</div>`);
  const ck=cm?`<div class=tmplan>${ic('clipboard-list')}${asD(cm.d)} 的計畫（${asD(cm.nx)} 執行）：${cm.n} 項，照做 ${cm.done}${cm.dec?`、有寫決定 ${cm.dec}`:''}${cm.miss.length?`、沒做 ${cm.miss.length}（列在最上面）`:''}</div>`:'';
  const chip=(n,t,cl,id)=>n?`<button class="tmchip ${cl}" onclick="const e=document.getElementById('${id}');if(e){if(e.tagName=='DETAILS')e.open=true;e.scrollIntoView({behavior:'smooth',block:'center'})}">${t} ${n}</button>`:'';
  const none=!nO&&!R.near.length&&!R.watch.length&&!miss.length;
