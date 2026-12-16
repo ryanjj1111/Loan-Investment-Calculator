@@ -87,7 +87,7 @@ function aaMonthSkips(){const d0=ckAddD(TODAY,-31),L=[];for(const T of S.theses|
 function aaPortfolio(){const L=['【組合】'],E=stExposure(S);const by={};for(const T of S.theses||[]){if(T.status!='hold')continue;(by[T.sid]=by[T.sid]||[]).push(T.id+' '+cU(T.code))}
  for(const st of S.strategies||[])if(by[st.id])L.push(`- ${st.id} ${st.name} v${st.ver}：${by[st.id].join('、')}`);
  const pas=holdings(S).filter(h=>h.ac=='p'&&h.q>0).map(h=>cU(h.n));if(pas.length)L.push(`- 被動：${[...new Set(pas)].join('、')}`);
- return L.join('\n')}
+ return L.join('\n')+(typeof futAiSum=='function'&&futAiSum()?'\n'+futAiSum():'')}
 function aaRed(){for(const c of aaCodes()){const T=aaThOf(c);if(!T||T.status!='hold')continue;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(x.r&&x.r.v===true&&!(a&&a.k=='na'))return true}}return false}
 function aaAsk(){const q=AA.q,T=AA.th?stThesis(S,AA.th):null,x=T&&AA.rule?(exEval(T).find(z=>z.key==AA.rule)||null):null,ex=(AA.free||'').trim();
  if(q=='exit')return`【要你做的事】
@@ -191,10 +191,10 @@ function aaPre(){if(typeof asTmr!='function')return'（這個版本沒有「明�
 function aaStaleW(){const sl=CK&&CK.d?pxStale(CK.d,18):'';return sl?`⚠️ 檢核資料停在 ${ckMD(CK.d)}，不是最近交易日 ${ckMD(sl)} 的資料（自動抓資料延誤）：均線、本益比、法人、觸發價都是 ${ckMD(CK.d)} 的數字，請先用最新收盤價核對再下結論。`:''}
 function aaText(){const snap=aaSnap(),q=AA.q,P=[q=='strat'?`【投資帳本｜${AA_Q[q]}】${TODAY}｜只有策略與比例，不含持股與金額｜快照 ${snap}`:`【投資帳本｜${AA_Q[q]}】${TODAY}｜現價各檔另標日期；其他指標（均線、本益比、法人、營收、財報）是 ${CK?CK.d:'—'} 的檢核資料｜快照 ${snap}`,'分工：App 管數字和規則，AI 管查資料和挑毛病，我管決定和紀錄。'];
  {const w=q=='strat'?'':aaStaleW();if(w)P.splice(1,0,w)}
- if(q=='pre'){P.push(aaMarket());P.push(aaPre());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
+ if(q=='pre'){P.push(aaMarket());if(typeof futAiSum=='function')P.push(futAiSum());P.push(aaPre());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
  if(q=='strat'){P.push(aaStrat());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
  if(q=='fill'){let t=typeof ckAiText=='function'?ckAiText():'';const k=t.indexOf('最後請用');if(k>0)t=t.slice(0,k).trim();P.push(t||'目前沒有待補資料。');P.push(aaAsk());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
- P.push(aaMarket());if(q=='review')P.push(aaPortfolio());if((q=='review'||q=='free')&&!AA.nous&&typeof usAskBrief=='function'){const u=usAskBrief(AA.amt);if(u)P.push(u)}const C=aaCodes();
+ P.push(aaMarket());if(q=='review')P.push(aaPortfolio());if((q=='review'||q=='free')&&!AA.nous&&typeof usAskBrief=='function'){const u=usAskBrief(AA.amt);if(u)P.push(u)}if(q=='free'&&typeof futAiSum=='function')P.push(futAiSum());const C=aaCodes();
  if(!C.length&&q!='free')P.push('（這個範圍沒有股票）');for(const c of C)P.push(aaStock(c));
  P.push(aaAsk());P.push(aaRules(q));P.push(aaAnsFmt(q));P.push(aaFmt(snap));return P.filter(Boolean).join('\n\n')}
 
@@ -232,17 +232,17 @@ function aiJudge(){const J={},px=c=>{const P=pxNow(c);return P?P.v:null};
  try{for(const a of stAlerts(S))J['a|'+a.t]={lb:'提醒',v:a.t,al:1}}catch(e){}
  try{const H=asHeatCap(S);if(H.tot!=null)J['h']={lb:'壓力虧損',v:`${W2(H.tot)} 萬／剩下的額度 ${W2(H.cap)} 萬`}}catch(e){}
  return J}
-function aiSim(P,only){const S0=S,on=new Map();for(const t of['tr','th','up','ev','ol','tm','sg','rv','mn'])for(const it of P[t]||[]){on.set(it,it.on);if(only)it.on=only===it?1:0}
+function aiSim(P,only){const S0=S,on=new Map();for(const t of['tr','th','up','ev','ol','tm','sg','rv','mn','fu'])for(const it of P[t]||[]){on.set(it,it.on);if(only)it.on=only===it?1:0}
  let J=null;try{S=clone(S0);if(typeof CKM!='undefined')for(const k in CKM)delete CKM[k];aiApplyTo(P);J=aiJudge()}catch(e){console.warn('aiSim',e);J=null}finally{S=S0;for(const[it,v]of on)it.on=v}return J}
 function aiDiffOf(A,B){const L=[];for(const k of new Set([...Object.keys(A),...Object.keys(B)])){const a=A[k],b=B[k];if(a&&b&&a.v===b.v)continue;
   if((a&&a.al)||(b&&b.al)){L.push({k,t:a?`不再提醒：${a.v}`:`新增提醒：${b.v}`});continue}L.push({k,t:`${(a||b).lb}：${a?a.v:'（沒有）'} → ${b?b.v:'（沒有）'}`})}return L}
-const aiItLb=(t,it)=>t=='tr'?`交易 ${it.x?it.x.n:''}`:t=='th'?`論點 ${it.merge?it.merge.id:it.c||''}`:t=='up'?`修改 ${it.T?it.T.id:''}`:t=='ev'?`事件 ${it.e?it.e.code+' '+it.e.type:''}`:t=='ol'?`前瞻 ${it.c||''}`:t=='tm'?`主題 ${it.n||''}`:t=='sg'?`策略 ${it.id||''}`:t;
+const aiItLb=(t,it)=>t=='tr'?`交易 ${it.x?it.x.n:''}`:t=='th'?`論點 ${it.merge?it.merge.id:it.c||''}`:t=='up'?`修改 ${it.T?it.T.id:''}`:t=='ev'?`事件 ${it.e?it.e.code+' '+it.e.type:''}`:t=='ol'?`前瞻 ${it.c||''}`:t=='tm'?`主題 ${it.n||''}`:t=='sg'?`策略 ${it.id||''}`:t=='fu'?`期貨 ${it.x&&it.x.dt||''}`:t;
 let AIDF_T=0;
 function aiDiffRun(){clearTimeout(AIDF_T);AIDF_T=setTimeout(()=>{const el=$('aiDiff'),P=AIP;if(!el||!P)return;const S0J=(()=>{const S0=S;try{S=clone(S0);return aiJudge()}finally{S=S0}})(),AllJ=aiSim(P);
  if(!AllJ){el.innerHTML='<div class=h>試算不出這次匯入的影響（匯入不受影響）。</div>';return}const D=aiDiffOf(S0J,AllJ);
  if(!D.length){el.innerHTML='<div class=aidok>✓ 這次匯入不會改變任何判斷（可以買／不買、出場條件、提醒、停損距離、壓力虧損都一樣）。</div>';return}
  // 逐筆歸因：只套用那一筆時也出現同一條差異
- const ITS=[];for(const t of['tr','th','up','ev','ol','tm','sg'])(P[t]||[]).forEach(it=>{if(it.on&&!it.err.length)ITS.push([t,it])});
+ const ITS=[];for(const t of['tr','th','up','ev','ol','tm','sg','fu'])(P[t]||[]).forEach(it=>{if(it.on&&!it.err.length)ITS.push([t,it])});
  const by={};if(ITS.length>1&&ITS.length<=25)for(const[t,it]of ITS){const J=aiSim(P,it);if(!J)continue;for(const d of aiDiffOf(S0J,J))(by[d.k]=by[d.k]||[]).push(aiItLb(t,it))}
  el.innerHTML=`<div class=sub>這次匯入會改變的判斷（${D.length}）</div>`+D.map(d=>`<div class=aidl>· ${esc(d.t)}${ITS.length>1?`<span class=h>　← ${esc((by[d.k]||['幾筆一起造成']).join('、'))}</span>`:''}</div>`).join('')+'<div class=h>取消勾選某一筆，這裡會跟著重算。</div>'},60)}
 
