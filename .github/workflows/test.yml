@@ -21,3 +21,4 @@ jobs:
       - run: node tools/test/trend-test.mjs
       - run: node tools/test/pie-test.mjs
       - run: node tools/test/conf-test.mjs
+      - run: node tools/test/thlog-test.mjs
