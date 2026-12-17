@@ -20,7 +20,7 @@ T(run('S.thLog.length')===3,'值沒變不記、不在清單的欄位（met）不
 T(run('tlLoose(S.thLog[0])')===true&&run(`tlLoose({f:'stop',o:'90',n:'95'})`)===false&&run(`tlLoose({f:'tgtPx',o:'120',n:'100'})`)===false,'停損往下調才算放寬（往上調、目標價不算）');
 T(run(`tlVal([{t:'需求',chk:'營收 > 10%'},{t:'毛利率'}])`)==='需求｜營收 > 10%；毛利率','支柱轉成文字');
 T(run(`tlClip('x'.repeat(400)).length`)===301,'太長的文字截到 300 字');
-T(run(`tlBatchAt('bmw4jhmwt')`).startsWith('2026-11-06T05:34')&&run(`tlBatchAt('abc')`)==='','批次編號換回時間');
+T(run(`tlBatchAt('bmjwaid1k')`).startsWith('2026-01-02T03:04')&&run(`tlBatchAt('abc')`)==='','批次編號換回時間');
 // 舊資料搬家：S.imports 的批次補進 S.impLog，欄位舊值存在 ch；重跑不重複
 run(`S.impLog=[];S.imports=[{id:'b1',at:'2026-11-20T01:00:00.000Z',ai:'Claude',q:'fill',sum:'修改 1',upd:[{id:'T001',f:'stop',old:90},{id:'T001',f:'met',old:[]}],tr:[],th:[]},{id:'b2',at:'2026-11-21T01:00:00.000Z',ai:'Gemini',q:'eval',sum:'新論點 1',upd:[],tr:[],th:['T009'],undone:'2026-11-22'}]`);
 run('tlMigrate(S);tlMigrate(S)');
