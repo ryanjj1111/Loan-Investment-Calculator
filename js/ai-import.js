@@ -261,7 +261,9 @@ function aiApplyTo(P){
  for(const it of P.ol){if(!it.on||it.err.length)continue;const c=it.c;B.ol.push({c,o:JSON.stringify(S.outlook[c]??null),a:JSON.stringify(S.attr[c]??null)});const o=S.outlook[c]=S.outlook[c]||{};
   if(it.eps.length)o.eps=(o.eps||[]).concat(it.eps);if(it.guide)o.guide=Object.assign({},o.guide||{},Object.fromEntries(Object.entries(it.guide).filter(([k,v])=>v!=='')));if(it.attr&&Object.keys(it.attr).length)S.attr[c]=Object.assign({},S.attr[c]||{},it.attr,{d:TODAY})}
  for(const it of P.tm){if(!it.on||it.err.length)continue;B.tm.push({n:it.n,o:JSON.stringify(S.themes[it.n]??null)});S.themes[it.n]=it.t}
- const setF=(T,f,v)=>{B.upd.push({id:T.id,f,old:T[f]});T[f]=v};
+ const setF=(T,f,v)=>{const o=T[f];B.upd.push({id:T.id,f,old:o,nw:v});T[f]=v;if(typeof tlAdd=='function')tlAdd(S,{id:T.id,f,o,n:v,src:'ai',b:B.id,ai:B.ai})};
+ // 論點修改紀錄（2026-12-17）：AI 建立的論點記一筆「建立論點」，寫下當時的停損、目標價和出場文字
+ const tlNew=T=>{if(typeof tlAdd=='function')tlAdd(S,{id:T.id,f:'_new',o:'',n:`${T.code}（${T.sid}）停損 ${T.stop===''||T.stop==null?'—':T.stop}、目標價 ${T.tgtPx===''||T.tgtPx==null?'—':T.tgtPx}${T.target?'；'+T.target:''}`,src:'ai',b:B.id,ai:B.ai})};
  // 策略新版本（記下原本的整個策略，整批復原時換回來）
  for(const it of P.sg||[]){if(!it.on||it.err.length)continue;let st=stStrat(S,it.id);B.sg.push({id:it.id,o:JSON.stringify(st??null)});
   if(!st||it.asNew){const nid=st?stNextId(S.strategies,'S',2):it.id,base=st&&it.asNew?Object.assign({},stSnapOf(st),it.f):it.f;if(st)B.sg[B.sg.length-1]={id:nid,o:'null'};st=stNewStrategy(S,base,TODAY);st.id=nid;S.strategies.push(st);continue}
@@ -270,9 +272,9 @@ function aiApplyTo(P){
   if(it.merge){T=stThesis(S,it.merge.id);for(const d of it.diff||[])setF(T,d.f,d.nw);if(it.met.length||it.pend.length){setF(T,'met',[...new Set((T.met||[]).concat(it.met))]);setF(T,'pend',[...new Set((T.pend||[]).concat(it.pend))]);setF(T,'metNote',Object.assign({},T.metNote||{},it.note))}}
   else if(it.conv&&it.conv.status=='plan'&&stThesis(S,it.conv.id)){T=stThesis(S,it.conv.id);setF(T,'sid',it.sid);setF(T,'sver',it.ver);for(const[f,v]of[['why',o.why],['wrongIf',o.wrongIf],['stop',it.stop],['tgtPx',it.tgt]])if(v!=null&&v!=='')setF(T,f,f=='why'||f=='wrongIf'?String(v):v);if(it.met.length)setF(T,'met',it.met);if(it.pend.length)setF(T,'pend',it.pend)}
   else if(it.conv&&it.conv.status=='hold'&&stThesis(S,it.conv.id)&&num((S.px||{})[it.c])!=null){const O=stThesis(S,it.conv.id),ox=JSON.stringify(O.exit||{});T=stConvert(S,O.id,it.sid,num(S.px[it.c]),TODAY);
-   if(T){B.cv=B.cv||[];B.cv.push({id:O.id,exit:ox});B.th.push(T.id);T.src='ai';T.batch=B.id;if(o.why)T.why=String(o.why);if(o.wrongIf)T.wrongIf=String(o.wrongIf);if(it.stop!=null)T.stop=it.stop;if(it.tgt!=null)T.tgtPx=it.tgt;if(it.met.length){T.met=it.met;T.metNote=it.note;T.metAt=TODAY}if(it.pend.length)T.pend=it.pend}}
+   if(T){B.cv=B.cv||[];B.cv.push({id:O.id,exit:ox});B.th.push(T.id);T.src='ai';T.batch=B.id;if(o.why)T.why=String(o.why);if(o.wrongIf)T.wrongIf=String(o.wrongIf);if(it.stop!=null)T.stop=it.stop;if(it.tgt!=null)T.tgtPx=it.tgt;if(it.met.length){T.met=it.met;T.metNote=it.note;T.metAt=TODAY}if(it.pend.length)T.pend=it.pend;tlNew(T)}}
   if(!T){T=stNewThesis(S,{code:it.c,sid:it.sid,sver:it.ver,status:'plan',created:it.created||(P.tr.find(z=>z.ref==it.ref&&z.x)||{x:{}}).x.dt||TODAY,why:String(o.why||''),wrongIf:String(o.wrongIf||''),expectM:aiNum(o.expectM)??'',stop:it.stop??'',tgtPx:it.tgt??'',target:[o.targetNote,o.exitNote].filter(Boolean).join('\n'),met:it.met,pend:it.pend,metNote:it.note,metAt:it.created||TODAY,src:'ai',batch:B.id});
-   if(it.plan.length)T.plan=it.plan.map(p=>({n:p.n,cond:p.cond,pct:p.pct,tid:''}));{const pl=aiPl(o.pillars);if(pl)T.pillars=pl;const pe=aiPeers(o.peers,T.code);if(pe)T.peers=pe}stThDefaults(S,T,(P.meta||{}).q=='eval'?(typeof evPx=='function'?evPx(it.c):num((S.px||{})[it.c])):null);S.theses.push(T);B.th.push(T.id);
+   if(it.plan.length)T.plan=it.plan.map(p=>({n:p.n,cond:p.cond,pct:p.pct,tid:''}));{const pl=aiPl(o.pillars);if(pl)T.pillars=pl;const pe=aiPeers(o.peers,T.code);if(pe)T.peers=pe}stThDefaults(S,T,(P.meta||{}).q=='eval'?(typeof evPx=='function'?evPx(it.c):num((S.px||{})[it.c])):null);S.theses.push(T);B.th.push(T.id);tlNew(T);
    if((P.meta||{}).q=='eval'){T.src0=(typeof AA_CTX!='undefined'&&AA_CTX&&AA_CTX.src0)||'stock';if(it.risk)T.riskNote=it.risk;B.evTh=(B.evTh||[]).concat([T.id])}}
   idOf[it.ref]=T.id;
   if(it.tags.length){B.tags.push({c:it.c,old:(S.tags||{})[it.c]});S.tags=S.tags||{};S.tags[it.c]=it.tags}else if(typeof asTagDef=='function'&&!(S.tags||{})[it.c]){B.tags.push({c:it.c,old:undefined});asTagDef(it.c)}}
@@ -292,6 +294,7 @@ function aiApplyTo(P){
  return B}
 window.aiCommit=async()=>{const P=AIP;if(!P)return;await rpSave('AI 匯入前');const B=aiApplyTo(P);
  const sum=`交易 ${B.tr.length}、新論點 ${B.th.length}${B.th.length?'（'+B.th.join('、')+'）':''}、修改 ${new Set(B.upd.map(u=>u.id)).size}、事件 ${B.ev.length}${B.ol.length?'、前瞻 '+B.ol.length:''}${B.tm.length?'、主題 '+B.tm.length:''}${B.sg.length?'、策略 '+B.sg.map(x=>x.id).join('、'):''}${B.rv.length?'、AI 看法 '+B.rv.length:''}${B.mn.length?'、條件看法 '+B.mn.length:''}${(B.wl||[]).length?'、觀察 '+B.wl.length:''}${(B.fu||[]).length?'、期貨 '+B.fu.length:''}`;B.sum=sum;
+ if(typeof tlMigrate=='function'){tlMigrate(S);S.impLog.unshift(tlImpSum(S,B,0))}
  S.imports=[B].concat(S.imports||[]).slice(0,20);
  if(typeof trEd!='undefined')trEd.clear();renderTrades();stBuild();upd();if(typeof pxApply=='function')pxApply();AIP=null;AIX='';
  $('asOvB').innerHTML=`<div class=ovh><button onclick="asClose()">✕</button><b>✅ 已匯入</b></div><div>${esc(sum)}</div>
@@ -300,7 +303,7 @@ window.aiCommit=async()=>{const P=AIP;if(!P)return;await rpSave('AI 匯入前');
 window.aiUndo=async id=>{const B=(S.imports||[]).find(b=>b.id==id);if(!B||B.undone)return;if(!confirm(`整批復原 ${aiT(B.at)} 的匯入（${B.sum}）？目前的資料會先存成還原點。`))return;await rpSave('整批復原前');
  for(const v of B.cv||[]){const T=stThesis(S,v.id);if(T){T.exit=JSON.parse(v.exit||'{}');T.status='hold'}}
  const tr=new Set(B.tr),th=new Set(B.th),ev=new Set(B.ev);S.trades=S.trades.filter(x=>!tr.has(x.id));S.theses=S.theses.filter(T=>!th.has(T.id));S.trades.forEach(x=>{if(th.has(x.thesisId))x.thesisId=''});S.events=(S.events||[]).filter(e=>!ev.has(e.id));if((B.wl||[]).length&&Array.isArray(S.watch))S.watch=S.watch.filter(w=>w.batch!=B.id);
- for(const u of B.upd.slice().reverse()){const T=stThesis(S,u.id);if(T)T[u.f]=u.old}for(const p of B.plan||[]){const T=stThesis(S,p.id);if(T)(T.plan||[]).forEach(r=>{if(r.tid==p.tid)r.tid=''})}
+ for(const u of B.upd.slice().reverse()){const T=stThesis(S,u.id);if(T){const cur=T[u.f];T[u.f]=u.old;if(typeof tlAdd=='function')tlAdd(S,{id:T.id,f:u.f,o:cur,n:u.old,src:'ai',b:B.id,ai:B.ai,undo:1})}}for(const p of B.plan||[]){const T=stThesis(S,p.id);if(T)(T.plan||[]).forEach(r=>{if(r.tid==p.tid)r.tid=''})}
  for(const t of B.tags.slice().reverse()){if(t.old===undefined)delete S.tags[t.c];else S.tags[t.c]=t.old}
  for(const x of (B.ol||[]).slice().reverse()){const o=JSON.parse(x.o),a=JSON.parse(x.a);if(o==null)delete S.outlook[x.c];else S.outlook[x.c]=o;if(a==null)delete S.attr[x.c];else S.attr[x.c]=a}
  for(const x of (B.tm||[]).slice().reverse()){const o=JSON.parse(x.o);if(o==null)delete S.themes[x.n];else S.themes[x.n]=o}
@@ -308,9 +311,20 @@ window.aiUndo=async id=>{const B=(S.imports||[]).find(b=>b.id==id);if(!B||B.undo
  for(const x of (B.mn||[]).slice().reverse()){const o=JSON.parse(x.o);S.aiHint=S.aiHint||{};if(o==null)delete S.aiHint[x.c];else S.aiHint[x.c]=o}
  if((B.fu||[]).length||B.fuNew||B.fuOn){if(typeof futAiUndo=='function')futAiUndo(B)}
  for(const T of S.theses){if(T.aiRev)T.aiRev=T.aiRev.filter(x=>x.batch!=B.id);if(T.status=='exit'&&stPerf(S,T).open)T.status='hold'}
- B.undone=TODAY;if(typeof trEd!='undefined')trEd.clear();renderTrades();stBuild();upd();toast('已整批復原',0);aiOpen({tab:'paste'})};
-async function aiSide(){const el=$('aiSd');if(!el)return;const L=await rpAll(),I=(S.imports||[]).slice(0,10);
- el.innerHTML=`<details style="margin-top:10px"><summary class=h>📜 匯入紀錄（${I.length}）</summary>${I.map(b=>`<div class=astl><span>${esc(aiT(b.at))}</span><span>${esc(b.sum||'')}${b.ai||b.q?` <small class=h>（${esc([b.ai,(typeof AA_Q!='undefined'&&AA_Q[b.q])||''].filter(Boolean).join('｜'))}）</small>`:''}${b.undone?' <small class=h>已復原</small>':''}</span>${b.undone?'<span></span>':`<button onclick="aiUndo('${b.id}')">整批復原</button>`}</div>`).join('')||'<div class=h>還沒有匯入過。</div>'}</details>
+ B.undone=TODAY;if(typeof tlMigrate=='function'){tlMigrate(S);const g=S.impLog.find(x=>x.id==B.id);if(g)g.undone=TODAY}if(typeof trEd!='undefined')trEd.clear();renderTrades();stBuild();upd();toast('已整批復原',0);aiOpen({tab:'paste'})};
+// 匯入紀錄（2026-12-17）：讀永久保留的 S.impLog，每批可以展開看改了什麼；整批復原只限還在 S.imports（最近 20 批）的
+let AI_LOG_ALL=0;
+window.aiLogAll=()=>{AI_LOG_ALL=1;aiSide()};
+function aiLogBody(g){const th=id=>{const T=stThesis(S,id);return`${esc(id)}${T?' '+esc(nameOf(T.code)):''}`},L=[];
+ const ch=(S.thLog||[]).filter(r=>r.b==g.id);
+ for(const r of ch)L.push(`<div>${th(r.id)}｜${r.undo?'<small class=h>復原</small> ':''}${r.f=='_new'?`建立論點：${esc(r.n)}`:`${esc(TL_F[r.f]||r.f)}：${esc(r.o||'（空白）')} → ${esc(r.n||'（空白）')}`}${tlLoose(r)?' <b class=bad>⬇ 停損放寬</b>':''}</div>`);
+ for(const c of g.ch||[]){const T=stThesis(S,c.id),cur=T?tlClip(tlVal(T[c.f])):'';L.push(`<div>${th(c.id)}｜${esc(TL_F[c.f]||c.f)}：${esc(c.o||'（空白）')} → ${c.n!==undefined?esc(c.n||'（空白）'):`<span class=h>目前 ${esc(cur||'（空白）')}（改版前的紀錄沒有記新值，之後可能又改過）</span>`}</div>`)}
+ if((g.th||[]).length&&!ch.some(r=>r.f=='_new'))L.push(`<div>新論點：${g.th.map(th).join('、')}</div>`);
+ if((g.tr||[]).length)L.push(`<div>交易：${g.tr.map(esc).join('；')}</div>`);
+ return L.join('')||'<div class=h>這批沒有改論點欄位（事件、前瞻資料、條件看法等只看上面的摘要）。</div>'}
+async function aiSide(){const el=$('aiSd');if(!el)return;const L=await rpAll();if(typeof tlMigrate=='function')tlMigrate(S);
+ const G=S.impLog||[],I=AI_LOG_ALL?G:G.slice(0,10),can=new Set((S.imports||[]).filter(b=>!b.undone).map(b=>b.id));
+ el.innerHTML=`<details style="margin-top:10px"><summary class=h>📜 匯入紀錄（${G.length}）</summary><div class=h>點一筆看改了什麼。紀錄永久保留；整批復原只限最近 20 批。</div>${I.map(b=>`<details class=aslg><summary><span>${esc(aiT(b.at))}</span> <span>${esc(b.sum||'')}${b.ai||b.q?` <small class=h>（${esc([b.ai,(typeof AA_Q!='undefined'&&AA_Q[b.q])||''].filter(Boolean).join('｜'))}）</small>`:''}${b.undone?' <small class=h>已復原</small>':''}</span></summary><div style="margin:4px 0 6px 8px">${aiLogBody(b)}${b.undone?'':can.has(b.id)?`<div class=asbtn><button onclick="aiUndo('${b.id}')">整批復原</button></div>`:'<div class=h>已超過 20 批，不能整批復原。</div>'}</div></details>`).join('')||'<div class=h>還沒有匯入過。</div>'}${!AI_LOG_ALL&&G.length>10?`<div class=asbtn><button onclick="aiLogAll()">顯示全部 ${G.length} 筆</button></div>`:''}</details>
  <details style="margin-top:6px"><summary class=h>🛟 還原點（最近 ${RP_MAX} 份，只存在這台裝置的瀏覽器）</summary>${L.map(o=>`<div class=astl><span>${esc(aiT(o.at))}</span><span>${esc(o.label)}｜${o.n} 筆交易</span><button onclick="rpRestore(${o.id})">還原</button></div>`).join('')||'<div class=h>還沒有還原點（每次匯入前會自動建立）。</div>'}
  <label class=ck style="margin-top:6px"><input type=checkbox ${S.bkAsk===0?'':'checked'} onchange="S.bkAsk=this.checked?1:0;save()">匯入後詢問要不要匯出備份</label></details>`}
 
