@@ -43,4 +43,20 @@ const body=run(`aiLogBody(S.impLog[0])`);
 T(/停損價：/.test(body)&&/建立論點：/.test(body),'展開一批看得到改了哪個欄位、建立了哪個論點');
 const body2=run(`aiLogBody({id:'old',ch:[{id:__id,f:'stop',o:'90'}]})`);
 T(/改版前的紀錄沒有記新值/.test(body2),'舊批次沒有新值時，顯示目前的值並註明');
+// 第 2 批：手動修改。模擬「聚焦時記下舊值 → 改值 → 離開欄位」
+run(`S.thLog=[];__T=S.theses.find(t=>t.status!='exit');__F={id:__T.id,f:'stop',o:__T.stop};__T.stop=(+__T.stop||100)-10;tlChanged(__F);tlChanged(__F)`);
+{const L=JSON.parse(run('JSON.stringify(S.thLog)'));T(L.length===1&&L[0].src=='m'&&L[0].f=='stop','手動改停損記一筆（來源手動），離開兩次不重複記');}
+run(`__F2={id:__T.id,f:'pillars',o:[]};__T.pillars=[{t:'需求',chk:'營收 > 10%'}];tlChanged(__F2)`);
+T(run(`S.thLog[S.thLog.length-1].n`)==='需求｜營收 > 10%','手動改支柱記成文字');
+run(`__N=stNewThesis(S,{code:'0050',sid:'S01',stop:90,tgtPx:''});S.theses.push(__N);tlNewM(__N,'記交易時建立')`);
+T(/0050（S01）停損 90、目標價 —；記交易時建立/.test(run(`S.thLog[S.thLog.length-1].n`)),'手動建立論點記一筆，寫怎麼建立的');
+const h=run(`tlHtml(__T)`);
+T(/📜 修改紀錄（2 筆，停損放寬 1 次）/.test(h)&&/⬇ 停損放寬/.test(h)&&/手動/.test(h),'個股頁修改紀錄：筆數、停損放寬次數、來源');
+const h2=run(`(()=>{const t=Object.assign({},__T,{id:'TX',src:'ai',batch:'bmjwaid1k',created:'2026-01-02'});return tlHtml(t)})()`);
+T(/還沒有修改過/.test(h2)&&/由 AI 匯入（2026-01-02/.test(h2),'沒有紀錄的舊論點：寫建立日期、由 AI 匯入的時間');
+// 換策略：手動換記一筆；AI 匯入時換策略不重複記（AI 那邊自己記）
+run(`S.thLog=[];__H=S.theses.find(t=>t.status=='hold'&&stPerf(S,t).q>0)`);
+if(run('!!__H')){run(`__C=stConvert(S,__H.id,__H.sid,100,'${TODAY}')`);T(run(`S.thLog.some(r=>r.id==__C.id&&r.f=='_new'&&/換策略/.test(r.n))`),'手動換策略：新論點記「由 Txxx 換策略」');
+ const H2=run(`(()=>{const t=S.theses.find(x=>x.status=='hold'&&stPerf(S,x).q>0);return t?t.id:''})()`);
+ if(H2){run(`S.thLog=[];stConvert(S,'${H2}',stThesis(S,'${H2}').sid,100,'${TODAY}',1)`);T(run('S.thLog.length')===0,'AI 匯入時換策略：stConvert 不另外記')}}
 console.log(bad?`\n${bad} 項失敗`:'\n全部通過');process.exit(bad?1:0);

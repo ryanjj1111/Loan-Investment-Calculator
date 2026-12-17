@@ -48,7 +48,7 @@ window.wlPlanGo=(c,sid,nsid)=>{const w=wlAll().find(x=>x.c==c&&x.sid==sid);if(!w
  if(Array.isArray(dr.pillars)&&dr.pillars.length)T.pillars=dr.pillars.slice(0,3).map(p=>({t:String(p.t||''),chk:String(p.chk||'')}));
  if(Array.isArray(dr.peers)&&dr.peers.length)T.peers=dr.peers.slice(0,5);T.src0=w.src=='weekly'?'weekly':sid==WL_X?'tool':'watch';if(w.wk)T.wk=w.wk;if(w.px0!=null)T.wpx0=w.px0;
  if(st&&typeof evCheck=='function'){try{const r=evCheck(c,st);if(r.v!='ok')T.ovr={d:TODAY,v:r.v,why:r.why}}catch(e){}}
- S.theses.push(T);S.watch=wlAll().filter(x=>x!==w);asClose();stOpen.add(T.id);stFilter='all';if(stTab!='th'){stTab='th';ls('lcst','th')}setWs('st');upd();
+ S.theses.push(T);if(typeof tlNewM=='function')tlNewM(T,w.src=='weekly'?'從週報候選轉成規劃中':'從觀察名單轉成規劃中');S.watch=wlAll().filter(x=>x!==w);asClose();stOpen.add(T.id);stFilter='all';if(stTab!='th'){stTab='th';ls('lcst','th')}setWs('st');upd();
  toast(`已建立規劃中論點 ${T.id}（${c} ${nameOf(c)}）${T.ovr?'，標「規則外觀察」':''}：請補停損、分批，確認草稿`,0)};
 // 評估卡、篩選結果上的按鈕
 const wlBtn=(c,sid)=>wlHas(c,sid)?`<button onclick="wlDel('${cU(c)}','${sid}')">👀 觀察中（移除）</button>`:`<button onclick="wlAdd('${cU(c)}','${sid}')">👀 加入觀察</button>`;
