@@ -130,16 +130,56 @@ window.futPxE=(ym,k,v)=>{const p=S.fut.px[ym]||(S.fut.px[ym]={v:'',d:TODAY});p[k
 window.futOff=()=>{if(!confirm('關閉期貨功能？資料會保留，之後可以再打開。'))return;S.fut.on=false;save();asClose()};
 
 // ---------- 詳情：時間軸、累計、槓桿目標紀錄
+// 基準 ETF 價格（某天以前最近的收盤）與配息：給期貨績效用
+function futBmUI(){const c=bmC(S);return{px:d=>{const v=stBmPx(S,d,null);if(v!=null)return v;if(d>=TODAY&&num((S.px||{})[c])!=null)return num(S.px[c]);let bd='',b=null;if(typeof PXH!='undefined')for(const k in PXH)if(k<=d&&k>bd&&num(PXH[k][c])!=null){bd=k;b=num(PXH[k][c])}return b},divs:typeof stBmDivs=='function'?stBmDivs(S):[]}}
+// 績效（F4）：期貨損益 vs 同曝險 0050、效率差與拆解
+function futPerfHtml(){const P=futPerf(S,TODAY,futMk(S),futBmUI()),bm=esc(bmC(S));if(!P)return'';
+ const tip=tipI(`同曝險 ${bm}：每次開倉、平倉（口數變動）那天，假設改用現金持有和期貨曝險同金額的 ${bm}，之後股數不動，除息日領現金股利（不再投入、不扣稅，和資產頁「和 ${bm} 比」同一套）。轉倉口數不變，不調整。<br>效率差＝期貨損益 − 同曝險 ${bm} 損益，也就是「微台組合報酬 − 平均槓桿 × ${bm} 報酬」換成金額；正的代表用期貨比直接買 ${bm} 划算。<br>其他＝價差收斂（逆價差時多單會賺到）、${bm} 的內扣費用與追蹤差異、指數成分不同。準備金放在被動部位，收益已經算在被動，不重複算。<br>只算逐筆記錄的帳戶；快照帳戶沒有交易紀錄。`,'期貨績效');
+ if(P.none=='snap')return`<div class=ash style="margin-top:10px">績效 ${tip}</div><div class=h>只有快照模式的帳戶，沒有交易紀錄，算不了和 ${bm} 比；月結對帳的權益變化就是期貨損益。</div>`;
+ if(P.none)return`<div class=ash style="margin-top:10px">績效 ${tip}</div><div class=h>還沒有開倉紀錄。</div>`;
+ const per=P.days<182.6?'期間':'年化',pv=P.days<182.6?P.pct:P.ann,row=(a,b,c)=>`<div class=rkr><span>${a}</span><span class="${c||''}">${b}</span></div>`;
+ return`<div class=ash style="margin-top:10px">績效（從 ${esc(P.first)}，${Math.round(P.days)} 天）${tip}</div>
+ ${row('期貨損益（權益 − 淨轉入）',asM(P.plF),asC(P.plF))}
+ ${row(`同曝險 ${bm} 損益（含配息）`,P.plB!=null?asM(P.plB):'—（缺 '+bm+' 價格）',P.plB!=null?asC(P.plB):'')}
+ ${P.diff!=null?row('<b>效率差</b>',`<b>${asM(P.diff)}</b>${pv!=null?`<br><span class=h>占平均曝險 ${W2(P.avgEx)} 萬的 ${pv>=0?'+':''}${pv.toFixed(2)}%（${per}）</span>`:''}`,asC(P.diff))
+  +`<div class=h style="margin:2px 0 0 10px">拆解：手續費＋期交稅 ${asM(-P.fee)}${P.adj?'、對帳調整 '+asM(P.adj):''}、其他（價差收斂、${bm} 內扣與追蹤差異） ${asM(P.other)}</div>`:''}
+ ${row('轉倉次數／成本',`${P.rolls} 次／${R(P.rollCost)} 元`)}
+ ${P.snapN?`<div class=h>另有 ${P.snapN} 個快照帳戶沒有算進來。</div>`:''}${P.miss.length?`<div class=wn>${esc(P.miss.join('、'))} 沒有 ${bm} 價格，那幾天沒有調整。</div>`:''}`}
+
 window.futDet=()=>{const f=S.fut,F=futAt(S,TODAY,futMk(S)),E=[];
- for(const x of f.trades||[])E.push({d:x.dt,id:x.id,t:'x',h:`${{open:'開倉',close:'平倉',roll:'轉倉'}[x.k]||x.k}　${esc((FUT_P[x.prod]||{}).n||x.prod)} ${esc(futYm(x.ym))}${x.k=='roll'?' → '+esc(futYm(x.ym2))+'　價差 '+(x.spr??'—'):''}　${+x.side==-1?'空':'多'} ${x.q} 口${x.k!='roll'?' @ '+futPx(x.px):''}`,s:(()=>{const c=futCost(S,x,x.px||0,(x.px||0)+(x.spr||0));return`${(f.accts||[]).length>1?esc(futAcctN(x.acct))+'｜':''}手續費 ${R(c.fee)}・期交稅 ${R(c.tax)}${x.note?'｜'+esc(x.note):''}`})()});
+ for(const x of f.trades||[]){if(x.k=='adj'){E.push({d:x.dt,id:x.id,t:'x',h:`對帳調整　${(+x.amt||0)>=0?'+':''}${R(+x.amt||0)} 元`,s:`${(f.accts||[]).length>1?esc(futAcctN(x.acct))+'｜':''}${esc(x.note||'券商權益和 App 估算的差額')}`});continue}
+  E.push({d:x.dt,id:x.id,t:'x',h:`${{open:'開倉',close:'平倉',roll:'轉倉'}[x.k]||x.k}　${esc((FUT_P[x.prod]||{}).n||x.prod)} ${esc(futYm(x.ym))}${x.k=='roll'?' → '+esc(futYm(x.ym2))+'　價差 '+(x.spr??'—'):''}　${+x.side==-1?'空':'多'} ${x.q} 口${x.k!='roll'?' @ '+futPx(x.px):''}`,s:(()=>{const c=futCost(S,x,x.px||0,(x.px||0)+(x.spr||0));return`${(f.accts||[]).length>1?esc(futAcctN(x.acct))+'｜':''}手續費 ${R(c.fee)}・期交稅 ${R(c.tax)}${x.note?'｜'+esc(x.note):''}`})()})}
  for(const x of f.flows||[])E.push({d:x.dt,id:x.id,t:'f',h:`資金移轉　${x.amt>0?'轉進':'轉出'} ${W2(Math.abs(x.amt))} 萬`,s:`${{p:'被動交割戶',a:'主動交割戶',ext:'追蹤範圍以外'}[x.src]||''}${x.src=='ext'?'（算入金／出金）':'（帳戶內移動）'}${x.note?'｜'+esc(x.note):''}`});
+ for(const x of f.rec||[])E.push({d:x.dt,id:x.id,t:'r',h:`月結對帳　券商權益 ${W2(x.eq)} 萬`,s:`${(f.accts||[]).length>1?esc(futAcctN(x.acct))+'｜':''}${x.est!=null&&x.mode!='snap'?`App 估算 ${W2(x.est)} 萬，差 ${(x.eq-x.est>=0?'+':'')+R(x.eq-x.est)} 元`:'快照帳戶：權益照券商更新'}`});
  E.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
- const roll=(f.trades||[]).filter(x=>x.k=='roll');const rc=roll.reduce((t,x)=>{const c=futCost(S,x,x.px||0,(x.px||0)+(x.spr||0));return t+c.fee+c.tax},0);
  asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>期貨詳情</b></div>
- ${F?`<div class=rkr><span>已實現損益</span><span class="${asC(F.real)}">${asM(F.real)}</span></div><div class=rkr><span>手續費＋期交稅</span><span>${R(F.fee+F.tax)} 元</span></div><div class=rkr><span>轉倉次數／成本</span><span>${roll.length} 次／${R(rc)} 元</span></div><div class=rkr><span>期貨損益合計（權益 − 淨轉入）</span><span class="${asC(futPl(S,F,TODAY))}">${asM(futPl(S,F,TODAY))}</span></div>`:''}
+ ${F?`<div class=rkr><span>已實現損益</span><span class="${asC(F.real)}">${asM(F.real)}</span></div><div class=rkr><span>手續費＋期交稅</span><span>${R(F.fee+F.tax)} 元</span></div><div class=rkr><span>期貨損益合計（權益 − 淨轉入）</span><span class="${asC(futPl(S,F,TODAY))}">${asM(futPl(S,F,TODAY))}</span></div>`:''}
+ ${futPerfHtml()}
+ <div class=asbtn style="margin-top:8px"><button onclick="futRec()">月結對帳</button><button onclick="futAiCopy()">📋 複製 AI 匯入格式</button></div><div class=h>期貨交易、資金移轉、對帳也可以請 AI 照這個格式整理，貼到「🤖 AI 討論 → 📥 貼上回覆」。</div>
  <div class=ash style="margin-top:10px">時間軸</div>${E.length?E.map(e=>`<div class=rkr><span>${esc(e.d)}</span><span>${e.h}<br><span class=h>${e.s}</span> <button class=lk onclick="futDel('${e.t}','${esc(e.id)}')">刪除</button></span></div>`).join(''):'<div class=h>還沒有紀錄。</div>'}
  <div class=ash style="margin-top:10px">槓桿目標紀錄</div>${(f.tlog||[]).length?f.tlog.slice().reverse().map(o=>`<div class=rkr><span>${esc(o.dt)}</span><span>${FUT_SC[o.sc]||o.sc}：${o.from!=null?(+o.from).toFixed(2):'—'} → ${(+o.to).toFixed(2)} 倍<br><span class=h>${esc(o.why||'')}</span></span></div>`).join(''):'<div class=h>還沒有設過目標。用「槓桿試算」設定時會記下原因。</div>'}`)};
-window.futDel=(t,id)=>{const L=t=='x'?S.fut.trades:S.fut.flows,i=L.findIndex(o=>o.id==id);if(i<0||!confirm('刪除這筆？'))return;L.splice(i,1);save();futDet()};
+window.futDel=(t,id)=>{const L=t=='x'?S.fut.trades:t=='r'?(S.fut.rec||[]):S.fut.flows,i=L.findIndex(o=>o.id==id);if(i<0||!confirm('刪除這筆？'))return;L.splice(i,1);save();futDet()};
+
+// ---------- 月結對帳（F4）：照券商畫面填權益。逐筆帳戶比對 App 估算，差額可以記一筆調整；快照帳戶直接更新權益
+// back＝'ms'：從月結精靈打開，存完回精靈
+function futRecRows(){const A=S.fut.accts||[],M=futMk(S),d=futV('rcD')||TODAY;return A.map((a,i)=>{const z=futAcctAt(S,a,d,M),v=futV('rcE'+i),c=v!==''?futRecCmp(S,a.id,d,num(v),M):null;
+ return`<div class=msr style="display:block"><div><b>${esc(a.name||a.id)}</b> <small class=h>${a.mode=='snap'?'快照':'逐筆'}</small>　<span class=h>App ${a.mode=='snap'?'上次填的權益':'估算'}：${z.eq!=null?W2(z.eq)+' 萬':'—'}</span></div>
+  <div class=g><label>券商權益（元）<input id=rcE${i} type=number step=any inputmode=decimal value="${esc(v)}" onchange="futRecDraw()"></label></div>
+  ${c&&c.mode=='ledger'?(c.ok?'<div class=ok>✓ 對得上</div>':`<div class=wn>差 ${(c.diff>=0?'+':'')+R(c.diff)} 元（券商 − App）。常見原因：漏記交易、手續費和設定不同、利息。找不到原因可以記一筆調整，之後的權益就和券商一致。</div><div class=asbtn><button onclick="futRecSave(${i},1)">記一筆調整並存對帳</button></div>`):''}</div>`}).join('')}
+// 重畫時輸入框失焦會再觸發 change：用 FUTRD 擋住重複進入
+let FUTRD=0;window.futRecDraw=()=>{const el=$('rcRows');if(!el||FUTRD)return;FUTRD=1;try{const keep=(S.fut.accts||[]).map((a,i)=>futV('rcE'+i));el.innerHTML=futRecRows();keep.forEach((v,i)=>{const e=$('rcE'+i);if(e)e.value=v})}finally{FUTRD=0}};
+window.futRec=back=>{const A=S.fut.accts||[];if(!A.length)return futSet();FUTRECB=back||'';
+ asOvOpen(`<div class=ovh><button onclick="${back=='ms'?'msOpen()':'asClose()'}">✕</button><b>期貨月結對帳</b></div>
+ <div class=h>打開期貨商 App 的「權益數」（含未實現損益的帳戶淨值），每個帳戶填一次。逐筆帳戶會和 App 用交易紀錄、結算價估的比；快照帳戶直接更新成這個數字。</div>
+ <div class=g><label>日期<input id=rcD type=date value="${TODAY}" onchange="futRecDraw()"></label></div><div id=rcRows>${futRecRows()}</div>
+ <div class=asbtn><button class=pri onclick="futRecSave()">存對帳</button></div>`)};
+let FUTRECB='';
+window.futRecSave=(only,adj)=>{const A=S.fut.accts||[],d=futV('rcD')||TODAY,M=futMk(S);S.fut.rec=S.fut.rec||[];let n=0;
+ A.forEach((a,i)=>{if(only!=null&&i!==only)return;const v=num(futV('rcE'+i));if(v==null)return;const c=futRecCmp(S,a.id,d,v,M);
+  if(adj&&c&&c.mode=='ledger'&&c.diff){S.fut.trades.push({id:futNewId(S.fut.trades,'x'),dt:d,acct:a.id,k:'adj',amt:Math.round(c.diff),note:'月結對帳調整'})}
+  if(a.mode=='snap'){a.eq=v;a.eqD=d}
+  S.fut.rec=S.fut.rec.filter(r=>!(r.acct==a.id&&r.dt==d));S.fut.rec.push({id:futNewId(S.fut.rec,'r'),dt:d,acct:a.id,eq:v,est:c?c.est:null,mode:a.mode=='snap'?'snap':'ledger'});n++});
+ if(!n){toast('請填券商權益',1);return}save();toast(adj?'已記調整並存對帳':'已存對帳',0);if(FUTRECB=='ms'&&typeof msOpen=='function')msOpen();else asClose()};
 
 // ---------- 槓桿試算（只算給你看，不會擋下單）
 window.futCalc=(sc,Lt,prod,side)=>{const C=futCtx();if(!C)return;const st=S.fut.set;sc=FUT_SC[sc]?sc:(FUT_SC[st.main]?st.main:'pas');prod=FUT_P[prod]?prod:'TMF';side=+side==-1?-1:1;

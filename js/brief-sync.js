@@ -2,6 +2,7 @@
 // 單一來源：論點只在 App 裡改，改完自動上傳，不用手動匯出或同步。
 // 上傳的內容：台股持有中論點的文字（買進理由、什麼情況代表我錯了、支柱、停損價、目標價、重新評估日）、策略的出場規則、持股代號與名稱。
 // 2026-11-21：另外上傳啟用中策略的規則（brief/strategies.md，給每週候選篩選用）；論點加同業、規劃中論點；持股清單加規劃中與觀察名單的代號
+// 2026-12-16：有期貨部位時，holdings.json 多 fut（口數、期貨組合倍數、離追繳 %），晨報印一行
 // 不上傳：股數、成本、均價、金額、交易紀錄（論點文字裡提到成本、均價、萬元、股數的句子會整句拿掉）。
 // 金鑰（GitHub token）和 repo 名稱只存在這個瀏覽器（localStorage 的 lcbs），不在設定檔裡，匯出備份也不會帶出去。
 const BS_KEY='lcbs',BS_TH='brief/theses.md',BS_HD='brief/holdings.json',BS_SG='brief/strategies.md',BS_WAIT=20000,BS_STALE=3;
@@ -39,6 +40,8 @@ function bsBuild(S,nm){nm=nm||(()=>'');const H=bsHold(S,nm),held=new Set(H.tw.ma
  if(PL.length){L.push('## 規劃中（還沒買：不寫進持股判斷，只給每週候選與同業比價用）','');for(const T of PL)bsThLines(S,T,nm,L,0)}
  const W=(Array.isArray(S.watch)?S.watch:[]).map(w=>({code:cU(w.c),name:nm(cU(w.c))||'',sid:w.sid})).filter(w=>w.code);
  const body=L.join('\n'),hold={_說明:'晨報用的持股清單，由投資帳本 App 自動上傳：只放代號與名稱，不放股數、成本、金額。不要手動改，改了下次會被 App 蓋掉。tw、us 是持股（ETF 不列，不看重大訊息）；plan 是規劃中論點、watch 是觀察名單（sid X＝工具自選），每週候選不重複列這些',tw:H.tw,us:H.us,plan:PL.map(T=>({code:cU(T.code),name:nm(cU(T.code))||'',sid:T.sid,id:T.id})),watch:W};
+ // 期貨（F4）：只有口數、期貨組合倍數、離追繳 %（不放金額）；晨報印 fut.line 那一行。沒有期貨部位時不加這個欄位
+ {const fb=typeof futBrief=='function'?futBrief():null;if(fb){hold.fut=fb;hold._說明+='；fut 是期貨部位（口數、期貨組合曝險倍數、大盤再跌幾 % 會被追繳；line 是晨報要印的一行）'}}
  return{body,hold:JSON.stringify(hold,null,1)+'\n',strat:bsStrat(S),n:TH.length,noPl:TH.filter(T=>!bsPillars(T,[]).length).map(T=>cU(T.code)),noPe:TH.filter(T=>!(Array.isArray(T.peers)&&T.peers.length)).map(T=>cU(T.code))}}
 // 一個論點的段落（持有中 full=1：含停損、目標；規劃中 full=0）
 function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.sid==ST_U?'U 不歸類':st?`${st.id} ${st.name||''}`:(T.sid||'未指定');

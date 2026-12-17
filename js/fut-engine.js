@@ -29,10 +29,11 @@ function futCost(S,x,px1,px2){const q=futN(x.q)||0,m=futMul(x.prod),legs=x.k=='r
 
 // 帳本模式：照交易紀錄算到 asOf 的部位、已實現損益、手續費、期交稅
 // 轉倉只填價差單成交價（遠月 − 近月）時，近月平倉價用持有均價：總權益只看價差，近月用什麼價格不影響
-function futBook(S,acct,asOf){const P={},R={real:0,fee:0,tax:0,warn:[]},key=(p,ym,sd)=>p+'|'+ym+'|'+sd;
+function futBook(S,acct,asOf){const P={},R={real:0,fee:0,tax:0,adj:0,warn:[]},key=(p,ym,sd)=>p+'|'+ym+'|'+sd;
  const L=(S.fut.trades||[]).map((x,i)=>({x,i})).filter(o=>o.x.dt&&o.x.dt<=asOf&&(o.x.acct||'')==(acct.id||'')).sort((a,b)=>a.x.dt==b.x.dt?a.i-b.i:(a.x.dt>b.x.dt?1:-1));
  const take=(k,q,px,m,sd)=>{const o=P[k];if(!o||o.q<=0){R.warn.push('平倉口數比持有多');return null}const u=Math.min(q,o.q),avg=o.c/o.q;R.real+=(px-avg)*u*m*sd;o.c-=avg*u;o.q-=u;if(u<q)R.warn.push('平倉口數比持有多');return avg};
- for(const{x}of L){const q=futN(x.q)||0,m=futMul(x.prod),sd=+x.side==-1?-1:1,p=x.prod||'TMF';if(q<=0)continue;
+ for(const{x}of L){if(x.k=='adj'){R.adj+=futN(x.amt)||0;continue}   // 對帳調整（F4）：券商權益和 App 估算的差額（利息、手續費尾數、漏記），直接加減權益
+  const q=futN(x.q)||0,m=futMul(x.prod),sd=+x.side==-1?-1:1,p=x.prod||'TMF';if(q<=0)continue;
   if(x.k=='open'){const px=futN(x.px)||0,k=key(p,x.ym,sd),o=P[k]||(P[k]={prod:p,ym:String(x.ym),side:sd,q:0,c:0});o.q+=q;o.c+=px*q;const c=futCost(S,x,px);R.fee+=c.fee;R.tax+=c.tax}
   else if(x.k=='close'){const px=futN(x.px)||0;take(key(p,x.ym,sd),q,px,m,sd);const c=futCost(S,x,px);R.fee+=c.fee;R.tax+=c.tax}
   else if(x.k=='roll'){const k=key(p,x.ym,sd),o=P[k],avg=o&&o.q>0?o.c/o.q:0,p1=futN(x.px)??avg,spr=futN(x.spr),p2=futN(x.px2)??(spr!=null?p1+spr:p1);
@@ -57,19 +58,19 @@ function futMark(S,ym,asOf,M){ym=String(ym||'');const C=[],mp=(S.fut.px||{})[ym]
  const c=C.sort((a,b)=>a.d<b.d?-1:1)[0];if(M&&typeof M.bm=='function'){const b0=M.bm(c.d),b1=M.bm(asOf);if(b0>0&&b1>0)return{v:c.v*b1/b0,d:asOf,src:'est'}}return null}
 
 // 一個帳戶在 asOf 的狀態：部位（含現價與曝險）、權益、已實現、費用
-function futAcctAt(S,a,asOf,M){const led=a.mode!='snap',B=led?futBook(S,a,asOf):{pos:futSnapPos(a),real:0,fee:0,tax:0,warn:[]};let ex=0,un=0,miss=[],srcs=new Set();
+function futAcctAt(S,a,asOf,M){const led=a.mode!='snap',B=led?futBook(S,a,asOf):{pos:futSnapPos(a),real:0,fee:0,tax:0,adj:0,warn:[]};let ex=0,un=0,miss=[],srcs=new Set();
  const pos=B.pos.map(o=>{let mk=futMark(S,o.ym,asOf,M);const m=futMul(o.prod);if(!mk&&o.avg>0){mk={v:o.avg,d:'',src:'avg'};miss.push(o.ym)}const r=Object.assign({},o,{m,mk});if(mk){r.ex=o.side*o.q*m*mk.v;r.un=o.avg!=null?(mk.v-o.avg)*o.side*o.q*m:null;ex+=r.ex;if(r.un!=null)un+=r.un;srcs.add(mk.src)}else miss.push(o.ym);return r});
  // 沒有任何價格時暫用均價算曝險（未實現 0），並列在 miss 提醒
  let eq=null,eqSrc='';
- if(led){eq=futFlowSum(S,a,null,asOf)+B.real-B.fee-B.tax+un;eqSrc='book'}
+ if(led){eq=futFlowSum(S,a,null,asOf)+B.real-B.fee-B.tax+B.adj+un;eqSrc='book'}
  else{const e=futN(a.eq);if(e!=null&&a.eqD&&a.eqD<=asOf){eq=e+futFlowSum(S,a,a.eqD,asOf);eqSrc='snap';
   // 權益估算（F2）：填權益之後的價格變動 ×（多空 × 口數 × 每點金額）；兩個日期都有價格才算
   if(a.eqD<asOf){let dv=0,n=0;for(const o of pos){if(!o.mk)continue;const m0=futMark(S,o.ym,a.eqD,M);if(!m0||m0.src=='est'&&o.mk.src=='est')continue;dv+=(o.mk.v-m0.v)*o.side*o.q*o.m;n++}if(n){eq+=dv;eqSrc='est'}}}}
- return{id:a.id,name:a.name,mode:led?'ledger':'snap',pos,ex,un,real:B.real,fee:B.fee,tax:B.tax,eq,eqSrc,eqD:led?'':a.eqD,miss,src:[...srcs],warn:B.warn}}
+ return{id:a.id,name:a.name,mode:led?'ledger':'snap',pos,ex,un,real:B.real,fee:B.fee,tax:B.tax,adj:B.adj,eq,eqSrc,eqD:led?'':a.eqD,miss,src:[...srcs],warn:B.warn}}
 // 全部期貨帳戶合計
 function futAt(S,asOf,M){if(!futOn(S))return null;const A=(S.fut.accts||[]).map(a=>futAcctAt(S,a,asOf,M));const sum=k=>A.reduce((t,a)=>t+(a[k]||0),0);
  const noEq=A.filter(a=>a.eq==null).map(a=>a.name||a.id);
- return{accts:A,ex:sum('ex'),un:sum('un'),real:sum('real'),fee:sum('fee'),tax:sum('tax'),eq:A.reduce((t,a)=>t+(a.eq||0),0),noEq,miss:[...new Set(A.flatMap(a=>a.miss))],
+ return{accts:A,ex:sum('ex'),un:sum('un'),real:sum('real'),fee:sum('fee'),tax:sum('tax'),adj:sum('adj'),eq:A.reduce((t,a)=>t+(a.eq||0),0),noEq,miss:[...new Set(A.flatMap(a=>a.miss))],
   pos:A.flatMap(a=>a.pos),long:A.flatMap(a=>a.pos).filter(o=>o.side>0).reduce((t,o)=>t+o.q,0),short:A.flatMap(a=>a.pos).filter(o=>o.side<0).reduce((t,o)=>t+o.q,0),
   src:[...new Set(A.flatMap(a=>a.src))],warn:[...new Set(A.flatMap(a=>a.warn))]}}
 
@@ -144,3 +145,31 @@ const FUT_TIER_DEF={l1:'noadd',l2:'',l3:'',l4:'close'};
 const FUT_TIER_TH={l1:50,l2:75,l3:100,l4:150};
 function futTierNow(S,used){if(used==null)return null;const T=Object.assign({},FUT_TIER_DEF,(S.fut&&S.fut.tier)||{});let k=null;for(const x of['l1','l2','l3','l4'])if(used>=FUT_TIER_TH[x])k=x;
  if(!k)return null;const acts=['l1','l2','l3','l4'].filter(x=>FUT_TIER_TH[x]<=used&&T[x]).map(x=>T[x]);const rank=['noadd','half','to1','close'],a=acts.sort((p,q)=>rank.indexOf(q)-rank.indexOf(p))[0]||'';return{k,act:a,th:FUT_TIER_TH[k]}}
+
+// ---------- F4：績效、月結對帳
+// 對帳（元）：帳本模式比較「券商權益」和 App 在同一天的估算；快照模式只記下券商權益（它本來就是照券商填的）
+// 回傳 {est 估算, diff 券商 − 估算, ok 差額在容許範圍（100 元或權益的 0.1%，取大）}
+function futRecCmp(S,acctId,dt,eq,M){const a=(S.fut.accts||[]).find(x=>x.id==acctId);if(!a)return null;const z=futAcctAt(S,a,dt,M),e=futN(eq);
+ if(a.mode=='snap'||e==null||z.eq==null)return{est:z.eq,diff:null,ok:null,mode:a.mode=='snap'?'snap':'ledger'};const diff=e-z.eq;return{est:z.eq,diff,ok:Math.abs(diff)<=Math.max(100,Math.abs(e)*0.001),mode:'ledger'}}
+
+// 期貨績效：和「同曝險 0050」比（只算帳本模式的帳戶；快照模式沒有交易紀錄）
+// 同曝險 0050：每次口數變動（開倉、平倉；轉倉口數不變不調整）的那一天，假設改用現金持有和期貨曝險同金額的基準 ETF，之後股數不動（和期貨一樣跟著指數漲跌）；
+// 除息日領現金股利（不再投入、不扣稅，和資產頁「和 0050 比」同一套）。
+// 效率差＝期貨損益（權益 − 淨轉入）− 同曝險 0050 損益；也就是「微台組合報酬 − 平均槓桿 × 0050 報酬」換成金額。
+// 拆解：手續費與期交稅（已知）、對帳調整（已知）、其他＝價差收斂（逆價差）、0050 內扣與追蹤差異、成分差異。準備金的收益已經在被動部位裡，不重複算。
+// bm＝{px:d=>基準 ETF 在 d（含）以前最近的收盤, divs:[{d,dps}]}
+function futPerf(S,asOf,M,bm){if(!futOn(S))return null;const A=(S.fut.accts||[]).filter(a=>a.mode!='snap');if(!A.length)return{none:'snap'};
+ const tr=(S.fut.trades||[]).filter(x=>x.dt&&x.dt<=asOf&&A.some(a=>(a.id||'')==(x.acct||''))&&(x.k=='open'||x.k=='close'||x.k=='roll'));if(!tr.length)return{none:'empty'};
+ const D=[...new Set(tr.filter(x=>x.k!='roll').map(x=>x.dt))].sort(),dv=((bm&&bm.divs)||[]).slice().sort((a,b)=>a.d<b.d?-1:1),px=d=>bm&&typeof bm.px=='function'?bm.px(d):null;
+ const exAt=d=>{let X=0;for(const a of A){const z=futAcctAt(S,a,d,M);X+=z.ex||0}return X};
+ let u=0,cost=0,div=0,di=0,miss=[],seg=[],last=null;
+ for(const d of D){while(di<dv.length&&dv[di].d<=d){div+=u*dv[di].dps;di++}const b=px(d);if(!(b>0)){miss.push(d);continue}
+  if(last)seg.push({d0:last.d,d1:d,v:last.v});const U=exAt(d)/b;cost+=(U-u)*b;u=U;last={d,v:u*b}}
+ while(di<dv.length&&dv[di].d<=asOf){div+=u*dv[di].dps;di++}
+ const bN=px(asOf);if(last)seg.push({d0:last.d,d1:asOf,v:last.v});
+ const dd=(a,b)=>Math.max(0,(Date.parse(b)-Date.parse(a))/864e5),days=D.length?dd(D[0],asOf):0;
+ const avgEx=days>0?seg.reduce((t,s)=>t+Math.abs(s.v)*dd(s.d0,s.d1),0)/days:(last?Math.abs(last.v):0);
+ let plF=0,fee=0,adj=0,F0=null;for(const a of A){const z=futAcctAt(S,a,asOf,M);if(z.eq!=null)plF+=z.eq-futFlowSum(S,a,null,asOf);fee+=z.fee+z.tax;adj+=z.adj||0}
+ const plB=bN>0&&!miss.length?u*bN+div-cost:null,diff=plB!=null?plF-plB:null,pct=diff!=null&&avgEx>0?diff/avgEx*100:null;
+ const rolls=tr.filter(x=>x.k=='roll');let rc=0;for(const x of rolls){const c=futCost(S,x,futN(x.px)||0,(futN(x.px)||0)+(futN(x.spr)||0));rc+=c.fee+c.tax}
+ return{first:D[0]||tr[0].dt,days,avgEx,plF,plB,div,diff,pct,ann:pct!=null&&days>=182.6?pct*365/days:null,fee,adj,other:diff!=null?diff+fee-adj:null,rolls:rolls.length,rollCost:rc,miss,snapN:(S.fut.accts||[]).length-A.length,bmNow:bN}}
