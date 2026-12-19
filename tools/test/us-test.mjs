@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift,usEvMarks};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift,usEvMarks,usDayChg};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -174,4 +174,8 @@ ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
  const log=[{dt:'2026-12-19',t:'賣出 AAA 1 股 @ 10，已實現 +$1.00'},{dt:'2026-12-19',t:'轉入 $1.00（11/12）',tx:'t2'},{dt:'2026-12-19',t:'現金 1 → 2'},{dt:'2026-11-14',t:'AAA 1 → 2 股'},{dt:'2026-11-10',t:'新增帳戶，1 檔'}];
  const M=E.usEvMarks(P,log,tx);
  eq(Object.fromEntries(Object.entries(M).map(([i,L])=>[P[i].d,L.map(x=>x.id||x.t)])),{'2026-11-12':['t2'],'2026-11-13':['AAA 1 → 2 股'],'2026-12-18':['t1','現金 1 → 2']},'黃點：買賣照成交日、週末的變動落在前一個點、記買賣自己寫的紀錄不重複、早於第一個點的不畫');}
+// ---- 6) 今日漲跌（美股）
+{const T={rows:[{n:'AAA',q:10,px:110,src:'a'},{n:'BBB',q:2,px:50,src:'a'},{n:'CCC',q:3,px:9,src:'m'}]},D=E.usDayChg(T,{d:'2026-12-18',pv:{AAA:100,BBB:52}});
+ eq([D.amtC,D.n,D.miss,D.top.n,D.d],[(10*10-2*2)*100,2,1,'AAA','2026-12-18'],'今日漲跌：有自動價的持股和前一日收盤比，手填價的另外數');
+ near(D.pct,96/1104*100,'今日漲跌 %');ok(E.usDayChg(T,null)==null,'沒有自動價格檔：不算')}
 console.log(`\n${n-bad}／${n} 通過`);process.exit(bad?1:0);

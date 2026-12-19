@@ -9,7 +9,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js'].map(rd).
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,asTrend,asVsBm,asDivPub,asPostSplit2,stRun,setAdj:(a,c)=>{ADJ=a;ADJC=c}};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,asDayChg,asTrend,asVsBm,asDivPub,asPostSplit2,stRun,setAdj:(a,c)=>{ADJ=a;ADJC=c}};',ctx);const E=ctx.__E;
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const near=(a,b,m,t=0.5)=>ok(a!=null&&b!=null&&Math.abs(a-b)<=t,m+(a!=null&&b!=null&&Math.abs(a-b)<=t?'':`：得到 ${a}，預期 ${b}`));
 
@@ -60,4 +60,11 @@ E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]],'0050':[['2026-11-05',0.98,1,'x',
 {const S=setup(false);const z=E.asPostSplit2(S,'9999','a');near(z.tot,120*112-12400+50+300,'個股頁撥款後損益含公開資料配息（11/05 除息時 150 股，11/06 才賣 30 股）');
  const ev=S.trades.filter(x=>x.n=='9999'&&(x.k=='buy'||x.k=='sell')).map(x=>({d:x.dt,k:x.k,q:x.q,g:x.q*x.px,fee:0,tax:0,cash:(x.k=='buy'?-1:1)*x.q*x.px,bm:x.px}));
  near(E.stRun(S,'9999',ev,{asOf:TODAY}).div,300,'策略績效：除息日當時這個桶的 150 股 × 2 元')}
+// ---------- 4) 今日漲跌（2026-12-19）：現價和前一個交易日收盤比，用目前股數；除息日用平盤價
+{E.setAdj({},'2025-10-01');const S=setup(false),D=E.asDayChg(S);
+ ok(D&&D.n==1&&D.d=='2026-11-09'&&D.top&&D.top.c=='9999','今日漲跌：找到 1 檔、日期是現價那天');
+ near(D.amt,120*(112-105),'今日漲跌金額＝目前 120 股 ×（112 − 前一日 105）');near(D.pct,(112/105-1)*100,'今日漲跌 %',0.001);
+ E.setAdj({'9999':[['2026-11-09',0.98,1,'x',2]]},'2025-10-01');const D2=E.asDayChg(setup(false));
+ near(D2.amt,120*(112-103),'除息日：和平盤價（105 − 2）比，不把除息當成下跌');
+ E.setAdj({},'2025-10-01');const S3=setup(false);S3.pxd['9999']='2026-11-02';ok(E.asDayChg(S3)==null,'現價那天之前沒有收盤：不算（回傳 null）')}
 console.log(`${n-bad}／${n} 通過`);if(bad)process.exit(1);

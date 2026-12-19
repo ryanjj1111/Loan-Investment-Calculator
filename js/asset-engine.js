@@ -92,6 +92,13 @@ function asOpenRisk(S){const E=stExposure(S),L=[];let tot=0,noStop=0,broken=0;
 
 // ================= 資產趨勢：每天收盤的持股市值、現金、真實淨資產、同金流 0050 =================
 // 收盤價來自網站的每月收盤價檔（撥款日起）；現金用最近一次填的現金依交易推算；真實淨資產用和結算相同的公式
+// 今日漲跌：每檔現價和前一個交易日收盤比（PXH），用目前股數算；除息日用平盤價（前一日收盤 − 現金股利），和券商 App 一樣
+// 回傳 {amt 元, pct, n 檔, miss 檔, top:{c,p} 漲跌最大的一檔, d 現價日期} 或 null
+function asDayChg(S){if(typeof PXH=='undefined')return null;const D=Object.keys(PXH).sort();let amt=0,base=0,n=0,miss=0,top=null,d='';
+ for(const r of asRows(S)){if(!r.open||r.px==null||!r.pxd)continue;let pv=null;for(let i=D.length-1;i>=0;i--){const o=PXH[D[i]];if(D[i]<r.pxd&&o&&o[r.c]!=null){pv=+o[r.c];break}}
+  if(!(pv>0)){miss++;continue}const dv=typeof adjDivs=='function'?(adjDivs(r.c).find(x=>x.d==r.pxd)||{}).dps||0:0,ref=pv-dv;if(!(ref>0)){miss++;continue}
+  amt+=r.q*(r.px-ref);base+=r.q*ref;n++;if(r.pxd>d)d=r.pxd;const p=(r.px/ref-1)*100;if(!top||Math.abs(p)>Math.abs(top.p))top={c:r.c,p}}
+ return n?{amt,pct:base>0?amt/base*100:null,n,miss,top,d}:null}
 function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const FK=typeof futOn=='function'&&futOn(S)?futMk(S):null;const D=Object.keys(PXH).filter(d=>d>=S.dd&&d<=TODAY).sort();if(D.length<2)return null;
  const bm=bmC(S),last={},out=[],hasCash=!!cashLast(S),bd=stBmDivs(S);
  // 同金流 0050（2026-11-30 改成和總覽「改買 0050 會是 Y 萬」完全相同的算法，asVsBm）：
