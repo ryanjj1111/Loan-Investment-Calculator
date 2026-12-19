@@ -122,6 +122,11 @@ function usCashUndo(A,r){const c0C=Math.round((usNum(A&&A.cash)||0)*100),d=r.k==
 const usCashD=r=>r.k=='out'?-r.amtC:r.amtC;   // 這筆對現金的影響（分）
 // 走勢補記：日期 d 以後（含）的每個點，帳戶總值、現金、這個帳戶都加上 dC 分；回傳新陣列和改了幾個點
 function usHistShift(hist,d,dC,acct){let n=0;const r2=v=>Math.round(v*100)/100,L=(hist||[]).map(h=>{if(!h||!h.d||h.d<d)return h;n++;const o=Object.assign({},h);o.usd=r2((+o.usd||0)+dC/100);o.cash=r2((+o.cash||0)+dC/100);if(o.a&&acct in o.a)o.a=Object.assign({},o.a,{[acct]:r2((+o.a[acct]||0)+dC/100)});return o});return{hist:L,n}}
+// 今日漲跌：有自動收盤價的持股和前一日收盤（auto.pv）比，用目前股數算；手填價的不算（miss）
+// 回傳 {amtC 分, pct, n, miss, top:{n,p}, d} 或 null
+function usDayChg(T,auto){if(!auto||!auto.pv)return null;let amt=0,base=0,n=0,miss=0,top=null;
+ for(const r of (T&&T.rows)||[]){const pv=usNum(auto.pv[r.n]);if(r.src!='a'||!(pv>0)||r.px==null){if(r.q>0)miss++;continue}amt+=r.q*(r.px-pv)*100;base+=r.q*pv*100;n++;const p=(r.px/pv-1)*100;if(!top||Math.abs(p)>Math.abs(top.p))top={n:r.n,p}}
+ return n?{amtC:Math.round(amt),pct:base>0?amt/base*100:null,n,miss,top,d:auto.d||''}:null}
 // 走勢上的黃點：買賣、現金照成交日，其他部位變動照記錄日，都放在「那天或之前最近的一個點」（週末記的落在週五）
 // 回傳 {點的索引: [事件]}；記買賣、記現金自己寫的變動紀錄（有 tx，或舊的照開頭文字認）不重複算
 const US_TXRE=/^(賣出|買進|轉入|轉出|股利／利息) /;
