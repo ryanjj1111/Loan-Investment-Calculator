@@ -154,7 +154,7 @@ button.lk{border:0;background:none;color:var(--pri);padding:0 2px;font-size:12px
 .ftb{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}.ftb th,.ftb td{padding:5px 4px;border-bottom:1px dashed var(--line);text-align:right;font-variant-numeric:tabular-nums}.ftb th:first-child{text-align:left}.ftb thead th{color:var(--mut);font-weight:500}.asgs select{padding:3px 4px;font-size:12.5px}.asflt{margin:4px 0}.asflt button{padding:3px 8px;font-size:12px}.ckmb{padding:1px 6px;font-size:11.5px;margin-left:4px}.ckfx{margin:3px 0 2px 22px;padding:4px 6px;border-left:3px solid var(--warnb);background:var(--warnbg2);border-radius:4px;font-size:12.5px}.ckfx button{padding:2px 8px;font-size:12px;margin:1px 2px}.ckfx input{padding:3px 5px;font-size:12.5px;margin:2px 0}.ckfx.ckhi{outline:2px solid var(--warnb)}.asfx{background:var(--warnbg2);border-color:var(--warnb)}.asfx>summary{cursor:pointer}.ckto{margin:3px 0;font-size:13px}.ckto button{padding:2px 8px;font-size:12px;margin:1px 2px}.ckrec{margin:4px 0;font-size:12.5px}.ckrec>summary{cursor:pointer}
 .asgh{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin:10px 0 2px;padding-bottom:2px;border-bottom:1px solid var(--line)}
 .asr{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:5px 0;background:var(--card);cursor:pointer}.asr:hover{border-color:var(--pri)}
-.asr .a1,.asr .a2{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}.asr .a1{font-size:13.5px}.asr .a2{font-size:12px;color:var(--tx2);margin-top:2px}.asr .a2.wn{color:var(--bad)}
+.asr .a1,.asr .a2{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}.asr .a1{flex-wrap:nowrap;align-items:baseline}.asr .a1>span:first-child{flex:1 1 auto;min-width:0}.asr .a1>span:not(:first-child){white-space:nowrap;flex-shrink:0}.asr .a1{font-size:13.5px}.asr .a2{font-size:12px;color:var(--tx2);margin-top:2px}.asr .a2.wn{color:var(--bad)}
 .asbtn{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .aitabs{display:flex;gap:6px;margin:6px 0 8px}.aitabs button{flex:1;font-weight:600;padding:8px}.aitabs button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
 .aiseg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.aiseg button{padding:6px 10px;font-size:13px}.aiseg button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
@@ -559,38 +559,38 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261219d"></script>
-<script src="data/stocks.js?v=20261219d"></script>
-<script src="js/theme.js?v=20261219d"></script>
-<script src="js/icons.js?v=20261219d"></script>
-<script src="js/tip.js?v=20261219d"></script>
-<script src="js/engine.js?v=20261219d"></script>
-<script src="js/ui.js?v=20261219d"></script>
-<script src="js/strategy-engine.js?v=20261219d"></script>
-<script src="js/thlog.js?v=20261219d"></script>
-<script src="js/asset-engine.js?v=20261219d"></script>
-<script src="js/us-engine.js?v=20261219d"></script>
-<script src="js/fut-engine.js?v=20261219d"></script>
-<script src="js/prices.js?v=20261219d"></script>
-<script src="js/check.js?v=20261219d"></script>
-<script src="js/outlook.js?v=20261219d"></script>
-<script src="js/strategy-ui.js?v=20261219d"></script>
-<script src="js/order.js?v=20261219d"></script>
-<script src="js/asset-ui.js?v=20261219d"></script>
-<script src="js/us-ui.js?v=20261219d"></script>
-<script src="js/fut-ui.js?v=20261219d"></script>
-<script src="js/fut-ai.js?v=20261219d"></script>
-<script src="js/eval.js?v=20261219d"></script>
-<script src="js/ai-import.js?v=20261219d"></script>
-<script src="js/ai-ask.js?v=20261219d"></script>
-<script src="js/back.js?v=20261219d"></script>
-<script src="js/watch.js?v=20261219d"></script>
-<script src="js/season.js?v=20261219d"></script>
-<script src="js/month.js?v=20261219d"></script>
-<script src="js/brief-sync.js?v=20261219d"></script>
-<script src="js/cloud.js?v=20261219d"></script>
-<script src="js/wk-cand.js?v=20261219d"></script>
-<script src="js/scen.js?v=20261219d"></script>
-<script src="js/pie.js?v=20261219d"></script>
-<script src="js/main.js?v=20261219d"></script>
+<script src="data/etf-ref.js?v=20261219e"></script>
+<script src="data/stocks.js?v=20261219e"></script>
+<script src="js/theme.js?v=20261219e"></script>
+<script src="js/icons.js?v=20261219e"></script>
+<script src="js/tip.js?v=20261219e"></script>
+<script src="js/engine.js?v=20261219e"></script>
+<script src="js/ui.js?v=20261219e"></script>
+<script src="js/strategy-engine.js?v=20261219e"></script>
+<script src="js/thlog.js?v=20261219e"></script>
+<script src="js/asset-engine.js?v=20261219e"></script>
+<script src="js/us-engine.js?v=20261219e"></script>
+<script src="js/fut-engine.js?v=20261219e"></script>
+<script src="js/prices.js?v=20261219e"></script>
+<script src="js/check.js?v=20261219e"></script>
+<script src="js/outlook.js?v=20261219e"></script>
+<script src="js/strategy-ui.js?v=20261219e"></script>
+<script src="js/order.js?v=20261219e"></script>
+<script src="js/asset-ui.js?v=20261219e"></script>
+<script src="js/us-ui.js?v=20261219e"></script>
+<script src="js/fut-ui.js?v=20261219e"></script>
+<script src="js/fut-ai.js?v=20261219e"></script>
+<script src="js/eval.js?v=20261219e"></script>
+<script src="js/ai-import.js?v=20261219e"></script>
+<script src="js/ai-ask.js?v=20261219e"></script>
+<script src="js/back.js?v=20261219e"></script>
+<script src="js/watch.js?v=20261219e"></script>
+<script src="js/season.js?v=20261219e"></script>
+<script src="js/month.js?v=20261219e"></script>
+<script src="js/brief-sync.js?v=20261219e"></script>
+<script src="js/cloud.js?v=20261219e"></script>
+<script src="js/wk-cand.js?v=20261219e"></script>
+<script src="js/scen.js?v=20261219e"></script>
+<script src="js/pie.js?v=20261219e"></script>
+<script src="js/main.js?v=20261219e"></script>
 </body></html>
