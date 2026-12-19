@@ -112,10 +112,21 @@ function usTxUndo(A,r){const items=usClean(A&&A.items),it=items.find(x=>x.n==r.n
   if(r.cash)cash=Math.round((cash0||0)*100+r.procC)/100}
  if(r.cn&&cash===0)cash=null;   // 記這筆之前現金沒填 → 還原成沒填
  return{items,cash}}
-// 已實現損益：某一年（y 留空＝全部）的賣出合計，依代號分組
+// ---------- 記現金（轉入／轉出／股利利息）：有日期的現金變動，記了就從那天起一直算在帳戶裡
+// t={k:'in'|'out'|'div',amt}；回傳 {err} 或 {cash,rec}；rec.amtC 以「分」計，rec.cn＝記之前現金是沒填的
+const US_CK={in:'轉入',out:'轉出',div:'股利／利息'};
+function usCashApply(A,t){const k=US_CK[t&&t.k]?t.k:'in',a=usNum(t&&t.amt),c0=usNum(A&&A.cash),c0C=Math.round((c0||0)*100);if(!(a>0))return{err:'金額要大於 0'};const amtC=usC(a);
+ if(k=='out'&&amtC>c0C)return{err:`這個帳戶的美元現金只有 ${(c0C/100).toFixed(2)}`};
+ return{cash:(c0C+(k=='out'?-amtC:amtC))/100,rec:Object.assign({k,amtC,cash:1},c0==null?{cn:1}:{})}}
+function usCashUndo(A,r){const c0C=Math.round((usNum(A&&A.cash)||0)*100),d=r.k=='out'?r.amtC:-r.amtC;if(c0C+d<0)return{err:'帳戶現金已經比這筆少，還原不了'};let cash=(c0C+d)/100;if(r.cn&&cash===0)cash=null;return{cash}}
+const usCashD=r=>r.k=='out'?-r.amtC:r.amtC;   // 這筆對現金的影響（分）
+// 走勢補記：日期 d 以後（含）的每個點，帳戶總值、現金、這個帳戶都加上 dC 分；回傳新陣列和改了幾個點
+function usHistShift(hist,d,dC,acct){let n=0;const r2=v=>Math.round(v*100)/100,L=(hist||[]).map(h=>{if(!h||!h.d||h.d<d)return h;n++;const o=Object.assign({},h);o.usd=r2((+o.usd||0)+dC/100);o.cash=r2((+o.cash||0)+dC/100);if(o.a&&acct in o.a)o.a=Object.assign({},o.a,{[acct]:r2((+o.a[acct]||0)+dC/100)});return o});return{hist:L,n}}
+// 已實現損益：某一年（y 留空＝全部）的賣出合計，依代號分組；divC＝同一年記的股利／利息
 function usRealized(tx,y){const L=(tx||[]).filter(x=>x&&x.k=='s'&&(!y||String(x.d||'').slice(0,4)==y)),M={};let pnlC=0,noCost=0,procC=0,twd=0,twdN=0;
  for(const x of L){procC+=x.procC||0;if(x.pnlC==null){noCost++;continue}pnlC+=x.pnlC;if(x.fx>0){twd+=x.pnlC/100*x.fx;twdN++}const m=M[x.n]||(M[x.n]={n:x.n,pnlC:0,q:0,cnt:0});m.pnlC+=x.pnlC;m.q=usQ(m.q+x.q);m.cnt++}
- return{n:L.length,pnlC,procC,noCost,twd:twdN&&twdN==L.length-noCost?Math.round(twd):null,by:Object.values(M).sort((a,b)=>Math.abs(b.pnlC)-Math.abs(a.pnlC))}}
+ const D=(tx||[]).filter(x=>x&&x.k=='div'&&(!y||String(x.d||'').slice(0,4)==y));
+ return{n:L.length,pnlC,procC,noCost,divC:D.reduce((t,x)=>t+(x.amtC||0),0),divN:D.length,twd:twdN&&twdN==L.length-noCost?Math.round(twd):null,by:Object.values(M).sort((a,b)=>Math.abs(b.pnlC)-Math.abs(a.pnlC))}}
 // 美東的今天（美股交易日以美東日期為準）
 function usNyDay(now){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now||new Date()).map(x=>[x.type,x.value]));return`${p.year}-${p.month}-${p.day}`}
 
