@@ -122,6 +122,11 @@ function usCashUndo(A,r){const c0C=Math.round((usNum(A&&A.cash)||0)*100),d=r.k==
 const usCashD=r=>r.k=='out'?-r.amtC:r.amtC;   // 這筆對現金的影響（分）
 // 走勢補記：日期 d 以後（含）的每個點，帳戶總值、現金、這個帳戶都加上 dC 分；回傳新陣列和改了幾個點
 function usHistShift(hist,d,dC,acct){let n=0;const r2=v=>Math.round(v*100)/100,L=(hist||[]).map(h=>{if(!h||!h.d||h.d<d)return h;n++;const o=Object.assign({},h);o.usd=r2((+o.usd||0)+dC/100);o.cash=r2((+o.cash||0)+dC/100);if(o.a&&acct in o.a)o.a=Object.assign({},o.a,{[acct]:r2((+o.a[acct]||0)+dC/100)});return o});return{hist:L,n}}
+// 走勢上的黃點：買賣、現金照成交日，其他部位變動照記錄日，都放在「那天或之前最近的一個點」（週末記的落在週五）
+// 回傳 {點的索引: [事件]}；記買賣、記現金自己寫的變動紀錄（有 tx，或舊的照開頭文字認）不重複算
+const US_TXRE=/^(賣出|買進|轉入|轉出|股利／利息) /;
+function usEvMarks(P,log,tx){const ds=(P||[]).map(h=>h.d),M={},at=e=>{let k=-1;for(let i=0;i<ds.length;i++){if(ds[i]<=e)k=i;else break}return k},add=(e,x)=>{const i=e?at(e):-1;if(i>=0)(M[i]=M[i]||[]).push(x)};
+ for(const x of tx||[])if(x)add(x.d,x);for(const x of log||[])if(x&&!x.tx&&!US_TXRE.test(x.t||''))add(x.dt,x);return M}
 // 已實現損益：某一年（y 留空＝全部）的賣出合計，依代號分組；divC＝同一年記的股利／利息
 function usRealized(tx,y){const L=(tx||[]).filter(x=>x&&x.k=='s'&&(!y||String(x.d||'').slice(0,4)==y)),M={};let pnlC=0,noCost=0,procC=0,twd=0,twdN=0;
  for(const x of L){procC+=x.procC||0;if(x.pnlC==null){noCost++;continue}pnlC+=x.pnlC;if(x.fx>0){twd+=x.pnlC/100*x.fx;twdN++}const m=M[x.n]||(M[x.n]={n:x.n,pnlC:0,q:0,cnt:0});m.pnlC+=x.pnlC;m.q=usQ(m.q+x.q);m.cnt++}
