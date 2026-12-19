@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usTxUndo,usRealized,usNyDay};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -150,4 +150,22 @@ ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
  eq(E.usRealized(tx,'').pnlC,12470,'已實現損益：全部年度');
  eq([E.usNyDay(new Date('2026-12-18T16:56:00Z')),E.usNyDay(new Date('2026-12-19T04:30:00Z')),E.usNyDay(new Date('2026-07-01T03:59:00Z'))],['2026-12-18','2026-12-18','2026-06-30'],'成交日用美東日期（台灣週六凌晨＝美東週五）');
  ok(JSON.stringify(US)===snap,'記買賣的計算不會改到原本的帳戶')}
+// ---- 4) 記現金（虛構數字）
+{const A0=US.accts[0],A1=US.accts[1],snap=JSON.stringify(US);
+ const I=E.usCashApply(A0,{k:'in',amt:100.5});eq([I.cash,I.rec],[1335.06,{k:'in',amtC:10050,cash:1}],'轉入：現金加上去');
+ const O=E.usCashApply(A0,{k:'out',amt:234.56});eq([O.cash,O.rec.amtC],[1000,23456],'轉出：現金扣掉');
+ eq(E.usCashApply(A0,{k:'out',amt:2000}).err,'這個帳戶的美元現金只有 1234.56','轉出超過現金就擋下');
+ eq(E.usCashApply(A0,{k:'in',amt:0}).err,'金額要大於 0','金額 0 擋下');
+ const N=E.usCashApply(A1,{k:'div',amt:12.34});eq([N.cash,N.rec],[12.34,{k:'div',amtC:1234,cash:1,cn:1}],'股利記進現金沒填的帳戶：從 0 起算並記下原本沒填');
+ eq(E.usCashUndo({cash:N.cash},N.rec).cash,null,'還原：原本沒填的現金還原成沒填');
+ eq(E.usCashUndo({cash:I.cash},I.rec).cash,1234.56,'還原轉入');eq(E.usCashUndo({cash:O.cash},O.rec).cash,1234.56,'還原轉出');
+ eq(E.usCashUndo({cash:50},I.rec).err,'帳戶現金已經比這筆少，還原不了','還原轉入：現金已經不夠就擋下');
+ const H=[{d:'2026-11-12',usd:1000,mv:1000,cash:0,a:{a1:600,a2:400}},{d:'2026-11-20',usd:1100,mv:1100,cash:0,a:{a1:700,a2:400}},{d:'2026-12-18',usd:1200,mv:1150,cash:50,a:{a1:800,a2:400}},{d:'2026-11-05',usd:900,mv:900,cash:0}];
+ const R1=E.usHistShift(H,'2026-11-12',12345,'a1');
+ eq([R1.n,R1.hist.map(h=>[h.d,h.usd,h.cash,h.a&&h.a.a1,h.a&&h.a.a2,h.mv])],[3,[['2026-11-12',1123.45,123.45,723.45,400,1000],['2026-11-20',1223.45,123.45,823.45,400,1100],['2026-12-18',1323.45,173.45,923.45,400,1150],['2026-11-05',900,0,undefined,undefined,900]]],'補進走勢：那天以後每個點的總值、現金、那個帳戶都加上，持股市值和別的帳戶不動，之前的點不動');
+ const R2=E.usHistShift(R1.hist,'2026-11-12',-12345,'a1');eq(R2.hist,H,'刪除時反向補回：走勢回到原樣');
+ eq(H[0].usd,1000,'補進走勢不改原本的陣列');
+ const G=E.usRealized([{k:'div',d:'2026-03-01',amtC:1234},{k:'div',d:'2025-03-01',amtC:500},{k:'in',d:'2026-03-01',amtC:99999},{k:'s',d:'2026-04-01',n:'AAA',q:1,procC:100,pnlC:10}],'2026');
+ eq([G.n,G.pnlC,G.divC,G.divN],[1,10,1234,1],'已實現損益：股利另外加總、轉入轉出不算');
+ ok(JSON.stringify(US)===snap,'記現金的計算不會改到原本的帳戶')}
 console.log(`\n${n-bad}／${n} 通過`);process.exit(bad?1:0);
