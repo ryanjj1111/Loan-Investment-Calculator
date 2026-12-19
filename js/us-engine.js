@@ -86,6 +86,39 @@ function usDiff(b,a){const L=[],B={},Af={};for(const x of usClean(b.items))B[x.n
  const c0=usNum(b.cash),c1=usNum(a.cash);if(f(c0)!=f(c1))L.push(`現金 ${f(c0)} → ${f(c1)}`);
  if((b.name||'')!=(a.name||'')&&b.name)L.push(`改名 ${b.name} → ${a.name}`);return L}
 
+// ---------- 記買進／賣出（快照帳戶）：照一筆交易改股數、成本、現金，並算出已實現損益
+// t={k:'s'|'b',n,q,px,fee,cost,cash}；cost＝賣出部分的成本（美元，留空＝照均價扣）；cash＝錢進出這個帳戶的美元現金
+// 回傳 {err} 或 {items,cash,rec}；rec 的金額都是「分」：amtC 成交金額、procC 賣出實拿／買進總花費、costC 扣掉（或加上）的成本、pnlC 已實現損益（沒有成本＝null）
+function usTxApply(A,t){const k=t&&t.k=='b'?'b':'s',n=usCode(t&&t.n),q=usQ(usNum(t&&t.q)),px=usNum(t&&t.px),fee=usNum(t&&t.fee)||0,items=usClean(A&&A.items),it=items.find(x=>x.n==n),cash0=usNum(A&&A.cash);
+ if(!n||!/^[A-Z0-9.\-]{1,10}$/.test(n))return{err:'代號看起來不對'};if(!(q>0))return{err:'股數要大於 0'};if(!(px>0))return{err:'成交價要大於 0'};if(fee<0)return{err:'手續費不能是負的'};
+ const amtC=Math.round(q*px*100),feeC=usC(fee);let costC,procC,pnlC=null,cash=cash0,c0C=it&&it.c0!=null?usC(it.c0):null;
+ if(k=='s'){if(!it)return{err:`這個帳戶沒有 ${n}`};if(q>it.q+1e-9)return{err:`這個帳戶只有 ${usQt0(it.q)} 股 ${n}`};
+  const all=Math.abs(q-it.q)<1e-9,cu=usNum(t.cost);if(cu!=null&&cu<0)return{err:'成本不能是負的'};
+  costC=cu!=null?usC(cu):c0C==null?null:all?c0C:Math.round(c0C*q/it.q);if(c0C!=null&&costC>c0C)return{err:`賣出部分的成本超過這一檔剩下的成本（${(c0C/100).toFixed(2)}）`};
+  procC=amtC-feeC;if(costC!=null)pnlC=procC-costC;
+  if(all)items.splice(items.indexOf(it),1);else{it.q=usQ(it.q-q);it.c0=c0C==null?null:(c0C-(costC||0))/100}
+  if(t.cash)cash=Math.round((cash0||0)*100+procC)/100}
+ else{costC=procC=amtC+feeC;if(t.cash){if(Math.round((cash0||0)*100)<procC)return{err:'這個帳戶的美元現金不夠；錢不是從帳戶現金出的就取消勾選'};cash=Math.round((cash0||0)*100-procC)/100}
+  if(it){it.q=usQ(it.q+q);it.c0=c0C==null?null:(c0C+costC)/100}else items.push({n,q,c0:costC/100})}
+ return{items,cash,rec:Object.assign({k,n,q,px,fee,amtC,procC,costC,pnlC,cash:t.cash?1:0},t.cash&&cash0==null?{cn:1}:{})}}
+const usQt0=q=>String(usQ(q));
+// rec.cn＝記這筆之前帳戶現金是沒填的
+// 刪除一筆交易並還原它對股數、成本、現金的影響；之後手動改過部位、還原不了時回傳 err（可以改用「只刪紀錄」）
+function usTxUndo(A,r){const items=usClean(A&&A.items),it=items.find(x=>x.n==r.n),cash0=usNum(A&&A.cash);let cash=cash0;const c0C=it&&it.c0!=null?usC(it.c0):null;
+ if(r.k=='s'){if(it){it.q=usQ(it.q+r.q);it.c0=c0C==null||r.costC==null?null:(c0C+r.costC)/100}else items.push({n:r.n,q:r.q,c0:r.costC==null?null:r.costC/100});
+  if(r.cash){if(Math.round((cash0||0)*100)<r.procC)return{err:'帳戶現金已經比賣得的錢少，還原不了'};cash=Math.round((cash0||0)*100-r.procC)/100}}
+ else{if(!it||it.q<r.q-1e-9)return{err:`帳戶裡的 ${r.n} 已經不到 ${usQt0(r.q)} 股，還原不了`};
+  if(Math.abs(it.q-r.q)<1e-9)items.splice(items.indexOf(it),1);else{it.q=usQ(it.q-r.q);it.c0=c0C==null?null:Math.max(0,c0C-r.costC)/100}
+  if(r.cash)cash=Math.round((cash0||0)*100+r.procC)/100}
+ if(r.cn&&cash===0)cash=null;   // 記這筆之前現金沒填 → 還原成沒填
+ return{items,cash}}
+// 已實現損益：某一年（y 留空＝全部）的賣出合計，依代號分組
+function usRealized(tx,y){const L=(tx||[]).filter(x=>x&&x.k=='s'&&(!y||String(x.d||'').slice(0,4)==y)),M={};let pnlC=0,noCost=0,procC=0,twd=0,twdN=0;
+ for(const x of L){procC+=x.procC||0;if(x.pnlC==null){noCost++;continue}pnlC+=x.pnlC;if(x.fx>0){twd+=x.pnlC/100*x.fx;twdN++}const m=M[x.n]||(M[x.n]={n:x.n,pnlC:0,q:0,cnt:0});m.pnlC+=x.pnlC;m.q=usQ(m.q+x.q);m.cnt++}
+ return{n:L.length,pnlC,procC,noCost,twd:twdN&&twdN==L.length-noCost?Math.round(twd):null,by:Object.values(M).sort((a,b)=>Math.abs(b.pnlC)-Math.abs(a.pnlC))}}
+// 美東的今天（美股交易日以美東日期為準）
+function usNyDay(now){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now||new Date()).map(x=>[x.type,x.value]));return`${p.year}-${p.month}-${p.day}`}
+
 // ---------- B 批：自動現價、要注意的事、跨市場主題、金額走勢、貼上更新
 // 自動價格檔 {d, px:{代號:收盤}, pv:{代號:前一日收盤}}；類股代號（BRK.B／BRK-B）兩種寫法都查得到
 function usAuto(file){if(!file||!file.px||!file.d)return null;const px={},pv={};for(const k in file.px){px[k]=file.px[k];if(k.includes('.'))px[k.replace(/\./g,'-')]=file.px[k]}
