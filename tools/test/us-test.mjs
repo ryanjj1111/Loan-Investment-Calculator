@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usTxUndo,usRealized,usNyDay};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -120,4 +120,34 @@ eq(E.usPastePx({AAA:131,ZZZ:9.5},{AAA:130},true),{AAA:131,ZZZ:9.5},'截圖現價
 eq(E.usPastePx({AAA:131},null,false),{AAA:131},'截圖現價：讀不到自動價格檔時照帶');
 eq(E.usPasteApply(null,{account:'新帳戶',items:[{code:'GGG',qty:3,cost:30},{code:'',qty:1},{code:'HHH'}]},false).bad,['有一筆沒有代號','HHH 沒有股數'],'貼上：缺代號、缺股數會列出來');
 ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
+// ---- 3) 記買進／賣出（虛構數字）
+{const A0=US.accts[0],snap=JSON.stringify(US);
+ const S1=E.usTxApply(A0,{k:'s',n:'aaa',q:4,px:130,fee:0.05,cash:1});
+ eq([S1.items.find(x=>x.n=='AAA'),S1.cash,S1.rec.amtC,S1.rec.procC,S1.rec.costC,S1.rec.pnlC],[{n:'AAA',q:6,c0:600},1754.51,52000,51995,40000,11995],'賣出：照均價扣成本、實拿扣手續費、錢進現金、已實現損益');
+ const S2=E.usTxApply(A0,{k:'s',n:'AAA',q:4,px:130,cost:350,cash:0});
+ eq([S2.items.find(x=>x.n=='AAA').c0,S2.cash,S2.rec.pnlC],[650,1234.56,17000],'賣出：填券商的成本就用它；不勾現金時現金不動');
+ const S3=E.usTxApply(A0,{k:'s',n:'BBB',q:2.5,px:200,cash:1});
+ eq([S3.items.map(x=>x.n),S3.rec.costC,S3.rec.pnlC],[['AAA','CCC'],50025,-25],'賣光：這一檔移除、成本全部扣掉、虧損是負的');
+ const S4=E.usTxApply(A0,{k:'s',n:'CCC',q:1,px:50,cash:1});
+ eq([S4.items.find(x=>x.n=='CCC'),S4.rec.costC,S4.rec.pnlC],[{n:'CCC',q:2,c0:null},null,null],'賣出沒填成本的：股數照扣、損益算不出（null）');
+ eq([E.usTxApply(A0,{k:'s',n:'AAA',q:11,px:1}).err,E.usTxApply(A0,{k:'s',n:'ZZZ',q:1,px:1}).err,E.usTxApply(A0,{k:'s',n:'AAA',q:1,px:0}).err,E.usTxApply(A0,{k:'s',n:'AAA',q:1,px:1,cost:2000}).err],
+  ['這個帳戶只有 10 股 AAA','這個帳戶沒有 ZZZ','成交價要大於 0','賣出部分的成本超過這一檔剩下的成本（1000.00）'],'賣出：股數超過、沒有這一檔、價格 0、成本超過都擋下');
+ const B1=E.usTxApply(A0,{k:'b',n:'AAA',q:2,px:125,fee:1,cash:1});
+ eq([B1.items.find(x=>x.n=='AAA'),B1.cash,B1.rec.costC,B1.rec.pnlC],[{n:'AAA',q:12,c0:1251},983.56,25100,null],'買進：股數、成本加上去（含手續費），現金扣掉');
+ const B2=E.usTxApply(US.accts[1],{k:'b',n:'NEW',q:1.5,px:10,cash:0});
+ eq([B2.items.find(x=>x.n=='NEW'),B2.cash],[{n:'NEW',q:1.5,c0:15},null],'買進新的一檔：新增，現金沒填的帳戶不勾就不動');
+ eq(E.usTxApply(US.accts[2],{k:'b',n:'EEE',q:1,px:10,cash:1}).err,'這個帳戶的美元現金不夠；錢不是從帳戶現金出的就取消勾選','買進：現金不夠時擋下');
+ eq(E.usTxApply(US.accts[1],{k:'b',n:'AAA',q:1,px:10,cash:0}).items.find(x=>x.n=='AAA').c0,null,'買進原本沒填成本的：成本維持沒填');
+ // 還原：記一筆再刪掉，回到原來的部位
+ for(const [m,A,t] of [['賣一部分',A0,{k:'s',n:'AAA',q:4,px:130,fee:0.05,cash:1}],['賣光',A0,{k:'s',n:'BBB',q:2.5,px:200,cash:1}],['賣沒填成本的',A0,{k:'s',n:'CCC',q:1,px:50,cash:0}],['買進',A0,{k:'b',n:'AAA',q:2,px:125,fee:1,cash:1}],['買新的',US.accts[1],{k:'b',n:'NEW',q:1.5,px:10,cash:0}],['現金沒填的帳戶賣出加現金',US.accts[1],{k:'s',n:'DDD',q:2,px:150,cash:1}]]){
+  const r=E.usTxApply(A,t),u=E.usTxUndo({items:r.items,cash:r.cash},r.rec),key=L=>JSON.stringify(E.usClean(L).sort((a,b)=>a.n<b.n?-1:1));
+  ok(key(u.items)==key(A.items)&&u.cash===A.cash,'刪除並還原（'+m+'）：回到原來的股數、成本、現金')}
+ eq(E.usTxUndo({items:[{n:'AAA',q:1,c0:100}],cash:0},{k:'b',n:'AAA',q:2,costC:200,procC:200,cash:0}).err,'帳戶裡的 AAA 已經不到 2 股，還原不了','還原買進：之後股數變少就擋下（改用只刪紀錄）');
+ eq(E.usTxUndo({items:[],cash:10},{k:'s',n:'AAA',q:1,costC:100,procC:5000,cash:1}).err,'帳戶現金已經比賣得的錢少，還原不了','還原賣出：現金不夠倒回就擋下');
+ const tx=[{k:'s',d:'2026-12-18',n:'AAA',q:4,procC:51995,pnlC:11995,fx:32},{k:'b',d:'2026-12-10',n:'AAA',q:2,procC:25100,pnlC:null},{k:'s',d:'2026-03-01',n:'BBB',q:1,procC:100,pnlC:-25,fx:30},{k:'s',d:'2025-05-01',n:'AAA',q:1,procC:1,pnlC:500,fx:30},{k:'s',d:'2026-06-01',n:'CCC',q:1,procC:5000,pnlC:null}];
+ const G=E.usRealized(tx,'2026');
+ eq([G.n,G.pnlC,G.procC,G.noCost,G.twd,G.by.map(m=>m.n+':'+m.pnlC)],[3,11970,57095,1,3831,['AAA:11995','BBB:-25']],'已實現損益：只算當年的賣出、買進不算、沒成本的另外數、新台幣用每筆當時匯率');
+ eq(E.usRealized(tx,'').pnlC,12470,'已實現損益：全部年度');
+ eq([E.usNyDay(new Date('2026-12-18T16:56:00Z')),E.usNyDay(new Date('2026-12-19T04:30:00Z')),E.usNyDay(new Date('2026-07-01T03:59:00Z'))],['2026-12-18','2026-12-18','2026-06-30'],'成交日用美東日期（台灣週六凌晨＝美東週五）');
+ ok(JSON.stringify(US)===snap,'記買賣的計算不會改到原本的帳戶')}
 console.log(`\n${n-bad}／${n} 通過`);process.exit(bad?1:0);
