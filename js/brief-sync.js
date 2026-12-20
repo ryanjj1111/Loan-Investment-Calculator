@@ -32,6 +32,7 @@ function bsBuild(S,nm){nm=nm||(()=>'');const H=bsHold(S,nm),held=new Set(H.tw.ma
  for(const id of sids){if(id==ST_U){L.push('### U 不歸類','','- 不屬於任何策略：只看停損價與重新評估日，沒有策略的停利、理由失效規則。','');continue}
   const st=stStrat(S,id);if(!st){L.push(`### ${id||'未指定策略'}`,'','- （策略庫裡找不到這個策略）','');continue}
   L.push(`### ${st.id} ${st.name||''}（v${st.ver||1}）`,'');if(st.logic)L.push(`- 邏輯：${String(st.logic).trim()}`);
+  {const P=[];if(num(st.stopPct))P.push(`預設停損 ${num(st.stopPct)}%`);if(num(st.sizeStop))P.push(`算股數的停損距離 ${num(st.sizeStop)}%`);if(num(st.sysStop))P.push(`系統性下跌停損 均價 −${num(st.sysStop)}%`);if(num(st.riskPct))P.push(`每筆風險 ${num(st.riskPct)}%`);if(P.length)L.push(`- 參數：${P.join('｜')}`)}
   const ex=String(st.exit||'').split('\n').map(s=>s.trim()).filter(Boolean);if(ex.length){L.push('- 何時賣：');for(const x of ex)L.push('  '+(/^\d+[.、]/.test(x)?x:'- '+x))}L.push('')}
  L.push('## 各檔','');
  for(const T of TH)bsThLines(S,T,nm,L,1);
@@ -56,9 +57,10 @@ function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.si
 // 啟用中策略的規則（給每週候選篩選用）：只有規則文字，沒有個人金額
 function bsStrat(S){const L=['## 啟用中的策略',''],SL=(S.strategies||[]).filter(s=>+s.on).sort((a,b)=>a.id<b.id?-1:1),ln=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
  for(const st of SL){L.push(`### ${st.id} ${st.name||''}（v${st.ver||1}${st.term?`｜${st.term}期`:''}）`,'');if(st.logic)L.push(`- 邏輯：${String(st.logic).trim()}`);
+  {const P=[];if(num(st.stopPct))P.push(`預設停損 ${num(st.stopPct)}%`);if(num(st.sizeStop))P.push(`算股數的停損距離 ${num(st.sizeStop)}%`);if(num(st.sysStop))P.push(`系統性下跌停損 均價 −${num(st.sysStop)}%`);if(num(st.riskPct))P.push(`每筆風險 ${num(st.riskPct)}%`);if(P.length)L.push(`- 參數：${P.join('｜')}`)}
   for(const[k,lb]of[['screen','選什麼'],['entry','何時買'],['exit','何時賣']]){const X=ln(st[k]);if(!X.length)continue;L.push(`- ${lb}：`);for(const x of X)L.push('  '+(/^\d+[.、]/.test(x)?x:'- '+x))}L.push('')}
  if(!SL.length)L.push('（沒有啟用中的策略）','');return L.join('\n')}
-function bsSgMd(body,at){return`# 策略規則（每週候選篩選用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 的策略頁改，不要直接改這個檔。\n> 只有規則文字，不放個人金額。〔基〕〔技〕〔籌〕〔盤〕是資料類型；（股票屬性）（前瞻資料）（主題指標）是要另外查的資料。\n\n${body}`}
+function bsSgMd(body,at){return`# 策略規則（每週候選篩選用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 的策略頁改，不要直接改這個檔。\n> 只有規則文字，不放個人金額。〔基〕〔技〕〔籌〕〔盤〕是資料類型；（股票屬性）（前瞻資料）（主題指標）是要另外查的資料。\n> 格式 v2（2026-12-20）：每個策略多一行「參數」（預設停損、算股數的停損距離、系統性下跌停損、每筆風險）。\n\n${body}`}
 function bsMd(body,at){return`# 台股持股論點摘要（盤前判斷用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 裡改論點，不要直接改這個檔，改了下次會被蓋掉。\n> 只放判斷需要的文字與價位，不放股數、成本、金額。\n\n${body}`}
 function bsHash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
 
@@ -66,6 +68,8 @@ function bsHash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0
 function bsCfg(){try{return JSON.parse(ls(BS_KEY)||'{}')||{}}catch(e){return{}}}
 function bsPut(o){ls(BS_KEY,JSON.stringify(Object.assign(bsCfg(),o)))}
 const bsOn=()=>{const c=bsCfg();return!!(c.on&&c.tok&&c.repo)};
+// 有連私人 repo（填了 repo 和金鑰，不管有沒有打開自動上傳）：週報候選、影子帳本這些讀私人 repo 的功能才出現（2026-12-20）
+const prvOn=()=>{const c=bsCfg();return!!(c.tok&&c.repo)};
 
 // ---- 3) 上傳（GitHub contents API）
 const b64=s=>{const u=new TextEncoder().encode(s);let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(b)};
@@ -106,23 +110,24 @@ function bsExpPut(o,newTok,val){const c=bsCfg();o.exp=val||'';if(newTok&&!bsExpT
 function bsExpDays(){const c=bsCfg();if(!c.tok||!c.exp)return null;return Math.round((Date.parse(c.exp)-Date.parse(TODAY))/864e5)}
 function tokWarn(){const c=bsCfg();if(!c.tok)return'';const d=bsExpDays();
  if(d==null)return'';   // 沒填到期日：不提醒（選填）
- if(d<0)return`<div class=bad style="margin:4px 0">🔑 GitHub 金鑰已在 ${esc(c.exp)} 過期：晨報同步和雲端備份都停了。到 GitHub 產生新金鑰，貼到「📡 晨報同步」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;
- if(d<=BS_EXPW)return`<div class=wn style="margin:4px 0">🔑 GitHub 金鑰 ${d} 天後到期（${esc(c.exp)}）：到期後晨報同步和雲端備份都會停。先到 GitHub 產生新金鑰，貼到「📡 晨報同步」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;return''}
+ if(d<0)return`<div class=bad style="margin:4px 0">🔑 GitHub 金鑰已在 ${esc(c.exp)} 過期：私人 repo 的自動上傳和雲端備份都停了。到 GitHub 產生新金鑰，貼到「🔗 連接私人 repo」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;
+ if(d<=BS_EXPW)return`<div class=wn style="margin:4px 0">🔑 GitHub 金鑰 ${d} 天後到期（${esc(c.exp)}）：到期後私人 repo 的自動上傳和雲端備份都會停。先到 GitHub 產生新金鑰，貼到「🔗 連接私人 repo」<button class=lk onclick="bsOpen()">更新 ›</button></div>`;return''}
 // 資產頁「📅 明天要做的事」最上面：上傳失敗、或論點改了但還沒傳上去超過 3 天，才顯示
 function bsWarn(){if(!bsOn())return'';const c=bsCfg(),R=bsBuild(S,nameOf),pend=bsHash(R.body+R.hold+R.strat)!==c.hash,ok=c.ok?Date.parse(c.ok):0;
- if(c.err&&pend)return`<div class=wn style="margin:4px 0">📡 晨報同步失敗：${esc(c.err)} <button class=lk onclick="bsOpen()">設定 ›</button></div>`;
+ if(c.err&&pend)return`<div class=wn style="margin:4px 0">🔗 私人 repo 上傳失敗：${esc(c.err)} <button class=lk onclick="bsOpen()">設定 ›</button></div>`;
  if(pend&&ok&&Date.now()-ok>BS_STALE*864e5)return`<div class=wn style="margin:4px 0">📡 論點改了，但已經 ${Math.floor((Date.now()-ok)/864e5)} 天沒有傳到晨報 repo <button class=lk onclick="bsRun(true)">立即上傳</button></div>`;return''}
 function bsStat(){const c=bsCfg(),t=x=>x?new Date(x).toLocaleString('zh-TW',{hour12:false}):'—';
  if(!bsOn())return'<span class=h>還沒啟用</span>';
  return`${c.err?`<span class=wn>上次失敗（${t(c.errAt)}）：${esc(c.err)}</span><br>`:''}<span class=${c.ok?'ok':'h'}>最後成功：${t(c.ok)}${c.ok?`｜${c.n||0} 檔論點`:''}</span>${(c.noPl||[]).length?`<br><span class=h>還沒寫支柱：${esc(c.noPl.join('、'))}</span>`:''}${(c.noPe||[]).length?`<br><span class=h>還沒寫同業：${esc(c.noPe.join('、'))}</span>`:''}`}
-function bsPaint(){const e=$('bsSt');if(e)e.innerHTML=bsStat();const b=$('bsBtn');if(b){const c=bsCfg();b.textContent=bsOn()?(c.err?'📡 晨報同步 ⚠️':'📡 晨報同步 ✓'):'📡 晨報同步'}}
-window.bsOpen=()=>{const c=bsCfg();asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>📡 晨報同步</b></div>
- <div class=h>論點、支柱、持股清單改了之後，App 會自動上傳到你的私人 repo，Telegram 晨報與每天的盤前判斷都讀這份。只上傳論點文字、停損／目標價和持股代號；<b>不上傳股數、成本、金額</b>。</div>
- <label class=ck style="margin-top:8px"><input type=checkbox id=bsOn ${c.on?'checked':''}>自動上傳</label>
- <label>私人 repo（帳號/名稱）<input id=bsRepo value="${esc(c.repo||'')}" placeholder="例如 yourname/us-stock-agent" autocomplete=off></label>
+function bsPaint(){const e=$('bsSt');if(e)e.innerHTML=bsStat();const b=$('bsBtn');if(b){const c=bsCfg();b.textContent=c.tok&&c.repo?(c.err&&bsOn()?'🔗 私人 repo ⚠️':'🔗 私人 repo ✓'):'🔗 連接私人 repo'}if(document.body)document.body.classList.toggle('prv-on',prvOn())}
+window.bsOpen=()=>{const c=bsCfg();asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>🔗 連接私人 repo</b></div>
+ <div class=h>填你自己的私人 repo 和 GitHub 金鑰。雲端備份和幾個進階功能（例如週報候選、影子帳本）會讀寫這個 repo；沒連的話這些功能不會出現。</div>
+ <label class=ck style="margin-top:8px"><input type=checkbox id=bsOn ${c.on?'checked':''}>自動上傳論點、持股清單和策略規則</label>
+ <div class=h>打開後，論點、支柱、持股清單、策略規則改了就自動上傳到這個 repo，給你自己的自動化流程用。只上傳文字、停損／目標價和代號；<b>不上傳股數、成本、金額</b>。</div>
+ <label>私人 repo（帳號/名稱）<input id=bsRepo value="${esc(c.repo||'')}" placeholder="例如 yourname/my-private-repo" autocomplete=off></label>
  <label>GitHub 金鑰（fine-grained token）<input id=bsTok type=password value="${c.tok?'••••••••':''}" placeholder="github_pat_…" autocomplete=off></label>
  ${bsExpIn('bsExp')}
- <div class=h>金鑰只存在這個瀏覽器，不在設定檔裡，匯出備份也不會帶出去；換手機或電腦要重新貼一次。${tipI('到 GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token：Repository access 選 Only select repositories，只選晨報用的私人 repo；Permissions 只開 Contents：Read and write（不要開 Workflows）；Expiration 建議 90 天，到期日填在上面，App 到期前會提醒；到期後再產生一個貼上。這把金鑰能改那個 repo 裡的所有檔案（GitHub 沒辦法限制到單一檔案），所以只貼在自己的裝置上。','GitHub 金鑰')}</div>
+ <div class=h>金鑰只存在這個瀏覽器，不在設定檔裡，匯出備份也不會帶出去；換手機或電腦要重新貼一次。${tipI('到 GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token：Repository access 選 Only select repositories，只選這個私人 repo；Permissions 只開 Contents：Read and write（不要開 Workflows）；Expiration 建議 90 天，到期日填在上面，App 到期前會提醒；到期後再產生一個貼上。這把金鑰能改那個 repo 裡的所有檔案（GitHub 沒辦法限制到單一檔案），所以只貼在自己的裝置上。','GitHub 金鑰')}</div>
  <div class=asbtn style="margin-top:8px"><button class=pri onclick="bsSave()">儲存並上傳</button><button onclick="bsPrev()">預覽要上傳的內容</button>${c.tok?'<button onclick="bsForget()">清除金鑰</button>':''}</div>
  <div id=bsSt style="margin-top:8px">${bsStat()}</div><pre id=bsPv style="display:none;white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto;background:var(--soft);padding:6px;border-radius:6px"></pre>`)};
 window.bsSave=()=>{const t=$('bsTok').value.trim(),repo=$('bsRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,'');

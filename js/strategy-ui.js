@@ -69,7 +69,7 @@ function stThCard(T){const i=stTi(T.id),c=cU(T.code),st=stStrat(S,T.sid),sopt=[[
  ${stCondBox(T,st)}
  <label>補充一句為什麼買（選填）${stTxt(`theses.${i}.why`,T.why,'勾選的條件之外，還想補充的理由',2)}</label>
  <label>什麼情況代表我錯了${stTxt(`theses.${i}.wrongIf`,T.wrongIf,st?'預設帶入策略的「理由失效」規則':'例如：連續兩個月營收年減、法人下修 EPS')}</label>
- <div class=sub>支柱（盤前判斷用，2～3 個）${tipI('這筆投資要成立，哪 2～3 件事必須是真的；每件事寫一個「可以檢查的標準」。每天的盤前判斷會逐一對照新消息，告訴你哪根支柱被加分或扣分。會自動上傳到晨報用的私人 repo（「📡 晨報同步」）。','支柱')}</div>
+ <div class=sub>支柱（2～3 個）${tipI('這筆投資要成立，哪 2～3 件事必須是真的；每件事寫一個「可以檢查的標準」，之後有新消息時逐一對照，看哪根支柱被加分或扣分。有連私人 repo 並打開自動上傳時，也會上傳到那個 repo。','支柱')}</div>
  ${[0,1,2].map(j=>{const P=(T.pillars||[])[j]||{};return`<div class=g><label>支柱 ${j+1}<input data-pl="${T.id}|${j}|t" value="${esc(P.t||'')}" placeholder="${j?'':'例如：AI 伺服器電源需求續強'}" autocomplete=off></label><label>怎麼檢查<input data-pl="${T.id}|${j}|chk" value="${esc(P.chk||'')}" placeholder="${j?'':'例如：資料中心營收占比不降、月營收年增 > 20%'}" autocomplete=off></label></div>`}).join('')}
  <label>同業（比價用，最多 5 個）${tipI('和這檔做估值、毛利、成長比較的公司：台股代號或美股代號，用逗號或空白分隔（例如 2301, VRT, ETN）。每月的週六回顧會用它寫「估值與同業」。會自動上傳到晨報用的私人 repo。','同業')}<input data-peer="${T.id}" value="${esc((T.peers||[]).join(', '))}" placeholder="例如：2301, VRT, ETN" autocomplete=off></label>${(T.peers||[]).length?`<div class=h>${(T.peers||[]).map(c=>esc(c+(nameOf(c)?' '+nameOf(c):''))).join('、')}</div>`:''}
  <details class=more><summary class=h>更多欄位（建立日、預計期間、目標估值、分批計畫${hasIni?'、期初持股':''}）</summary>

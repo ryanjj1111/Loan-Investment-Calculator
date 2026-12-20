@@ -62,7 +62,7 @@ function evCard(c,st){const r=evCheck(c,st),b=evBuy(c,st),ic={ok:'✅',wait:'⏳
   ${by}<details><summary>完整條件（${esc(st.id)}）</summary>${grp}</details><div class=asbtn>${go}<button onclick="evAsk('${c}')">🤖 ${EV_ASK[r.v]}</button>${typeof wlBtn=='function'?wlBtn(c,st.id):''}</div>${r.v!='ok'?`<div class=h>策略還在測試；判斷不是 ✅ 也可以問 AI。AI 回覆後建立的論點會標「規則外觀察」，績效另外算。</div>`:''}<div id="evAi_${c}"></div></div>`}
 function evRender(){const L=evOn(),c0=EV.codes[0];let h=`<div class=ovh><button onclick="asClose()">✕</button><div><b>🔍 評估</b></div></div>
  <div class=h>App 先用策略規則判斷；判斷不了的再問 AI。不建論點、不記交易。</div>
- <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button><button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button>${typeof wkHtml=='function'?`<button class="${EV.mode=='wk'?'pri':''}" onclick="evSet('mode','wk')">📰 週報候選</button>`:''}</div>`;
+ <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button><button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button>${typeof wkHtml=='function'&&typeof prvOn=='function'&&prvOn()?`<button class="${EV.mode=='wk'?'pri':''}" onclick="evSet('mode','wk')">📰 週報候選</button>`:''}</div>`;
  if(!evOn().length){asOvOpen(h+stEmptyHtml());return}
  if(typeof wlHtml=='function'&&(EV.mode=='strat'||EV.mode=='stock'&&!EV.codes.length))h+=wlHtml();
  if(EV.mode=='stock'){h+=evCodeIn();

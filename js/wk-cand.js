@@ -43,7 +43,7 @@ function wkRow(x,o){const b=WK.R&&WK.R[x.c],T=typeof asThesisOf=='function'?asTh
   <button onclick="evOpen({codes:['${x.c}'],sid:'${sid}',mode:'stock',src0:'weekly'})">🔍 看條件</button>${sid&&!T?(inW?'<span class=h>👀 觀察中</span>':`<button onclick="wkWatch('${x.c}','${sid}')">👀 加入觀察</button>`):''}</div>`}
 const wkOrd=x=>{const b=WK.R&&WK.R[x.c];return b?b.o*1000+b.n:9999};
 function wkHtml(){const o=wkData(),c=bsCfg();
- if(!c.tok||!c.repo)return`<div class=h style="margin-top:8px">週報候選存在你的私人 repo。先在頁面最下方「📡 晨報同步」填 repo 和 GitHub 金鑰（不用打開自動上傳）。</div>`;
+ if(!c.tok||!c.repo)return`<div class=h style="margin-top:8px">週報候選存在你的私人 repo。先在頁面最下方「🔗 連接私人 repo」填 repo 和 GitHub 金鑰（不用打開自動上傳）。</div>`;
  if(!o){if(!WK.busy&&!WK.err)setTimeout(()=>wkLoad(1),0);return`<div class=h style="margin-top:8px">${WK.err?`<span class=wn>${esc(WK.err)}</span> <button class=lk onclick="wkLoad(1)">重試</button>`:'讀取週報候選…'}</div>`}
  if(!WK.busy&&Date.now()-Date.parse(o.at||0)>6*36e5)setTimeout(()=>wkLoad(0),0);
  wkCalc(o);const P=o.all.filter(x=>o.pick.includes(x.c)).sort((a,b)=>wkOrd(a)-wkOrd(b)),Q=o.all.filter(x=>!o.pick.includes(x.c)).sort((a,b)=>wkOrd(a)-wkOrd(b));

@@ -109,10 +109,10 @@ function cbPaint(t){const e=$('cbSt');if(e)e.innerHTML=t?`<span class=h>${t}</sp
 window.cbOpen=()=>{const c=cbCfg(),b=typeof bsCfg=='function'?bsCfg():{},hasK=!!c.k;
  asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>☁️ 雲端備份</b></div>
  <div class=h>整份資料用<b>只有你知道的密碼</b>加密，存到你自己的私人 repo（repo 裡只有亂碼）。內容有變就自動備份，不用再手動匯出；換手機時填 repo、金鑰、密碼，按「從雲端還原」。</div>
- <label>私人 repo（帳號/名稱）<input id=cbRepo value="${esc(b.repo||'')}" placeholder="例如 yourname/us-stock-agent" autocomplete=off></label>
+ <label>私人 repo（帳號/名稱）<input id=cbRepo value="${esc(b.repo||'')}" placeholder="例如 yourname/my-private-repo" autocomplete=off></label>
  <label>GitHub 金鑰（fine-grained token）<input id=cbTok type=password value="${b.tok?'••••••••':''}" placeholder="github_pat_…" autocomplete=off></label>
  ${typeof bsExpIn=='function'?bsExpIn('cbExp'):''}
- <div class=h>和「📡 晨報同步」共用同一個 repo 與金鑰，在這裡改兩邊都會改。${tipI('金鑰的權限和晨報同步一樣：Repository access 只選這個私人 repo，Permissions 只開 Contents：Read and write。備份檔存在 repo 的 app-backup 分支（backup/settings.enc.json），不動 main，也不會觸發排程。','GitHub 金鑰')}</div>
+ <div class=h>和「🔗 連接私人 repo」共用同一個 repo 與金鑰，在這裡改兩邊都會改。${tipI('金鑰的權限和「連接私人 repo」一樣：Repository access 只選這個私人 repo，Permissions 只開 Contents：Read and write。備份檔存在 repo 的 app-backup 分支（backup/settings.enc.json），不動 main，也不會觸發排程。','GitHub 金鑰')}</div>
  ${hasK?`<label class=ck style="margin-top:8px"><input type=checkbox id=cbAuto ${c.on?'checked':''} onchange="cbAutoSet(this.checked)">自動備份</label>`:`<label>備份密碼（至少 8 個字）<input id=cbPw type=password autocomplete=new-password></label>
  <label>再輸入一次<input id=cbPw2 type=password autocomplete=new-password></label>
  <div class=h><b class=wn>密碼忘了就打不開雲端備份</b>，請記在密碼管理工具；「⬇️ 匯出設定檔」還是可以用。換手機還原時用同一個密碼。</div>`}
