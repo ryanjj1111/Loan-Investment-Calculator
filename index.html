@@ -376,6 +376,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 照規則＝訊號日收盤賣出的報酬（相對策略均價）；不照做＝現價（已賣出的用賣出價）的報酬。
 停損每天都要重新確認：同一檔、同一條規則連續的不照做合併成一筆，訊號日取第一天。
 這是檢討用的對照，不改任何判斷。">ⓘ</span><div class="w"><table id="stSkipT" class="stt"></table></div></div></div>
+<div id="st_sh" style="display:none"></div>
 </div>
 
 <div class="p"><div style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="expMenu()">⬇️ 匯出設定檔</button><label style="flex-direction:row;align-items:center;gap:4px;font-size:13px;border:1px solid var(--line2);border-radius:6px;padding:4px 8px;background:var(--soft2);cursor:pointer">⬆️ 匯入 JSON<input type="file" accept=".json,application/json" onchange="imp(this)" style="display:none"></label><button onclick="showGd()">📖 使用說明</button><button onclick="resetD()">↺ 重置</button><button class="pro" onclick="msOpen()">🗓️ 月結</button><button class="pro" id="usAddB" onclick="usStart()">🇺🇸 ＋新增美股帳戶</button><button id="bsBtn" onclick="bsOpen()">🔗 連接私人 repo</button><button id="cbBtn" onclick="cbOpen()">☁️ 雲端備份</button></div>
@@ -448,6 +449,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>↕ 調整順序</b>：台股持股、美股持股的「排序」選「自訂」，再按「↕ 調整順序」，每一列會出現 ↑↓，調完按「✓ 完成」。美股的帳戶也可以這樣排。只影響畫面排列。</li>
 <li><b>🤖 財報季檢查</b>（2026-11-15）：財報或月營收公布後，「🧭 策略」的提醒最上面有「🤖 財報季檢查」。它把所有待檢查的論點（買進理由、什麼情況代表錯了、出場條件今天的判斷）一次整理給 AI；把回覆貼回來後，每一檔旁邊會顯示「🤖 仍成立／有疑慮／查不到」和來源。<b>AI 不會替你按</b>：你看過再按「仍成立」或「有疑慮」。出場規則沒有觸發、AI 也沒有疑慮的會收成一行，可以整批標「仍成立」；有 🔴 或 AI 有疑慮的排在最上面。已經過期的財報日期提醒另外收成一行。</li>
 <li><b>👀 觀察名單</b>（2026-11-15）：在「🔍 評估」評估一檔股票，或用「從策略找股票」找到想追蹤的，按「👀 加入觀察」。名單在「🔍 評估」最上面，每天用同一套策略規則重新判斷，依「可以買 → 還差幾項 → 不買」排序，並顯示加入後的漲跌。條件都符合時「今日」會提醒。它只是追蹤清單：不是論點、不算策略績效、最多 30 檔。「從策略找股票」超過 40 檔時可以「顯示全部」。</li>
+<li class=prv><b>🧪 影子帳本</b>（2026-12-20，策略頁的分頁；有連私人 repo 才出現）：私人 repo 每天晚上照策略規則假裝買賣全名單（不是你的交易），這裡顯示每個策略的燈號、平倉筆數、勝率、平均報酬、比名單平均、相對 0050，點策略看每一筆的進出場和理由。「正式」是 2026-12-21 起，「回放」是用現行策略重跑 11 月起的資料、只當參考。燈號：⚪ 平倉不到 30 筆、🟢 正常、🟡 有單筆虧損超過門檻、🔴 比回測差而且不像運氣。要不要改策略照私人 repo 的改版流程。</li>
 <li class=prv><b>📰 週報候選</b>（2026-12-02）：「🔍 評估」第三個按鈕。讀你私人 repo 裡財報情報週報的候選清單（repo 和金鑰沿用「🔗 連接私人 repo」），全部候選都列出來，週報挑的排在前面並附一句理由。每檔用你全部的策略跑一遍：符合就標「✅ 符合 S0x」，只差資料標「⏳」，不符合就標「最接近 S0x，差 N 項」和差的項目。策略還在驗證，所以不符合的也不排除：想追蹤就「👀 加入觀察」（來源記成週報），之後在觀察名單「📋 轉成規劃中」，判斷不是 ✅ 的會標「規則外觀察」，績效另外算，季復盤可以和策略來源的部位比較。</li>
 <li><b>🗓️ 月結</b>（2026-11-15）：每月 11 日起「今日」會出現月結卡（頁面最下方也有「🗓️ 月結」）。一條流程逐步打勾：台股股數對帳 → 交割帳戶現金 → 配息與配股（自動找出持有期間有除權息、但還沒記的）→ 營收財報與前瞻資料 → 美股核對 → 結算 → 月底復盤 → 匯出備份。App 看得出來的步驟會自己打勾；中途離開可以回來接著做。進度只記在這台裝置。<b>每股配息自動帶入</b>（2026-11-30）：配息那一步按「記一筆」，每股配息照證交所、櫃買中心公告的息值帶好，記之前和券商入帳通知對一下。<b>季末（3、6、9、12 月）</b>的「月底復盤」那一步多了「📋 不照做對照」和「🤖 策略檢討」，季復盤從這裡開始；策略規則只在這時候改。</li>
 <li><b>備份</b>（2026-11-15）：每天第一次開啟會自動存一份還原點；匯出選單多了「📤 分享到雲端硬碟」（手機可以直接存到雲端硬碟）；儲存結算後會直接跳出匯出選單。</li>
@@ -560,38 +562,39 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261220a"></script>
-<script src="data/stocks.js?v=20261220a"></script>
-<script src="js/theme.js?v=20261220a"></script>
-<script src="js/icons.js?v=20261220a"></script>
-<script src="js/tip.js?v=20261220a"></script>
-<script src="js/engine.js?v=20261220a"></script>
-<script src="js/ui.js?v=20261220a"></script>
-<script src="js/strategy-engine.js?v=20261220a"></script>
-<script src="js/thlog.js?v=20261220a"></script>
-<script src="js/asset-engine.js?v=20261220a"></script>
-<script src="js/us-engine.js?v=20261220a"></script>
-<script src="js/fut-engine.js?v=20261220a"></script>
-<script src="js/prices.js?v=20261220a"></script>
-<script src="js/check.js?v=20261220a"></script>
-<script src="js/outlook.js?v=20261220a"></script>
-<script src="js/strategy-ui.js?v=20261220a"></script>
-<script src="js/order.js?v=20261220a"></script>
-<script src="js/asset-ui.js?v=20261220a"></script>
-<script src="js/us-ui.js?v=20261220a"></script>
-<script src="js/fut-ui.js?v=20261220a"></script>
-<script src="js/fut-ai.js?v=20261220a"></script>
-<script src="js/eval.js?v=20261220a"></script>
-<script src="js/ai-import.js?v=20261220a"></script>
-<script src="js/ai-ask.js?v=20261220a"></script>
-<script src="js/back.js?v=20261220a"></script>
-<script src="js/watch.js?v=20261220a"></script>
-<script src="js/season.js?v=20261220a"></script>
-<script src="js/month.js?v=20261220a"></script>
-<script src="js/brief-sync.js?v=20261220a"></script>
-<script src="js/cloud.js?v=20261220a"></script>
-<script src="js/wk-cand.js?v=20261220a"></script>
-<script src="js/scen.js?v=20261220a"></script>
-<script src="js/pie.js?v=20261220a"></script>
-<script src="js/main.js?v=20261220a"></script>
+<script src="data/etf-ref.js?v=20261220b"></script>
+<script src="data/stocks.js?v=20261220b"></script>
+<script src="js/theme.js?v=20261220b"></script>
+<script src="js/icons.js?v=20261220b"></script>
+<script src="js/tip.js?v=20261220b"></script>
+<script src="js/engine.js?v=20261220b"></script>
+<script src="js/ui.js?v=20261220b"></script>
+<script src="js/strategy-engine.js?v=20261220b"></script>
+<script src="js/thlog.js?v=20261220b"></script>
+<script src="js/asset-engine.js?v=20261220b"></script>
+<script src="js/us-engine.js?v=20261220b"></script>
+<script src="js/fut-engine.js?v=20261220b"></script>
+<script src="js/prices.js?v=20261220b"></script>
+<script src="js/check.js?v=20261220b"></script>
+<script src="js/outlook.js?v=20261220b"></script>
+<script src="js/strategy-ui.js?v=20261220b"></script>
+<script src="js/order.js?v=20261220b"></script>
+<script src="js/asset-ui.js?v=20261220b"></script>
+<script src="js/us-ui.js?v=20261220b"></script>
+<script src="js/fut-ui.js?v=20261220b"></script>
+<script src="js/fut-ai.js?v=20261220b"></script>
+<script src="js/eval.js?v=20261220b"></script>
+<script src="js/ai-import.js?v=20261220b"></script>
+<script src="js/ai-ask.js?v=20261220b"></script>
+<script src="js/back.js?v=20261220b"></script>
+<script src="js/watch.js?v=20261220b"></script>
+<script src="js/season.js?v=20261220b"></script>
+<script src="js/month.js?v=20261220b"></script>
+<script src="js/brief-sync.js?v=20261220b"></script>
+<script src="js/cloud.js?v=20261220b"></script>
+<script src="js/wk-cand.js?v=20261220b"></script>
+<script src="js/shadow-view.js?v=20261220b"></script>
+<script src="js/scen.js?v=20261220b"></script>
+<script src="js/pie.js?v=20261220b"></script>
+<script src="js/main.js?v=20261220b"></script>
 </body></html>

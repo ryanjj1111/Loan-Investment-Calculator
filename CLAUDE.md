@@ -35,7 +35,7 @@ python3 tools/test/us-fetch-test.py
 ```
 
 ## 結構
-- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心）、`asset-*`、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）、`pie.js`（配置圓餅圖：台股、美股「🧩 配置」與總覽「🌐 全資產」共用）、`scen.js`（族群輪動劇本：「📋 問 AI」的評估、買進、復盤每檔多一行劇本提示，讀使用者私人 repo 的劇本檔）、`thlog.js`（論點修改紀錄 `S.thLog` 與永久匯入紀錄 `S.impLog`；AI 匯入、手動改論點都記）、`fut-*`（期貨：權益算進被動與信貸帳戶總值，曝險另外算；沒有 `S.fut` 或 `fut.on` 不是 true 時，所有數字和沒有期貨時相同）。
+- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心）、`asset-*`、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）、`pie.js`（配置圓餅圖：台股、美股「🧩 配置」與總覽「🌐 全資產」共用）、`shadow-view.js`（策略頁「🧪 影子帳本」：讀使用者私人 repo 的影子帳本摘要，有連私人 repo 才出現）、`scen.js`（族群輪動劇本：「📋 問 AI」的評估、買進、復盤每檔多一行劇本提示，讀使用者私人 repo 的劇本檔）、`thlog.js`（論點修改紀錄 `S.thLog` 與永久匯入紀錄 `S.impLog`；AI 匯入、手動改論點都記）、`fut-*`（期貨：權益算進被動與信貸帳戶總值，曝險另外算；沒有 `S.fut` 或 `fut.on` 不是 true 時，所有數字和沒有期貨時相同）。
 - `tools/fetch-*`：抓資料；`.github/workflows/`：排程；`catchup.yml` 補跑過期資料。
 
 ## 畫面慣例

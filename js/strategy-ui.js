@@ -102,8 +102,11 @@ function stLibCard(st){const i=stSi(st.id),n=(S.theses||[]).filter(t=>t.sid==st.
  <details style="margin-top:6px"><summary>版本紀錄（${h.length}）</summary>${h.slice().reverse().map((v,k,a)=>{const prev=a[k+1],d=prev?diff(prev.snap,v.snap):[];return`<div class=hb style="margin-top:4px"><b>v${v.ver}</b>　${esc(v.date)}　${esc(v.reason)}${v.minor?`<span class=h>（小修正 ${v.minor} 次，最後 ${esc(v.mdate||'')}）</span>`:''}${prev?`<div class=h>變更：${d.length?d.map(k=>LB[k]).join('、'):'無'}</div>`:''}<details><summary class=h>這一版的內容</summary><div class=h style="white-space:pre-wrap">${ST_FIELDS.map(k=>LB[k]+'：'+esc(String(v.snap[k]??''))).join('\n')}</div></details></div>`}).join('')}</details>
  <div style="margin-top:8px;text-align:right"><button onclick="stDelSt('${st.id}')" ${n?'disabled title="還有論點屬於這個策略"':''}>刪除策略</button></div></details>`}
 function stBuild(){if(!$('pgST'))return;
- $('stTabs').innerHTML=[['perf','📈 績效'],['lib','📚 策略庫'],['th','📌 論點']].map(([k,l])=>`<button class="${stTab==k?'on':''}" onclick="setStTab('${k}')">${l}</button>`).join('');
- ['th','lib','perf'].forEach(k=>{$('st_'+k).style.display=stTab==k?'':'none'});
+ // 🧪 影子帳本：有連私人 repo 才有這個分頁（shadow-view.js）
+ const shOn=typeof prvOn=='function'&&prvOn()&&typeof shRender=='function'&&!!$('st_sh');if(stTab=='sh'&&!shOn)stTab='perf';
+ $('stTabs').innerHTML=[['perf','📈 績效'],['lib','📚 策略庫'],['th','📌 論點']].concat(shOn?[['sh','🧪 影子帳本']]:[]).map(([k,l])=>`<button class="${stTab==k?'on':''}" onclick="setStTab('${k}')">${l}</button>`).join('');
+ ['th','lib','perf','sh'].forEach(k=>{const e=$('st_'+k);if(e)e.style.display=stTab==k?'':'none'});
+ if(stTab=='sh')shLoad();
  const L=(S.theses||[]).slice().sort((a,b)=>{const o={build:0,hold:1,plan:2,exit:3};return(o[a.status]-o[b.status])||((b.created||'')>(a.created||'')?1:-1)});
  $('stList').innerHTML=L.length?L.map(stThCard).join(''):`<div class=h style="margin:8px 0">還沒有投資論點。先到「📚 策略庫」建立策略，再按「＋新增論點」記下一檔股票的建倉計畫。</div>`;
  $('stChips').innerHTML=[['all','全部']].concat(ST_STATUS).map(([k,l])=>`<button class="${stFilter==k?'on':''}" onclick="stFilter='${k}';stBuild();stCalc()">${l} <span id="stc_${k}"></span></button>`).join('');
