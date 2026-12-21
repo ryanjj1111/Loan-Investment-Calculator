@@ -7,7 +7,7 @@ let src=['js/engine.js','js/strategy-engine.js','js/check.js'].map(f=>fs.readFil
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
 vm.runInContext(src,ctx);const run=c=>vm.runInContext(c,ctx);
-const F=['c','m20','m60','m120','gm','ry','rLag','epsQ','jp','hi250','adj','pe','pb','peHi5','peMed5','pbPct10','pbQ'];
+const F=['c','m20','m60','m120','gm','ry','rLag','epsQ','jp','hi250','adj','pe','pb','peHi5','peMed5','pbPct10','pbQ','m120p'];
 function m(o){return o}
 // 每個案例：條件文字、這檔的資料、前瞻資料、論點（起算日、kn）→ 預期 v（true／false／null）與 pre
 function check(name,text,o,want){
@@ -60,6 +60,11 @@ C.push(check('月營收轉負連 2 個月','月營收年增率轉負連 2 個月
 C.push(check('月營收沒有轉負','月營收年增率轉負連 2 個月',{m:{c:100,ry:[5,3,1,2,1,-3],rLag:0}},{v:false}));
 // 或：任一段成立
 C.push(check('或：EPS 沒到、毛利率成立 → 成立','月營收年增率轉負連 2 個月、法人 EPS 預估下修 > 10%、或毛利率連 2 季下滑',{m:{c:100,gm,ry:[5,3,1,2,1,3],rLag:0},outlook:{'9999':{eps:[e(2027,100,'2026-08-20','FactSet'),e(2027,95,'2026-11-01','FactSet')]}}},{v:true}));
+// 2026-12-21：半年線斜率（m120p＝5 日前的半年線）；之前沒有這個欄位，半年線上彎永遠資料不足
+C.push(check('半年線 5 日內上升 → 上彎成立','半年線上彎',{m:{c:110,m120:100,m120p:98}},{v:true}));
+C.push(check('半年線 5 日內下降 → 上彎不成立','半年線上彎',{m:{c:110,m120:100,m120p:101}},{v:false}));
+C.push(check('沒有 m120p → 資料不足','半年線上彎',{m:{c:110,m120:100}},{v:null}));
+C.push(check('站上半年線且半年線上彎','收盤站上半年線，且半年線上彎',{m:{c:110,m120:100,m120p:98}},{v:true}));
 // 跳動保險：近一年有單日漲跌 > 10.5%、還沒還原 → 和價格有關的條件不判斷；大盤條件、基本面條件照常
 function evalCk(name,text,o,want){ctx.__o=o;run(`for(const k in CKM)delete CKM[k];S={outlook:{},theses:[],strategies:[],trades:[]};CK={f:${JSON.stringify(F)},s:{'9999':${JSON.stringify(F)}.map(k=>__o.m[k]??null)},rM:'2026-10',mkt:{taiex:{c:100,m20:110,m60:120,hi250:130}},ind:{}};__r=ckEval('9999',${JSON.stringify(text)},null);`);
  const r=ctx.__r,v=r?r.v:undefined,ok=v===want.v&&!!(r&&r.jump)===!!want.jump;console.log(`${ok?'✓':'✗'} ${name}${ok?'':`：預期 ${JSON.stringify(want)}，得到 ${JSON.stringify(r)}`}`);return ok}

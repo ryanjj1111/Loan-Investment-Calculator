@@ -35,7 +35,7 @@ const ckMD=d=>d?String(d).slice(5).replace('-','/'):'';
 function ckAsOf(){if(!CK)return'';return`收盤 ${ckMD(CK.d)}${CK.f&&CK.f.includes('adj')?'（價格指標已還原權息）':''}｜法人 ${ckMD(CK.dC)||'—'}｜融資 ${ckMD(CK.dM)||'—'}｜月營收 ${CK.rM||'—'}${CK.bW&&CK.bW.length?'｜大戶 '+ckMD(CK.bW[CK.bW.length-1]):''}`}
 
 // ---------- 條件文字 → 判斷
-const CK_MA={'月線':['m20','m20p',20],'季線':['m60','m60p',60],'半年線':['m120','',120]};
+const CK_MA={'月線':['m20','m20p',20],'季線':['m60','m60p',60],'半年線':['m120','m120p',120]};
 const ckN=s=>String(s||'').replace(/〔[^〕]*〕/g,'').replace(/（[^）]*）|\([^)]*\)/g,'').replace(/\s+/g,'').replace(/，/g,',').replace(/：/g,':').replace(/＞/g,'>').replace(/＜/g,'<').replace(/[≧]|>=/g,'≥').replace(/[≦]|<=/g,'≤').replace(/[～〜]/g,'~').replace(/％/g,'%').replace(/；/g,';').replace(/^第\d+批:/,'').replace(/^[-‧•]/,'').replace(/^符合上面條件,且/,'');
 const f1=x=>x==null?'—':(Math.round(x*10)/10).toLocaleString(),f2=x=>x==null?'—':(+x).toLocaleString(undefined,{maximumFractionDigits:2}),pc=x=>(x>=0?'+':'')+(Math.round(x*10)/10)+'%';
 const ckSum=(a,n)=>a&&a.length>=n&&a.slice(-n).every(x=>x!=null)?a.slice(-n).reduce((s,x)=>s+x,0):null;
