@@ -76,7 +76,7 @@ function usAlerts(us,T,fx,today){const A=[],old=[];
 function usAllView(tw,T,fx,rem){const f=fx?fx.v:null,p=Math.max(0,+tw.p||0),a=Math.max(0,+tw.a||0),c=tw.cash!=null?Math.max(0,+tw.cash):0;
  const us=T&&f?Math.round(T.mvC/100*f):0,uc=T&&f?Math.round(T.cashC/100*f):0,twd=p+a+c,usd=us+uc,tot=twd+usd,pc=v=>tot>0?v/tot*100:0;
  return{tot,twd,usd,noFx:!!(T&&T.valC>0&&!f),cashNull:tw.cash==null,
-  segs:[{k:'p',l:'台股被動',v:p,go:'tw'},{k:'a',l:'台股主動',v:a,go:'tw'},{k:'c',l:'台股現金',v:c,go:'tw'},{k:'us',l:'美股持股',v:us,go:'us'},{k:'uc',l:'美元現金',v:uc,go:'us'}].map(s=>Object.assign(s,{p:pc(s.v)})),
+  segs:[{k:'p',l:'台股'+(typeof acL=='function'?acL('p'):'被動'),v:p,go:'tw'},{k:'a',l:'台股'+(typeof acL=='function'?acL('a'):'主動'),v:a,go:'tw'},{k:'c',l:'台股現金',v:c,go:'tw'},{k:'us',l:'美股持股',v:us,go:'us'},{k:'uc',l:'美元現金',v:uc,go:'us'}].map(s=>Object.assign(s,{p:pc(s.v)})),
   ccy:[{k:'TWD',v:twd,p:pc(twd)},{k:'USD',v:usd,p:pc(usd)}],loan:rem!=null&&rem>0&&tot>0?{rem,p:rem/tot*100}:null}}
 
 // 更新部位時自動寫的變動紀錄（只給人回頭看，不參與計算）

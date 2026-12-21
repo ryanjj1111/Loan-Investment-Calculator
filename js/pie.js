@@ -52,12 +52,13 @@ window.pieGo=(id,k)=>{const D=PIE_D[id];if(!D)return;for(const T of D.tabs)for(c
 // ---------- 台股（🧩 配置）：持股市值；部位加現金
 function pieTwTabs(){if(typeof asRows!='function')return[];const R=asRows(S).filter(r=>r.open&&r.mv>0),CS=asCash(),cash=CS.v!=null?Math.max(0,CS.v*1e4):0;
  const by=f=>{const M={};for(const r of R){const o=f(r);if(!o)continue;const m=M[o.k]||(M[o.k]=Object.assign({v:0},o));m.v+=r.mv}return Object.values(M)};
+ const L_=ac=>typeof acL=='function'?acL(ac):ac=='p'?'被動':'主動',ns=typeof suNS=='function'&&suNS();
  const stock=by(r=>({k:r.c,l:`${r.c} ${nameOf(r.c)}`,goT:'打開個股頁',go:()=>asStock(r.c,r.ac)}));
- const grp=by(r=>{if(r.ac=='p')return{k:'~p',l:'被動 ETF'};const t=stGrpOf(S,r.c)[0];return t=='未分類'?{k:'~u',l:'主動・未分類'}:{k:'t'+t,l:t}}).map(o=>Object.assign(o,{goT:'看持股清單的這一組',go:()=>pieList('tag',o.k)}));
- const st=by(r=>{if(r.ac=='p')return{k:'~p',l:'被動'};const T=asThesisOf(S,r.c),s=T&&stStrat(S,T.sid);return s?{k:s.id,l:`${s.id} ${s.name}`}:{k:'~u',l:T&&T.sid=='U'?'不歸類・未分類':'主動・未分類'}}).map(o=>Object.assign(o,{goT:'看持股清單的這一組',go:()=>pieList('st',o.k)}));
+ const grp=by(r=>{if(r.ac=='p')return{k:'~p',l:L_('p')+' ETF'};const t=stGrpOf(S,r.c)[0];return t=='未分類'?{k:'~u',l:L_('a')+'・未分類'}:{k:'t'+t,l:t}}).map(o=>Object.assign(o,{goT:'看持股清單的這一組',go:()=>pieList('tag',o.k)}));
+ const st=by(r=>{if(r.ac=='p')return{k:'~p',l:L_('p')};const T=asThesisOf(S,r.c),s=T&&stStrat(S,T.sid);return s?{k:s.id,l:`${s.id} ${s.name}`}:{k:'~u',l:T&&T.sid=='U'?'不歸類・未分類':'主動・未分類'}}).map(o=>Object.assign(o,{goT:'看持股清單的這一組',go:()=>pieList('st',o.k)}));
  const sum=ac=>R.filter(r=>r.ac==ac).reduce((a,r)=>a+r.mv,0);
- const acc=[{k:'p',l:'被動',v:sum('p'),goT:'看持股清單的這一組',go:()=>pieList('ac','1')},{k:'a',l:'主動',v:sum('a'),goT:'看持股清單的這一組',go:()=>pieList('ac','2')},{k:'cash',l:'現金',v:cash,gray:1}];
- return[{t:'個股',base:'持股市值',items:stock},{t:'族群',base:'持股市值',items:grp},{t:'部位',base:'帳戶總值',items:acc,note:CS.v==null?'現金還沒填':''},{t:'策略',base:'持股市值',items:st}]}
+ const acc=[{k:'p',l:L_('p'),v:sum('p'),goT:'看持股清單的這一組',go:()=>pieList('ac','1')},{k:'a',l:L_('a'),v:sum('a'),goT:'看持股清單的這一組',go:()=>pieList('ac','2')},{k:'cash',l:'現金',v:cash,gray:1}];
+ return[{t:'個股',base:'持股市值',items:stock},{t:'族群',base:'持股市值',items:grp},{t:typeof suNL=='function'&&suNL()?'類型':'部位',base:'帳戶總值',items:acc,note:CS.v==null?'現金還沒填':''},...(ns?[]:[{t:'策略',base:'持股市值',items:st}])]}
 // 跳到台股持股清單的某一組（分組方式一起切換）
 function pieList(mode,gk){if(asG!=mode)asSetG(mode);if(asFolded('inv'))foldT('inv');setTimeout(()=>{const h=document.querySelector(`#asList .asgh[data-gk="${CSS.escape(gk)}"]`)||$('asInv');if(h)h.scrollIntoView({behavior:'smooth',block:'start'})},50)}
 

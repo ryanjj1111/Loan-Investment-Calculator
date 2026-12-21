@@ -242,7 +242,7 @@ function stFinDue(t){const y=+t.slice(0,4),L=[];for(const Y of [y-1,y]){L.push([
 
 // 提醒清單
 function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='function'&&nameOf(c)?' '+nameOf(c):'');
- if(E.tot>0){for(const c in E.by){const p=E.by[c]/E.tot*100,cap=stCapStock(S,c);if(p>cap)A.push({k:'cap',lv:'wn',t:`${nm(c)} 占主動部位 ${p.toFixed(1)}%，超過個股上限 ${cap}%`+(E.noPx.includes(c)?'（尚未填現價，以成本估算）':'')})}
+ if(E.tot>0&&!(typeof suNS=='function'&&suNS())){for(const c in E.by){const p=E.by[c]/E.tot*100,cap=stCapStock(S,c);if(p>cap)A.push({k:'cap',lv:'wn',t:`${nm(c)} 占主動部位 ${p.toFixed(1)}%，超過個股上限 ${cap}%`+(E.noPx.includes(c)?'（尚未填現價，以成本估算）':'')})}
   for(const g in E.grp){const p=E.grp[g]/E.tot*100,cap=stCapGroup(S,g);if(p>cap)A.push({k:'cap',lv:'wn',t:`族群「${g}」占主動部位 ${p.toFixed(1)}%，超過族群上限 ${cap}%`})}
   // 策略合計上限（例如短打合計不超過 10%）
   for(const st of S.strategies||[]){const cs=num(st.capStrat);if(!cs)continue;const cs2=new Set((S.theses||[]).filter(T=>T.sid==st.id&&T.status!='exit').map(T=>cU(T.code)));let v=0;for(const c of cs2)v+=E.by[c]||0;const p=v/E.tot*100;if(p>cs)A.push({k:'cap',lv:'wn',t:`${st.id} ${st.name} 合計占主動部位 ${p.toFixed(1)}%，超過策略上限 ${cs}%`})}}
