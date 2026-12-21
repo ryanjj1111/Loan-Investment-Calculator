@@ -118,7 +118,7 @@ body.simple .pro{display:none!important}body:not(.simple) .simp{display:none!imp
 .md{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:9;padding:12px}
 /* 第一次設定精靈（js/setup.js）＋依用途隱藏功能 */
 .u-noloan.u-nostrat .wsw,.u-noloan #wsLN,.u-nostrat #wsST,.u-nostrat #twFab button[onclick="evOpen()"]{display:none!important}
-#su .sub{background:var(--card,#fff);border-radius:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:16px 16px 12px;box-sizing:border-box}
+#su .su-box{background:var(--card,#fff);border-radius:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:16px 16px 12px;box-sizing:border-box}
 #su h2{margin:4px 0 6px;font-size:19px;text-align:left}
 #su .suq{font-weight:700;margin:14px 0 6px}
 #su .suo{display:flex;gap:10px;align-items:flex-start;flex-direction:row;border:1.5px solid var(--line2);border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer}
@@ -130,6 +130,7 @@ body.simple .pro{display:none!important}body:not(.simple) .simp{display:none!imp
 #su .suw{border:1px solid var(--line2);border-radius:10px;padding:8px;margin:8px 0}
 #su .sux{display:flex;gap:6px;margin:4px 0}#su .sux input,#su .sux select{flex:1;min-width:0}#su .sdel{flex:none;padding:4px 10px}
 #su .sud{display:flex;gap:6px;justify-content:center;margin-bottom:6px}#su .sud i{width:8px;height:8px;border-radius:50%;background:var(--line2)}#su .sud i.on{background:var(--acc,#0f6e64);width:20px;border-radius:4px}#su .sud i.ok{background:var(--acc,#0f6e64);opacity:.45}
+#su .suai{width:100%;margin:6px 0;padding:10px;font-weight:600}#su .sub2{border:1.5px dashed var(--line2);border-radius:10px;padding:10px;margin:8px 0}#su .sub2 textarea{width:100%;box-sizing:border-box;margin:6px 0}#su .supre{white-space:pre-wrap;font-size:11.5px;max-height:180px;overflow:auto;background:var(--soft2);padding:6px;border-radius:6px}#su .suk{border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px;line-height:1.5;background:var(--soft2)}#su .suk-w{border-left:3px solid #c77700}#su .suk-o{border-left:3px solid var(--acc,#0f6e64)}
 #su .sul{padding-left:20px;margin:4px 0}#su .sul li{margin:6px 0;line-height:1.5}
 #su .sun{display:flex;justify-content:space-between;gap:8px;margin-top:16px;position:sticky;bottom:-12px;background:var(--card,#fff);padding:8px 0 4px}#su .sun button{min-width:96px}
 .md>div{background:var(--card);border-radius:12px;padding:14px;max-width:580px;max-height:88vh;overflow:auto;line-height:1.6}
@@ -407,7 +408,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <label style="flex-direction:row;align-items:center;justify-content:center;gap:4px;font-size:13px;border:1px solid var(--line2);border-radius:6px;padding:6px 8px;background:var(--soft2);cursor:pointer">⬆️ 已有設定檔？匯入 JSON<input type="file" accept=".json,application/json" onchange="imp(this)" style="display:none"></label>
 <div class="h" style="text-align:center;margin-top:8px">之後可隨時在右上角切換｜資料只存在這個瀏覽器</div></div></div>
 
-<div class="md" id="su"><div class="sub" id="suBody"></div></div>
+<div class="md" id="su"><div class="su-box" id="suBody"></div></div>
 
 <div class="md" id="gd"><div>
 <h2 style="text-align:left;margin:0">📖 使用說明</h2>
@@ -580,40 +581,40 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261221b"></script>
-<script src="data/stocks.js?v=20261221b"></script>
-<script src="js/theme.js?v=20261221b"></script>
-<script src="js/icons.js?v=20261221b"></script>
-<script src="js/tip.js?v=20261221b"></script>
-<script src="js/engine.js?v=20261221b"></script>
-<script src="js/ui.js?v=20261221b"></script>
-<script src="js/strategy-engine.js?v=20261221b"></script>
-<script src="js/thlog.js?v=20261221b"></script>
-<script src="js/asset-engine.js?v=20261221b"></script>
-<script src="js/us-engine.js?v=20261221b"></script>
-<script src="js/fut-engine.js?v=20261221b"></script>
-<script src="js/prices.js?v=20261221b"></script>
-<script src="js/check.js?v=20261221b"></script>
-<script src="js/outlook.js?v=20261221b"></script>
-<script src="js/strategy-ui.js?v=20261221b"></script>
-<script src="js/order.js?v=20261221b"></script>
-<script src="js/asset-ui.js?v=20261221b"></script>
-<script src="js/us-ui.js?v=20261221b"></script>
-<script src="js/fut-ui.js?v=20261221b"></script>
-<script src="js/fut-ai.js?v=20261221b"></script>
-<script src="js/eval.js?v=20261221b"></script>
-<script src="js/ai-import.js?v=20261221b"></script>
-<script src="js/ai-ask.js?v=20261221b"></script>
-<script src="js/back.js?v=20261221b"></script>
-<script src="js/watch.js?v=20261221b"></script>
-<script src="js/season.js?v=20261221b"></script>
-<script src="js/month.js?v=20261221b"></script>
-<script src="js/brief-sync.js?v=20261221b"></script>
-<script src="js/cloud.js?v=20261221b"></script>
-<script src="js/wk-cand.js?v=20261221b"></script>
-<script src="js/shadow-view.js?v=20261221b"></script>
-<script src="js/scen.js?v=20261221b"></script>
-<script src="js/pie.js?v=20261221b"></script>
-<script src="js/setup.js?v=20261221b"></script>
-<script src="js/main.js?v=20261221b"></script>
+<script src="data/etf-ref.js?v=20261221c"></script>
+<script src="data/stocks.js?v=20261221c"></script>
+<script src="js/theme.js?v=20261221c"></script>
+<script src="js/icons.js?v=20261221c"></script>
+<script src="js/tip.js?v=20261221c"></script>
+<script src="js/engine.js?v=20261221c"></script>
+<script src="js/ui.js?v=20261221c"></script>
+<script src="js/strategy-engine.js?v=20261221c"></script>
+<script src="js/thlog.js?v=20261221c"></script>
+<script src="js/asset-engine.js?v=20261221c"></script>
+<script src="js/us-engine.js?v=20261221c"></script>
+<script src="js/fut-engine.js?v=20261221c"></script>
+<script src="js/prices.js?v=20261221c"></script>
+<script src="js/check.js?v=20261221c"></script>
+<script src="js/outlook.js?v=20261221c"></script>
+<script src="js/strategy-ui.js?v=20261221c"></script>
+<script src="js/order.js?v=20261221c"></script>
+<script src="js/asset-ui.js?v=20261221c"></script>
+<script src="js/us-ui.js?v=20261221c"></script>
+<script src="js/fut-ui.js?v=20261221c"></script>
+<script src="js/fut-ai.js?v=20261221c"></script>
+<script src="js/eval.js?v=20261221c"></script>
+<script src="js/ai-import.js?v=20261221c"></script>
+<script src="js/ai-ask.js?v=20261221c"></script>
+<script src="js/back.js?v=20261221c"></script>
+<script src="js/watch.js?v=20261221c"></script>
+<script src="js/season.js?v=20261221c"></script>
+<script src="js/month.js?v=20261221c"></script>
+<script src="js/brief-sync.js?v=20261221c"></script>
+<script src="js/cloud.js?v=20261221c"></script>
+<script src="js/wk-cand.js?v=20261221c"></script>
+<script src="js/shadow-view.js?v=20261221c"></script>
+<script src="js/scen.js?v=20261221c"></script>
+<script src="js/pie.js?v=20261221c"></script>
+<script src="js/setup.js?v=20261221c"></script>
+<script src="js/main.js?v=20261221c"></script>
 </body></html>

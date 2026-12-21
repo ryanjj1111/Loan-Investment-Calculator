@@ -2,7 +2,9 @@
 // 填好就能用，不用先讀使用說明。也用來調整「顯示哪些功能」（底下「⚙️ 功能設定」）。
 // - S.use = { loan: 0/1, strat: 0/1 }：沒有這個欄位（舊的設定檔）＝全部功能都顯示，畫面和以前一樣。
 // - 不改任何計算：信貸條件、撥款前持股照原本的欄位存（L、Y、rates、dd、fee、Wp、Wa、init、initMode）。
-// 依賴 ui.js（S、save、build、tab、defTab、pickUi、imp、esc、nameOf、toast）、engine.js（norm、cU）、check.js（CK、ckLoad、ckM0，選用）
+// - 持股可以用券商截圖請 AI 整理（第 2 批，2026-12-21）：App 產生提示詞 → 使用者連同截圖貼給自己的 AI → 回覆貼回來，
+//   填進下面的持股列，並和截圖上的市值、合計對照；看起來讀錯的那一列標 ⚠️，使用者自己改。AI 只讀截圖，App 不上傳任何東西。
+// 依賴 ui.js（S、save、build、tab、defTab、pickUi、imp、esc、nameOf、toast）、engine.js（norm、cU）、check.js（CK、ckLoad、ckM0，選用）、ai-import.js（aiExtract，選用）
 // 投資帳本｜資產・策略・信貸｜https://ryanjj1111.github.io/Loan-Investment-Calculator/
 
 let SU = null;
@@ -29,7 +31,7 @@ const suCkD = () => typeof CK != 'undefined' && CK && CK.d ? CK.d : '';
 window.suOpen = (mode) => {
   const u = suUse();
   SU = { mode: mode || 'first', use: { loan: u ? +!!u.loan : 0, strat: u ? +!!u.strat : 0 },
-    loan: { L: '', Y: 7, r: '', dd: TODAY, fee: '', Wp: '', Wa: '' }, rows: [{ n: '', q: '', avg: '', ac: '' }] };
+    loan: { L: '', Y: 7, r: '', dd: TODAY, fee: '', Wp: '', Wa: '' }, rows: [{ n: '', q: '', avg: '', ac: '' }], ai: { open: 0, txt: '', chk: null } };
   if (SU.mode == 'use' && !u) SU.use = { loan: 1, strat: 1 };
   if (typeof ckLoad == 'function') ckLoad().then(() => { if (SU && SU.cur == 'hold') suRender() }).catch(() => {});
   $('su').style.display = 'flex'; suRender();
@@ -37,11 +39,12 @@ window.suOpen = (mode) => {
 window.suClose = () => { $('su').style.display = 'none'; SU = null };
 const suSteps = () => ['use', ...(SU.use.loan ? ['loan'] : []), 'hold', 'done'];
 window.suGo = d => { const L = suSteps(); const i = L.indexOf(SU.cur) + d; if (d > 0 && !suCheck()) return; if (i < 0) return; SU.cur = L[Math.min(i, L.length - 1)]; suRender(); const b = $('suBody'); if (b) b.scrollTop = 0 };
-window.suSet = (k, v) => { const p = k.split('.'); let o = SU; while (p.length > 1) o = o[p.shift()]; o[p[0]] = v; if (/^rows\.\d+\.n$/.test(k)) { const i = +k.split('.')[1], e = $('suN' + i); if (e) e.textContent = suRowInfo(SU.rows[i]) } if (/^use\./.test(k)) suRender() };
+window.suSet = (k, v) => { const p = k.split('.'); let o = SU; while (p.length > 1) o = o[p.shift()]; o[p[0]] = v;
+  { const m = /^rows\.(\d+)\.(n|q|avg)$/.exec(k); if (m && SU.rows[+m[1]] && SU.rows[+m[1]].w) { delete SU.rows[+m[1]].w; const e = $('suN' + m[1]); if (e) e.textContent = suRowInfo(SU.rows[+m[1]]) } } if (/^rows\.\d+\.n$/.test(k)) { const i = +k.split('.')[1], e = $('suN' + i); if (e) e.textContent = suRowInfo(SU.rows[i]) } if (/^use\./.test(k)) suRender() };
 window.suAdd = () => { SU.rows.push({ n: '', q: '', avg: '', ac: '' }); suRender() };
 window.suDel = i => { SU.rows.splice(i, 1); if (!SU.rows.length) SU.rows.push({ n: '', q: '', avg: '', ac: '' }); suRender() };
 window.suSimple = () => { suClose(); pickUi('simple') };
-function suRowInfo(r) { const c = cU(r.n); if (!c) return ''; const nm = typeof nameOf == 'function' ? nameOf(c) : ''; const px = suPx(c); return `${nm || '（找不到名稱，確認代號）'}${px ? `｜最近收盤 ${px}` : ''}` }
+function suRowInfo(r) { const c = cU(r.n); if (!c) return ''; const nm = typeof nameOf == 'function' ? nameOf(c) : ''; const px = suPx(c); return `${r.w ? '⚠️ ' + r.w + '｜' : ''}${nm || '（找不到名稱，確認代號）'}${px ? `｜最近收盤 ${px}` : ''}` }
 function suRows() { return SU.rows.filter(r => cU(r.n) && (suNum(r.q) || 0) > 0) }
 // 每一步按「下一步」前檢查
 function suCheck() {
@@ -54,6 +57,99 @@ function suCheck() {
 }
 const suOpt = (k, on, t, d, dis) => `<label class="suo${on ? ' on' : ''}${dis ? ' dis' : ''}"><input type=checkbox ${on ? 'checked' : ''} ${dis ? 'disabled' : `onchange="suSet('${k}',this.checked?1:0)"`}><span><b>${t}</b><small>${d}</small></span></label>`;
 const suIn = (k, v, ph, t = 'text', x = '') => `<input type=${t} value="${esc(String(v == null ? '' : v))}" placeholder="${esc(ph)}" oninput="suSet('${k}',this.value)" ${t == 'text' ? '' : 'inputmode=decimal'} ${x}>`;
+
+// ---- 截圖給 AI 整理持股（第 2 批）
+const SU_AI = `請讀我附上的券商「庫存」截圖（台股），整理成下面的 JSON。只回 JSON，放在 \`\`\`json 區塊裡，前後不要加說明。
+
+規則：
+- 每一檔一筆：
+  - code：股票代號（例如 2330、0050、00878）
+  - name：名稱
+  - shares：股數（1 張＝1000 股；零股照實際股數）
+  - avg：成本均價，每股、含手續費（截圖可能叫「均價」「成本均價」「持有均價」）
+  - cost：總成本（截圖可能叫「成本」「付出成本」「持有成本」）
+  - mv：市值（截圖可能叫「市值」「參考市值」）
+- 截圖上沒有的欄位填 null，不要自己算、不要猜。看不清楚的數字也填 null，在 note 寫是哪一檔。
+- 同一檔在不同截圖或不同列（例如現股、零股分開）就各列一筆，不用合併。
+- 截圖上如果有合計，填進 total：cost＝總成本合計、mv＝總市值合計；沒有就填 null。
+- 不是台股的（美股、基金、債券）不要放進 rows，代號或名稱列在 skipped。
+- 不要寫帳號、姓名或任何個人資料。
+
+格式：
+{"kind":"tw-holdings","v":1,"rows":[{"code":"2330","name":"台積電","shares":1000,"avg":580.5,"cost":580500,"mv":1050000}],"total":{"cost":null,"mv":null},"skipped":[],"note":""}`;
+window.suAiToggle = () => { SU.ai.open = !SU.ai.open; suRender() };
+window.suAiCopy = () => {
+  const ok = () => toast('已複製提示詞：貼到 AI 對話，再附上庫存截圖'), fb = () => { const e = document.createElement('textarea'); e.value = SU_AI; document.body.appendChild(e); e.select(); try { document.execCommand('copy'); ok() } catch (x) { toast('複製失敗，請長按下面的提示詞全選複製') } e.remove() };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(SU_AI).then(ok, fb); else fb();
+};
+const suTw = c => /^\d{4,6}[A-Z]?$/.test(c);
+const suPct = (a, b) => b ? Math.abs(a - b) / Math.abs(b) : 0;
+const suFmt = v => v == null ? '—' : Math.round(v).toLocaleString('zh-TW');
+// 讀 AI 的回覆：合併同代號、算均價、和截圖的市值與合計對照（純函式，測試會直接呼叫）
+function suAiParse(txt, pxOf) {
+  const arr = (() => { const t = String(txt || ''), a = t.indexOf('['), o = t.indexOf('{'), b = t.lastIndexOf(']'); if (a < 0 || (o >= 0 && o < a) || b < a) return null; try { const v = JSON.parse(t.slice(a, b + 1)); return Array.isArray(v) ? { j: v } : null } catch (e) { return null } })();
+  const ex = arr || (typeof aiExtract == 'function' ? aiExtract(txt) : (() => { try { const a = txt.indexOf('{'), b = txt.lastIndexOf('}'); return { j: JSON.parse(txt.slice(a, b + 1)) } } catch (e) { return { err: '找不到 JSON' } } })());
+  if (!ex.j) return { err: ex.err || ('讀不懂回覆：' + (ex.e && ex.e.message || '')) };
+  const j = ex.j, raw = Array.isArray(j) ? j : Array.isArray(j.rows) ? j.rows : Array.isArray(j.holdings) ? j.holdings : null;
+  if (!raw) return { err: '回覆裡沒有 rows（持股清單）' };
+  const g = k => (o => { for (const x of k) if (o[x] != null && o[x] !== '') return o[x]; return null });
+  const gc = g(['code', '代號', 'n', 'symbol']), gq = g(['shares', '股數', 'q', 'qty']), ga = g(['avg', '均價', '成本均價']), gt = g(['cost', '總成本', '成本']), gm = g(['mv', '市值']);
+  const by = new Map(), skip = (Array.isArray(j.skipped) ? j.skipped : []).map(String), warn = [];
+  for (const o of raw) {
+    const c = cU(String(gc(o) || '').replace(/\.TW[O]?$/i, '')), q = suNum(gq(o));
+    if (!c) continue;
+    if (!suTw(c)) { skip.push(c); continue }
+    if (!(q > 0)) { warn.push(`${c}：沒有讀到股數，沒有放進來`); continue }
+    const a = suNum(ga(o)), t = suNum(gt(o)), m = suNum(gm(o)), x = by.get(c) || { n: c, q: 0, cost: 0, costOk: 1, mv: 0, mvOk: 1, w: [] }; by.set(c, x);
+    let cost = t != null && t > 0 ? t : a != null && a > 0 ? a * q : null;
+    if (t > 0 && a > 0 && suPct(a * q, t) > 0.02) x.w.push(`均價 × 股數（${suFmt(a * q)}）和總成本（${suFmt(t)}）對不上，用總成本算`);
+    x.q += q; if (cost == null) x.costOk = 0; else x.cost += cost; if (m == null) x.mvOk = 0; else x.mv += m;
+  }
+  const rows = [...by.values()].map(x => {
+    const px = pxOf(x.n), w = x.w.slice();
+    if (!x.costOk) w.push('沒有讀到成本，請自己填均價');
+    if (x.mvOk && x.mv > 0 && px && suPct(x.q * px, x.mv) > 0.08) w.push(`股數可能讀錯：截圖市值 ${suFmt(x.mv)}，股數 × 最近收盤 ${suFmt(x.q * px)}`);
+    if (typeof nameOf == 'function' && !nameOf(x.n)) w.push('找不到這個代號');
+    return { n: x.n, q: x.q, avg: x.costOk && x.cost > 0 ? Math.round(x.cost / x.q * 100) / 100 : '', ac: '', w: w.join('；') || undefined, _c: x.costOk ? x.cost : null, _m: x.mvOk ? x.mv : null };
+  });
+  const T = j.total || {}, tc = suNum(T.cost), tm = suNum(T.mv);
+  const cs = rows.every(r => r._c != null) ? rows.reduce((s, r) => s + r._c, 0) : null;
+  const ms = rows.every(r => pxOf(r.n)) ? rows.reduce((s, r) => s + r.q * pxOf(r.n), 0) : null;
+  const chk = { n: rows.length, skip: [...new Set(skip)], warn, note: j.note ? String(j.note).slice(0, 200) : '', rowWarn: rows.filter(r => r.w).length,
+    cost: tc != null && cs != null ? { tot: tc, sum: cs, ok: suPct(cs, tc) <= 0.01 } : null,
+    mv: tm != null && ms != null ? { tot: tm, sum: ms, ok: suPct(ms, tm) <= 0.05 } : null };
+  rows.forEach(r => { delete r._c; delete r._m });
+  return { rows, chk };
+}
+window.suAiRead = () => {
+  const t = SU.ai.txt.trim(); if (!t) { toast('先把 AI 的回覆貼進來'); return }
+  const r = suAiParse(t, suPx);
+  if (r.err) { SU.ai.chk = { err: r.err }; suRender(); return }
+  if (!r.rows.length) { SU.ai.chk = { err: '回覆裡沒有台股持股' + (r.chk.skip.length ? `（略過：${r.chk.skip.join('、')}）` : '') }; suRender(); return }
+  SU.rows = r.rows; SU.ai.chk = r.chk; SU.ai.open = 0; suRender();
+  toast(`已填進 ${r.rows.length} 檔${r.chk.rowWarn ? `，${r.chk.rowWarn} 檔要確認` : ''}`);
+};
+function suAiBox() {
+  const c = SU.ai.chk;
+  const res = !c ? '' : c.err ? `<div class="suk suk-w">⚠️ ${esc(c.err)}</div>` : `<div class="suk${c.rowWarn || (c.cost && !c.cost.ok) || (c.mv && !c.mv.ok) || c.warn.length ? ' suk-w' : ' suk-o'}">
+<b>AI 讀到 ${c.n} 檔</b>，已填進下面。<b>請對照券商 App 再看一次</b>，AI 可能看錯數字。
+${c.cost ? `<div>總成本：讀到的合計 ${suFmt(c.cost.sum)}，截圖上 ${suFmt(c.cost.tot)} ${c.cost.ok ? '✓' : '⚠️ 對不上，可能漏了或讀錯一檔'}</div>` : ''}
+${c.mv ? `<div>總市值：股數 × 最近收盤 ${suFmt(c.mv.sum)}，截圖上 ${suFmt(c.mv.tot)} ${c.mv.ok ? '✓' : '⚠️ 差超過 5%（截圖如果是盤中或比較早的價格，會有差）'}</div>` : ''}
+${c.rowWarn ? `<div>有 ⚠️ 的 ${c.rowWarn} 檔請確認股數、均價。</div>` : ''}
+${c.warn.map(x => `<div>⚠️ ${esc(x)}</div>`).join('')}
+${c.skip.length ? `<div>略過（不是台股）：${esc(c.skip.join('、'))}；美股在最後一步新增。</div>` : ''}
+${c.note ? `<div>AI 備註：${esc(c.note)}</div>` : ''}</div>`;
+  if (!SU.ai.open) return `<button class=suai onclick="suAiToggle()">📷 用券商截圖請 AI 幫你填（比較快）</button>${res}`;
+  return `<div class=sub2><div class=suq style="margin-top:0">📷 用截圖請 AI 填</div>
+<ol class=sul><li>打開券商 App 的「庫存」截圖（可以好幾張）。<b>先裁掉或遮住帳號、姓名。</b></li>
+<li>按「複製提示詞」，貼到你用的 AI（ChatGPT、Gemini、Claude 都可以），附上截圖送出。</li>
+<li>把 AI 的回覆整段貼到下面，按「讀取」。</li></ol>
+<button onclick="suAiCopy()">📋 複製提示詞</button>
+<details><summary class=h>看提示詞內容</summary><pre class=supre>${esc(SU_AI)}</pre></details>
+<textarea rows=5 placeholder="把 AI 的回覆貼在這裡" oninput="suSet('ai.txt',this.value)">${esc(SU.ai.txt)}</textarea>
+<div class=sux><button onclick="suAiToggle()">收起來</button><button class=pri onclick="suAiRead()">讀取</button></div>
+<div class=h>讀取後會取代下面已經填的持股。App 不會上傳截圖或回覆，只把讀到的數字填進下面。</div></div>${res}`;
+}
 
 function suRender() {
   if (!SU) return; const L = suSteps(); if (!SU.cur || !L.includes(SU.cur)) SU.cur = L[0];
@@ -82,6 +178,7 @@ ${first ? `<div class=sua><button class=lnk onclick="suSimple()">只想試算「
     const ckd = suCkD();
     h = `<h2>📋 ${loanW ? '借錢之前就有的台股' : '現在的台股持股'}</h2>
 <div class=h>打開券商 App 的「庫存」照著填。<b>成本均價</b>是券商顯示的每股均價（含手續費），損益才會和券商一樣。${loanW ? '借錢之後才買的，之後用「＋記交易」記。' : '之後的買賣用「＋記交易」記。'}</div>
+${suAiBox()}
 <div class=sur>${SU.rows.map((r, k) => `<div class=suw><div class=sux>${suIn(`rows.${k}.n`, r.n, '代號，例如 0050', 'text', 'autocomplete=off autocapitalize=characters')}<button class=sdel onclick="suDel(${k})" aria-label="刪除">✕</button></div>
 <div class=h id=suN${k}>${esc(suRowInfo(r))}</div>
 <div class=sux>${suIn(`rows.${k}.q`, r.q, '股數（1 張＝1000）', 'number')}${suIn(`rows.${k}.avg`, r.avg, '成本均價（元／股）', 'number', 'step=any')}</div>
