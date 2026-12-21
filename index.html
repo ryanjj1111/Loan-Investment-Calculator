@@ -117,7 +117,7 @@ body.simple .pro{display:none!important}body:not(.simple) .simp{display:none!imp
 #svF{position:fixed;top:0;left:0;right:0;z-index:20;background:var(--badbg);border-bottom:2px solid var(--bad);color:var(--tx);padding:8px 12px;font-size:13px;line-height:1.5;box-shadow:0 2px 8px var(--shd)}#svF b{color:var(--bad)}#svF span{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}#svF button{font-size:12.5px;padding:3px 10px}.cbvr{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.cbvd summary{cursor:pointer}
 .md{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:9;padding:12px}
 /* 第一次設定精靈（js/setup.js）＋依用途隱藏功能 */
-.u-noloan.u-nostrat .wsw,.u-noloan #wsLN,.u-nostrat #wsST,.u-nostrat #twFab button[onclick="evOpen()"]{display:none!important}
+.u-noloan .ln-only,#asRisk:empty,.u-noloan.u-nostrat .wsw,.u-noloan #wsLN,.u-nostrat #wsST,.u-nostrat #twFab button[onclick="evOpen()"]{display:none!important}
 #su .su-box{background:var(--card,#fff);border-radius:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:16px 16px 12px;box-sizing:border-box}
 #su h2{margin:4px 0 6px;font-size:19px;text-align:left}
 #su .suq{font-weight:700;margin:14px 0 6px}
@@ -131,7 +131,9 @@ body.simple .pro{display:none!important}body:not(.simple) .simp{display:none!imp
 #su .sux{display:flex;gap:6px;margin:4px 0}#su .sux input,#su .sux select{flex:1;min-width:0}#su .sdel{flex:none;padding:4px 10px}
 #su .sud{display:flex;gap:6px;justify-content:center;margin-bottom:6px}#su .sud i{width:8px;height:8px;border-radius:50%;background:var(--line2)}#su .sud i.on{background:var(--acc,#0f6e64);width:20px;border-radius:4px}#su .sud i.ok{background:var(--acc,#0f6e64);opacity:.45}
 #su .suai{width:100%;margin:6px 0;padding:10px;font-weight:600}#su .sub2{border:1.5px dashed var(--line2);border-radius:10px;padding:10px;margin:8px 0}#su .sub2 textarea{width:100%;box-sizing:border-box;margin:6px 0}#su .supre{white-space:pre-wrap;font-size:11.5px;max-height:180px;overflow:auto;background:var(--soft2);padding:6px;border-radius:6px}#su .suk{border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px;line-height:1.5;background:var(--soft2)}#su .suk-w{border-left:3px solid #c77700}#su .suk-o{border-left:3px solid var(--acc,#0f6e64)}
-#su .sul{padding-left:20px;margin:4px 0}#su .sul li{margin:6px 0;line-height:1.5}
+#su .sul{padding-left:20px;margin:4px 0}
+.suob{border:1.5px solid var(--acc,#0f6e64)}.suobh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.suobr{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}.suobr.done{opacity:.55}.suobr .lk{margin-right:6px}
+.sudemo{background:#fff4d6;color:#5a4300;border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}[data-theme=dark] .sudemo{background:#4a3a10;color:#ffe9a8}#su .sul li{margin:6px 0;line-height:1.5}
 #su .sun{display:flex;justify-content:space-between;gap:8px;margin-top:16px;position:sticky;bottom:-12px;background:var(--card,#fff);padding:8px 0 4px}#su .sun button{min-width:96px}
 .md>div{background:var(--card);border-radius:12px;padding:14px;max-width:580px;max-height:88vh;overflow:auto;line-height:1.6}
 .md h3{margin:10px 0 2px;font-size:14px}.md ul,.md ol{margin:2px 0;padding-left:20px}
@@ -182,7 +184,7 @@ button.lk{border:0;background:none;color:var(--pri);padding:0 2px;font-size:12px
 .asal{border:1px solid var(--badb);background:var(--badbg);color:var(--badt);border-radius:8px;padding:7px 9px;margin:8px 0;font-size:12.5px;line-height:1.6}.aspc{cursor:pointer}.aspa{display:inline-block;transition:transform .15s}.aspc.on .aspa{transform:rotate(90deg)}.aspd{display:none;text-align:left;font-size:11.5px;margin-top:4px;border-top:1px dashed var(--line);padding-top:3px}.aspc.on .aspd{display:block}.aspd b{font-size:12px!important}
 .aidf{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:8px 0;font-size:12.5px}.aidf:empty{display:none}.aidl{margin-top:3px}.aidok{color:var(--ok)}.aih{margin:0 0 4px 22px}.asck .aiq{font-size:12.5px;padding:3px 8px}
 .avn{margin:0 0 10px}.avn button{padding:8px 4px;font-size:14px;font-weight:600}
-body[data-av=today] #pgA>:not(#avNav):not(#asAl):not(#asFix):not(#usToday):not(#msToday):not(#wlToday),body[data-av=tw] #pgA>#asAl,body[data-av=tw] #pgA>#asFix,body[data-av=tw] #pgA>#usToday,body[data-av=tw] #pgA>#msToday,body[data-av=tw] #pgA>#wlToday,body[data-av=tw] #pgA>#usView,body[data-av=tw] #pgA>#allView,body[data-av=us] #pgA>:not(#avNav):not(#usView),body[data-av=all] #pgA>:not(#avNav):not(#allView){display:none}
+body[data-av=today] #pgA>:not(#avNav):not(#suToday):not(#asAl):not(#asFix):not(#usToday):not(#msToday):not(#wlToday),body[data-av=tw] #pgA>#suToday,body[data-av=tw] #pgA>#asAl,body[data-av=tw] #pgA>#asFix,body[data-av=tw] #pgA>#usToday,body[data-av=tw] #pgA>#msToday,body[data-av=tw] #pgA>#wlToday,body[data-av=tw] #pgA>#usView,body[data-av=tw] #pgA>#allView,body[data-av=us] #pgA>:not(#avNav):not(#usView),body[data-av=all] #pgA>:not(#avNav):not(#allView){display:none}
 body[data-av=us] #twFab,body[data-av=all] #twFab,body:not([data-av=us]) #usFab{display:none}
 .usr{display:grid;grid-template-columns:1.1fr 1fr 1.2fr 1fr 34px;gap:4px;margin:3px 0;align-items:center}.usr input{padding:6px 4px;min-width:0;width:100%}.usr button{padding:5px 0}.usr.h span{padding-left:4px}
 .allb{font-size:26px;font-weight:600;margin:4px 0}.alll{display:flex;justify-content:space-between;gap:8px;cursor:pointer}
@@ -280,6 +282,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 .pie .px{padding-left:18px;font-size:12px;color:var(--mut)}.pie .pf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:12px}
 </style></head><body>
 <div class="hdr"><h2>投資帳本 <small style="font-size:12px;font-weight:600;color:var(--mut)">資產・策略・信貸</small></h2><div class="hdrr"><button id="thB" class="icb" type="button" onclick="thTog()" aria-label="切換亮色／暗色"></button><div class="seg"><button id="uiS" onclick="setUi('simple')">簡易</button><button id="uiP" onclick="setUi('pro')">專業</button></div></div></div>
+<div id="suDemo"></div>
 <div class="seg pro wsw"><button id="wsAS" onclick="setWs('as')">📊 資產</button><button id="wsST" onclick="setWs('st')">🧭 策略<span id="stBadge"></span></button><button id="wsLN" onclick="setWs('loan')">💰 信貸</button></div>
 
 <div class="p lw" id="chp">
@@ -356,6 +359,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div id="pgA" class="asw">
  <div class="seg avn" id="avNav"></div>
+ <div id="suToday"></div>
  <div class="p" id="asTrend"></div>
  <div class="p" id="asTop"></div>
  <div id="asAl"></div>
@@ -368,7 +372,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <div class="p" id="asFut" style="display:none"></div>
  <div class="p" id="asInv"><div class="ash"><b class="fhx" id="asInvT" onclick="foldT('inv')">▾ 📦 持股</b><div class="asgs" id="asGrp"></div><label class="ck"><input type="checkbox" id="asClosed" onchange="asShowClosed(this.checked)">顯示已出清</label></div><div class="chips asflt" id="asFlt"></div>
   <div id="asList"></div>
-  <div class="asbtn"><button onclick="pxRefresh()">🔄 更新現價</button><button onclick="setWs('loan');tab('S')">🎯 去結算</button></div>
+  <div class="asbtn"><button onclick="pxRefresh()">🔄 更新現價</button><button class="ln-only" onclick="setWs('loan');tab('S')">🎯 去結算</button></div>
 </div>
  <div class="p"><details class="trw" id="trWrap"><summary>📒 交易紀錄 <span class="ib" role="button" tabindex="0" data-tn="交易紀錄" data-tt="撥款後的每一筆買進、賣出與配息（金額單位：元）。同一天的交易歸在一組；手續費與證交稅依試算頁「稅費與手續費」自動計算，點「✎」可改成成交回報上的實際金額、改日期或加備註。結算時「本期淨買進」會自動加總兩次結算之間的交易。">ⓘ</span> <span class="h" id="trHead"></span></summary>
   <div id="trd"></div>
@@ -430,7 +434,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <ul><li>專業版最上方有三個頁面：<b>📊 資產</b>（首頁：庫存、損益、記交易）、<b>🧭 策略</b>（策略、論點、績效）、<b>💰 信貸</b>（借錢投資的試算、風險、結算）。右上角可切換簡易版，兩版共用同一份資料，<b>切換不會改變任何數字</b>。</li>
 <li>資產與策略只讀交易紀錄與現價，<b>不會改變任何信貸的計算結果</b>。</li>
 <li><b>亮色／暗色</b>：右上角的月亮／太陽按鈕切換。第一次跟手機設定，切換後只記在這台裝置，不會放進設定檔。漲跌顏色照台股習慣：紅漲綠跌；橘色是要處理的警告，墨青色是通過或完成。</li><li><b>已經有設定檔</b>：到頁面最下方按「⬆️ 匯入 JSON」選 <code>my-settings.json</code>。</li>
-<li><b>第一次使用</b>：第一次打開會出現設定精靈，回答想用來做什麼（記帳、信貸、策略）、填信貸條件和現在的持股就能用；用不到的功能會隱藏，之後按最下面「⚙️ 功能設定」改。有信貸、撥款前就有持股的，細節（撥款日收盤價、券商成本）在「💰 信貸 → 撥款前狀態」。</li>
+<li><b>第一次使用</b>：第一次打開會出現設定精靈，回答想用來做什麼（記帳、信貸、策略）、填信貸條件和現在的持股就能用；用不到的功能會隱藏，之後按最下面「⚙️ 功能設定」改。想先看看，精靈第一頁按「先看範例」載入虛構的示範帳本，看完按最上面「清除示範」。設定完「今日」最上面有新手清單（備份、加入主畫面），做完自動消失。沒有信貸時，「被動／主動」叫「長期持有／自己選股」，和信貸有關的區塊（撥款後績效、壓力虧損、結算）不顯示。有信貸、撥款前就有持股的，細節（撥款日收盤價、券商成本）在「💰 信貸 → 撥款前狀態」。</li>
 <li><b>加入主畫面</b>：Android（Chrome）右上「⋮」→「加入主畫面」或「安裝」，之後從「投資帳本」圖示打開，資料和 Chrome 是同一份。iPhone（Safari）下方「分享」→「加入主畫面」；主畫面 App 和 Safari 是分開的儲存空間，第一次要先在 Safari 匯出、再到主畫面 App 匯入。</li></ul></details>
 
 <details class="gds" id="g2"><summary>📊 資產（首頁）</summary>
@@ -581,40 +585,40 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <div class="asfab asw" id="usFab"><button class="pri" onclick="usUpd()">＋更新部位</button><button onclick="usAsk()">🤖 問 AI</button></div>
 <div class="asfab asw" id="twFab"><button class="pri" onclick="asTradeOpen()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261221c"></script>
-<script src="data/stocks.js?v=20261221c"></script>
-<script src="js/theme.js?v=20261221c"></script>
-<script src="js/icons.js?v=20261221c"></script>
-<script src="js/tip.js?v=20261221c"></script>
-<script src="js/engine.js?v=20261221c"></script>
-<script src="js/ui.js?v=20261221c"></script>
-<script src="js/strategy-engine.js?v=20261221c"></script>
-<script src="js/thlog.js?v=20261221c"></script>
-<script src="js/asset-engine.js?v=20261221c"></script>
-<script src="js/us-engine.js?v=20261221c"></script>
-<script src="js/fut-engine.js?v=20261221c"></script>
-<script src="js/prices.js?v=20261221c"></script>
-<script src="js/check.js?v=20261221c"></script>
-<script src="js/outlook.js?v=20261221c"></script>
-<script src="js/strategy-ui.js?v=20261221c"></script>
-<script src="js/order.js?v=20261221c"></script>
-<script src="js/asset-ui.js?v=20261221c"></script>
-<script src="js/us-ui.js?v=20261221c"></script>
-<script src="js/fut-ui.js?v=20261221c"></script>
-<script src="js/fut-ai.js?v=20261221c"></script>
-<script src="js/eval.js?v=20261221c"></script>
-<script src="js/ai-import.js?v=20261221c"></script>
-<script src="js/ai-ask.js?v=20261221c"></script>
-<script src="js/back.js?v=20261221c"></script>
-<script src="js/watch.js?v=20261221c"></script>
-<script src="js/season.js?v=20261221c"></script>
-<script src="js/month.js?v=20261221c"></script>
-<script src="js/brief-sync.js?v=20261221c"></script>
-<script src="js/cloud.js?v=20261221c"></script>
-<script src="js/wk-cand.js?v=20261221c"></script>
-<script src="js/shadow-view.js?v=20261221c"></script>
-<script src="js/scen.js?v=20261221c"></script>
-<script src="js/pie.js?v=20261221c"></script>
-<script src="js/setup.js?v=20261221c"></script>
-<script src="js/main.js?v=20261221c"></script>
+<script src="data/etf-ref.js?v=20261221d"></script>
+<script src="data/stocks.js?v=20261221d"></script>
+<script src="js/theme.js?v=20261221d"></script>
+<script src="js/icons.js?v=20261221d"></script>
+<script src="js/tip.js?v=20261221d"></script>
+<script src="js/engine.js?v=20261221d"></script>
+<script src="js/ui.js?v=20261221d"></script>
+<script src="js/strategy-engine.js?v=20261221d"></script>
+<script src="js/thlog.js?v=20261221d"></script>
+<script src="js/asset-engine.js?v=20261221d"></script>
+<script src="js/us-engine.js?v=20261221d"></script>
+<script src="js/fut-engine.js?v=20261221d"></script>
+<script src="js/prices.js?v=20261221d"></script>
+<script src="js/check.js?v=20261221d"></script>
+<script src="js/outlook.js?v=20261221d"></script>
+<script src="js/strategy-ui.js?v=20261221d"></script>
+<script src="js/order.js?v=20261221d"></script>
+<script src="js/asset-ui.js?v=20261221d"></script>
+<script src="js/us-ui.js?v=20261221d"></script>
+<script src="js/fut-ui.js?v=20261221d"></script>
+<script src="js/fut-ai.js?v=20261221d"></script>
+<script src="js/eval.js?v=20261221d"></script>
+<script src="js/ai-import.js?v=20261221d"></script>
+<script src="js/ai-ask.js?v=20261221d"></script>
+<script src="js/back.js?v=20261221d"></script>
+<script src="js/watch.js?v=20261221d"></script>
+<script src="js/season.js?v=20261221d"></script>
+<script src="js/month.js?v=20261221d"></script>
+<script src="js/brief-sync.js?v=20261221d"></script>
+<script src="js/cloud.js?v=20261221d"></script>
+<script src="js/wk-cand.js?v=20261221d"></script>
+<script src="js/shadow-view.js?v=20261221d"></script>
+<script src="js/scen.js?v=20261221d"></script>
+<script src="js/pie.js?v=20261221d"></script>
+<script src="js/setup.js?v=20261221d"></script>
+<script src="js/main.js?v=20261221d"></script>
 </body></html>

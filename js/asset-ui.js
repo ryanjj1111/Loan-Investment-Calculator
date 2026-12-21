@@ -8,11 +8,15 @@ const asM=v=>v==null||isNaN(v)?'—':(v>=0?'+':'−')+W2(Math.abs(v))+' 萬';
 const asY=v=>v==null||isNaN(v)?'—':(v>=0?'+':'−')+R(Math.abs(v));
 const asC=v=>v==null||isNaN(v)?'':v<0?'dn':'up';
 const asD=d=>d?String(d).slice(5).replace('-','/'):'';
+// 依用途（設定精靈 S.use）：沒有信貸、沒有策略的人不畫那些區塊；舊設定檔都照舊（setup.js）
+function asNL(){return typeof suNL=='function'&&suNL()}function asNS(){return typeof suNS=='function'&&suNS()}
+function asAcL(ac){return typeof acL=='function'?acL(ac):ac=='p'?'被動':'主動'}
 const asKN=k=>({buy:'買進',sell:'賣出',div:'配息',sdiv:'配股'})[k]||k;
 
 function asBuild(){if(!$('pgA'))return;const cdd=$('cardsD');if(cdd){cdd.open=isS()||ls('lccd')!='0';cdd.ontoggle=()=>{if(!isS())ls('lccd',cdd.open?'1':'0');asCardsSum()}}if(typeof pxApply=='function'&&typeof PXL!='undefined'&&Object.keys(PXL).length)setTimeout(pxApply,0);const sel=(v,f,L)=>`<select onchange="${f}(this.value)">${L.map(([k,l])=>`<option value="${k}" ${v==k?'selected':''}>${l}</option>`).join('')}</select>`;
- $('asGrp').innerHTML=`<label>分組 ${sel(asG,'asSetG',[['ac','部位'],['st','策略'],['tag','族群'],['no','不分組']])}</label><label>排序 ${sel(asSo,'asSetSo',[['mv','市值'],['pl','損益 %'],['w','占比'],['stop','離停損'],['v','判斷結果'],['my','自訂']])}</label>${asSo=='my'&&typeof ordTog=='function'?ordTog('tw'):''}`;
- $('asFlt').innerHTML=[['all','全部'],['ok','✅ 可以買／加碼'],['bad','⛔ 不買'],['al','⚠️ 有提醒']].map(([k,l])=>`<button class="${asF==k?'on':''}" onclick="asSetF('${k}')">${l}</button>`).join('');$('asClosed').checked=asCl;asCalc()}
+ const ns=asNS();if(ns&&asG=='st')asG='ac';if(ns&&(asSo=='stop'||asSo=='v'))asSo='mv';if(ns&&(asF=='ok'||asF=='bad'))asF='all';
+ $('asGrp').innerHTML=`<label>分組 ${sel(asG,'asSetG',[['ac',asNL()?'類型':'部位'],...(ns?[]:[['st','策略']]),['tag','族群'],['no','不分組']])}</label><label>排序 ${sel(asSo,'asSetSo',[['mv','市值'],['pl','損益 %'],['w','占比'],...(ns?[]:[['stop','離停損'],['v','判斷結果']]),['my','自訂']])}</label>${asSo=='my'&&typeof ordTog=='function'?ordTog('tw'):''}`;
+ $('asFlt').innerHTML=(ns?[['all','全部'],['al','⚠️ 有提醒']]:[['all','全部'],['ok','✅ 可以買／加碼'],['bad','⛔ 不買'],['al','⚠️ 有提醒']]).map(([k,l])=>`<button class="${asF==k?'on':''}" onclick="asSetF('${k}')">${l}</button>`).join('');$('asClosed').checked=asCl;asCalc()}
 window.asSetG=k=>{asG=k;ls('lcag',k);asBuild()};window.asSetSo=k=>{asSo=k;ls('lcas',k);asBuild()};window.asSetF=k=>{asF=k;ls('lcaf',k);asBuild()};
 window.asShowClosed=v=>{asCl=!!v;ls('lcac',v?'1':'0');asCalc()};
 
@@ -65,24 +69,24 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
   ytd:()=>{const r=asYtd();return`<div class=c><small>今年報酬${r&&r.from?' <span class=h>'+esc(asD(r.from))+' 起</span>':''}</small><b class="${asC(r?r.ret:null)}">${r?asPct(r.ret):'—'}</b><small>${r?'最大回撤 '+r.mdd.toFixed(1)+'%':'資料讀取中'}</small></div>`},
   divy:()=>{let v=0,n=0;for(const x of S.trades||[])if(x.k=='div'){const pd=x.pdt||x.dt||'';if(pd.slice(0,4)==Y&&pd<=TODAY){v+=tradeAmt(S,x).cash||0;n++}}return`<div class=c><small>今年配息</small><b class="${asC(n?v:null)}">${n?asM(v):'—'}</b><small>${n?n+' 筆已入帳':'今年還沒有入帳的配息'}</small></div>`}};
  $('asTop').innerHTML=fold('top','💼 損益總覽'+tipI('未實現損益和券商 App 的「預估損益」是同一個數字：用券商成本，已扣預估賣出手續費與證交稅。\n今日漲跌：每檔現價和前一個交易日收盤比，用目前股數算（今天買賣的不另外算）；除息日用平盤價。\n按 ⚙ 選要顯示哪些卡片。','損益總覽')+pcGear('tw'),`持股市值 ${W2(z.mv)} 萬｜未實現損益 ${asM(z.ub)}${DY?'｜今日 '+asM(DY.amt):''}`,`${pcGrid('tw',C)}
-  ${asPostOn()?`<div class=ash2 style="margin-top:10px">📅 撥款後績效 <span class=h>（${esc(asD(S.dd))} 起；撥款前持股以撥款日收盤價計，和信貸頁一致）</span> <button class=lk onclick="asPostSet(0)">隱藏</button></div>
+  ${asNL()?'':asPostOn()?`<div class=ash2 style="margin-top:10px">📅 撥款後績效 <span class=h>（${esc(asD(S.dd))} 起；撥款前持股以撥款日收盤價計，和信貸頁一致）</span> <button class=lk onclick="asPostSet(0)">隱藏</button></div>
   <div class=asl>撥款後損益 <b class="${asC(all.tot)}">${asM(all.tot)}</b>（${all.days<182.6?'期間報酬 '+asPct(all.ret):'年化 '+asPct(all.xr)}）${all.divN?` <span class=h>含配息 ${asM(all.div)}</span>`:''}${tipI('撥款後損益＝未實現＋已實現＋配息。配息用公開的除權息資料，除息日當天就算（除息日前一天的股數 × 每股現金股利），不用記配息、不看月結；和下面「和 '+bm+' 比」同一套。💼 損益總覽的「已實現與股利」和券商 App 一樣，要記了配息才算。','撥款後損益的配息')}</div>
   ${(()=>{const s=asPostSplit(S);return s.n1&&s.n0?`<div class=asl>其中：撥款後有買賣的 ${s.n1} 檔 <b class="${asC(s.v1)}">${asM(s.v1)}</b>｜撥款前持股（之後沒有再買賣）${s.n0} 檔 <b class="${asC(s.v0)}">${asM(s.v0)}</b>${s.miss?' <span class=h>（'+s.miss+' 檔需現價）</span>':''}</div>`:''})()}
   <div class=asl>和 ${bm} 比：如果撥款日的持股和之後每一筆買賣，都改成同一天、同金額買賣 ${bm}<div>・全部：${asBmTxt(all)}</div><div>・主動：${asBmTxt(act)}</div></div>
   <div class=asl>${loan} <button class=lk onclick="setWs('loan')">看信貸 ›</button></div>`:`<div class=asl style="margin-top:8px"><button class=lk onclick="asPostSet(1)">📅 顯示撥款後績效</button> ${tipI('有用信貸投資時，看撥款日之後的損益和 vs '+bm+'。','撥款後績效')}</div>`}
   <div class=asl>現價：${pxStatus()} <button class=lk onclick="pxRefresh()">🔄 更新</button></div>`);
- const fx=$('asFix');if(fx)fx.innerHTML=typeof ckTodoHtml=='function'?ckTodoHtml():'';try{$('asAl').innerHTML=asStaleHtml()+asTmrHtml()}catch(e){console.error(e);const A=stAlerts(S);$('asAl').innerHTML=A.length?`<div class=stal>${fold('al',`⚠️ 提醒（${A.length}）`,esc(A[0].t).slice(0,24)+'…',`${A.slice(0,4).map(asAlRow).join('')}`)}</div>`:''}
+ const fx=$('asFix');if(fx)fx.innerHTML=typeof ckTodoHtml=='function'?ckTodoHtml():'';{const so=$('suToday');if(so)so.innerHTML=typeof suObHtml=='function'?suObHtml():''}try{$('asAl').innerHTML=asStaleHtml()+asTmrHtml()}catch(e){console.error(e);const A=stAlerts(S);$('asAl').innerHTML=A.length?`<div class=stal>${fold('al',`⚠️ 提醒（${A.length}）`,esc(A[0].t).slice(0,24)+'…',`${A.slice(0,4).map(asAlRow).join('')}`)}</div>`:''}
  // 配置
  const CS=asCash(),cash=CS.v!=null?Math.max(0,CS.v*1e4):null,tot=z.p.mv+z.a.mv+(cash||0),seg=(v,c,l)=>tot>0&&v>0?`<span style="width:${v/tot*100}%;background:${c}" title="${l}"></span>`:'';
  const W=(+S.Wp||0)+(+S.Wa||0)+(+S.Wc||0),G=asGroups(S);
- $('asAlloc').innerHTML=tot>0?fold('alloc','🧩 配置',`被動 ${(z.p.mv/tot*100).toFixed(0)}%｜主動 ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?'｜現金 '+(cash/tot*100).toFixed(0)+'%':''}`,`${typeof pieHtml=='function'?pieHtml('tw',pieTwTabs()):''}<div class=sub>和目標比</div><div class=asbar>${seg(z.p.mv,'var(--c2)','被動')}${seg(z.a.mv,'var(--c3)','主動')}${seg(cash,'var(--c8)','現金')}</div>
-  <div class=asl><span class=dot style="background:var(--c2)"></span>被動 ${(z.p.mv/tot*100).toFixed(0)}%　<span class=dot style="background:var(--c3)"></span>主動 ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?`　<span class=dot style="background:var(--c8)"></span>現金 ${(cash/tot*100).toFixed(0)}%`:''}${W>0?`<br><span class=h>目標：被動 ${((+S.Wp||0)/W*100).toFixed(0)}%｜主動 ${((+S.Wa||0)/W*100).toFixed(0)}%｜現金 ${((+S.Wc||0)/W*100).toFixed(0)}%</span>`:''}</div>
+ $('asAlloc').innerHTML=tot>0?fold('alloc','🧩 配置',`${asAcL('p')} ${(z.p.mv/tot*100).toFixed(0)}%｜${asAcL('a')} ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?'｜現金 '+(cash/tot*100).toFixed(0)+'%':''}`,`${typeof pieHtml=='function'?pieHtml('tw',pieTwTabs()):''}${asNL()?'':'<div class=sub>和目標比</div>'}<div class=asbar>${seg(z.p.mv,'var(--c2)',asAcL('p'))}${seg(z.a.mv,'var(--c3)',asAcL('a'))}${seg(cash,'var(--c8)','現金')}</div>
+  <div class=asl><span class=dot style="background:var(--c2)"></span>${asAcL('p')} ${(z.p.mv/tot*100).toFixed(0)}%　<span class=dot style="background:var(--c3)"></span>${asAcL('a')} ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?`　<span class=dot style="background:var(--c8)"></span>現金 ${(cash/tot*100).toFixed(0)}%`:''}${W>0&&!asNL()?`<br><span class=h>目標：被動 ${((+S.Wp||0)/W*100).toFixed(0)}%｜主動 ${((+S.Wa||0)/W*100).toFixed(0)}%｜現金 ${((+S.Wc||0)/W*100).toFixed(0)}%</span>`:''}</div>
   ${typeof futAllocHtml=='function'?futAllocHtml(z,cash):''}
-  <div class=asl>現金 ${CS.v==null?'<span class=h>還沒填</span>':`現在約 <b>主動 ${CS.a.toFixed(1)} 萬｜被動 ${CS.p.toFixed(1)} 萬</b> <span class="${CS.old?'wn':'h'}">（上次填 ${esc(asD(CS.d))}：主動 ${(+CS.L.a).toFixed(1)}、被動 ${(+CS.L.p).toFixed(1)} 萬${CS.est?'；之後的買賣、配息已自動加減，買進在交易當天就先扣':''}${CS.old?'；超過 30 天沒更新':''}）</span>`}
-   <div class="h cashln">更新交割帳戶餘額：主動 <input type=number step=any value="${S.cur&&S.cur.ca!=null?S.cur.ca:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.a:''}" onchange="asCashSet('ca',this.value)"> 萬<span style="width:6px"></span>被動 <input type=number step=any value="${S.cur&&S.cur.cp!=null?S.cur.cp:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.p:''}" onchange="asCashSet('cp',this.value)"> 萬${tipI('照交割帳戶今天的餘額填。\n信貸結算用的就是這兩格；兩格合計就是信貸頁的「追蹤帳戶現金合計」。','帳戶現金')}</div>
+  <div class=asl>現金 ${CS.v==null?'<span class=h>還沒填</span>':`現在約 <b>${asAcL('a')} ${CS.a.toFixed(1)} 萬｜${asAcL('p')} ${CS.p.toFixed(1)} 萬</b> <span class="${CS.old?'wn':'h'}">（上次填 ${esc(asD(CS.d))}：主動 ${(+CS.L.a).toFixed(1)}、被動 ${(+CS.L.p).toFixed(1)} 萬${CS.est?'；之後的買賣、配息已自動加減，買進在交易當天就先扣':''}${CS.old?'；超過 30 天沒更新':''}）</span>`}
+   <div class="h cashln">更新交割帳戶餘額：${asAcL('a')} <input type=number step=any value="${S.cur&&S.cur.ca!=null?S.cur.ca:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.a:''}" onchange="asCashSet('ca',this.value)"> 萬<span style="width:6px"></span>${asAcL('p')} <input type=number step=any value="${S.cur&&S.cur.cp!=null?S.cur.cp:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.p:''}" onchange="asCashSet('cp',this.value)"> 萬${tipI('照交割帳戶今天的餘額填。\n信貸結算用的就是這兩格；兩格合計就是信貸頁的「追蹤帳戶現金合計」。','帳戶現金')}</div>
    ${CS.legacy?`<div class=wn>舊資料只有現金合計 ${CS.L.t} 萬，先全部算在主動帳戶；請分成主動、被動兩格各填一次。</div>`:''}</div>
-  ${G.length?`<div class=asl>族群（占主動）：${G.map(g=>`<span class="${g.p>g.cap?'wn':''}">${esc(g.g)} ${g.p.toFixed(0)}%${g.p>g.cap?'（上限 '+g.cap+'%）':''}</span>`).join('、')}</div>`:''}`):'';
- if($('asRisk')){const H=asHeatCap(S);$('asRisk').innerHTML=fold('risk','🛡️ 風險',H.tot!=null?`壓力虧損 ${W2(H.tot)}／剩 ${W2(H.cap)} 萬${H.over?' ⚠️':''}`:`主動停損合計 ${W2(H.R.tot)} 萬`,asRiskHtml())}
+  ${G.length&&!asNS()?`<div class=asl>族群（占主動）：${G.map(g=>`<span class="${g.p>g.cap?'wn':''}">${esc(g.g)} ${g.p.toFixed(0)}%${g.p>g.cap?'（上限 '+g.cap+'%）':''}</span>`).join('、')}</div>`:''}`):'';
+ if($('asRisk')){const H=asHeatCap(S);$('asRisk').innerHTML=asNL()&&asNS()?'':fold('risk','🛡️ 風險',H.tot!=null&&!asNL()?`壓力虧損 ${W2(H.tot)}／剩 ${W2(H.cap)} 萬${H.over?' ⚠️':''}`:`主動停損合計 ${W2(H.R.tot)} 萬`,asRiskHtml())}
  asFoldInv();
  if($('asTrend'))asTrendDraw();
  // 庫存
@@ -94,14 +98,14 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
  const VR={ok:0,wn:1,h:2,bad:3};
  const so=(a,b)=>asSo=='my'&&typeof ordIx=='function'?(ordIx('tw',a.ac+'|'+a.c)-ordIx('tw',b.ac+'|'+b.c))||(b.mv||0)-(a.mv||0):asSo=='pl'?(b.ubp??-1e9)-(a.ubp??-1e9):asSo=='w'?(b.w??-1)-(a.w??-1):asSo=='stop'?(b.sd??-1e9)-(a.sd??-1e9):asSo=='v'?((a.vd?VR[a.vd.cls]??2:9)-(b.vd?VR[b.vd.cls]??2:9))||(b.mv||0)-(a.mv||0):(b.mv||0)-(a.mv||0);
  for(const r of L){const T=r.ac=='a'?asThesisOf(S,r.c):null;let k,l;
-  if(asG=='st'){if(r.ac=='p'){k='~p';l='🛡️ 被動（依配置）'}else if(T&&stStrat(S,T.sid)){const st=stStrat(S,T.sid);k=st.id;l='🧭 '+st.id+' '+st.name}else{k='~u';l='⚡ 主動・未分類'}}
-  else if(asG=='tag'){if(r.ac=='p'){k='~p';l='🛡️ 被動'}else{const G=stGrpOf(S,r.c),t=G[0];r.also=G.slice(1);k=t=='未分類'?'~u':'t'+t;l=t=='未分類'?'⚡ 主動・未分類':'🏷️ '+t}}
+  if(asG=='st'){if(r.ac=='p'){k='~p';l='🛡️ '+asAcL('p')+'（依配置）'}else if(T&&stStrat(S,T.sid)){const st=stStrat(S,T.sid);k=st.id;l='🧭 '+st.id+' '+st.name}else{k='~u';l='⚡ '+asAcL('a')+'・未分類'}}
+  else if(asG=='tag'){if(r.ac=='p'){k='~p';l='🛡️ '+asAcL('p')}else{const G=stGrpOf(S,r.c),t=G[0];r.also=G.slice(1);k=t=='未分類'?'~u':'t'+t;l=t=='未分類'?'⚡ '+asAcL('a')+'・未分類':'🏷️ '+t}}
   else if(asG=='no'){k='0';l='全部持股'}
-  else{k=r.ac=='p'?'1':'2';l=r.ac=='p'?'🛡️ 被動':'⚡ 主動'}
+  else{k=r.ac=='p'?'1':'2';l=r.ac=='p'?'🛡️ '+asAcL('p'):'⚡ '+asAcL('a')}
   (grp[k]=grp[k]||{l,L:[]}).L.push(r)}
  $('asList').innerHTML=Object.keys(grp).sort().map(k=>{const g=grp[k],mv=g.L.reduce((a,r)=>a+(r.mv||0),0),un=g.L.reduce((a,r)=>a+(r.ub||0),0);g.L.sort(so);
   const act=g.L.every(r=>r.ac=='a'),gp=act&&k!='2'&&k!='0'&&E.tot>0?mv/E.tot*100:null;
-  return`<div class=asgh data-gk="${esc(k)}"><span>${esc(g.l)}${gp!=null?' <small class=h>占主動 '+gp.toFixed(0)+'%</small>':''}</span><span>${W2(mv)} 萬　<span class="${asC(un)}">${asY(un)}</span></span></div>${g.L.map(r=>asRow(r,z.p.mv,E)).join('')}`}).join('')||(asF!='all'?'<div class=h style="margin:8px 0">沒有符合這個篩選的持股。</div>':'')||'<div class=h style="margin:8px 0">還沒有持股。按「＋記交易」記下第一筆，或在信貸頁的「撥款前狀態」填期初持股。</div>';
+  return`<div class=asgh data-gk="${esc(k)}"><span>${esc(g.l)}${gp!=null?' <small class=h>占'+asAcL('a')+' '+gp.toFixed(0)+'%</small>':''}</span><span>${W2(mv)} 萬　<span class="${asC(un)}">${asY(un)}</span></span></div>${g.L.map(r=>asRow(r,z.p.mv,E)).join('')}`}).join('')||(asF!='all'?'<div class=h style="margin:8px 0">沒有符合這個篩選的持股。</div>':'')||(asNL()?'<div class=asl style="margin:8px 0">還沒有持股。<button class=lk onclick="asTradeOpen()">＋記交易</button>記下第一筆；之後的買賣也從這裡記。</div>':'<div class=h style="margin:8px 0">還沒有持股。按「＋記交易」記下第一筆，或在信貸頁的「撥款前狀態」填期初持股。</div>');
  if(asCur&&$('asStopD')){const T=asThesisOf(S,asCur.c),px=num((S.px||{})[asCur.c]),st=T?num(T.stop):null;$('asStopD').innerText=px&&st?(stStopBroken(st,px)?stStopTxt(st,px):`現價距離停損 ${((st/px-1)*100).toFixed(1)}%`):''}
  // 📈 期貨區塊：fut-ui.js（沒有期貨資料時不顯示）
  if(typeof futDraw=='function')try{futDraw()}catch(e){console.error(e)}
@@ -117,8 +121,8 @@ function asAlRow(a){let b='';if(a.k=='dup'){b=` <button onclick="asMergeOpen('${
 function asRow(r,tot,E){const T=r.ac=='a'?asThesisOf(S,r.c):null,st=T?stStrat(S,T.sid):null,fl=[];
  if(T&&num(T.stop)!=null&&r.px!=null&&r.px<=num(T.stop))fl.push('🔻 跌破停損 '+T.stop);
  if(T&&num(T.tgtPx)!=null&&r.px!=null&&r.px>=num(T.tgtPx))fl.push('🎯 達到目標價 '+T.tgtPx);
- if(r.ac=='a'&&r.open&&E.tot>0){const p=(E.by[r.c]||0)/E.tot*100,cap=stCapStock(S,r.c);if(p>cap)fl.push(`⚠️ 占主動 ${p.toFixed(1)}%，超過上限 ${cap}%`)}
- const w=r.ac=='a'?(E.tot>0&&E.by[r.c]?E.by[r.c]/E.tot*100:null):(r.mv!=null&&tot>0?r.mv/tot*100:null),wl='占比',wd=r.ac=='a'?'主動':'被動';
+ if(r.ac=='a'&&r.open&&E.tot>0&&!asNS()){const p=(E.by[r.c]||0)/E.tot*100,cap=stCapStock(S,r.c);if(p>cap)fl.push(`⚠️ 占主動 ${p.toFixed(1)}%，超過上限 ${cap}%`)}
+ const w=r.ac=='a'?(E.tot>0&&E.by[r.c]?E.by[r.c]/E.tot*100:null):(r.mv!=null&&tot>0?r.mv/tot*100:null),wl='占比',wd=asAcL(r.ac=='a'?'a':'p');
  const om=typeof ORDM!='undefined'&&ORDM=='tw';
  return`<div class=asr data-ok="${r.ac}|${r.c}" onclick="${om?'':`asStock('${r.c}','${r.ac}')`}"><div class=a1><span><b>${esc(r.c)}</b> ${esc(nameOf(r.c))}${T?` ${asSid(T)} <small class=h>${T.id}</small>`:r.ac=='a'&&r.open?' <span class=thc>未分類</span>':''}${r.vd&&(r.vd.cls=='ok'||r.vd.cls=='bad')?` <small class="${r.vd.cls=='ok'?'ok':'bad'}">${r.vd.cls=='ok'?'✅ 可'+(T&&T.status=='plan'?'買':'加碼'):'⛔ 不買'}</small>`:''}</span><span class="${asC(r.open?r.ub:r.realB+r.div)}">${r.open?(r.ub!=null?asY(r.ub)+' <small>'+asPct(r.ubp)+'</small>':'<small class=wn>需現價</small>'):'已出清 '+asY(r.realB+r.div)}</span>${om?ordBtn('tw',r.ac+'|'+r.c):''}</div>
  <div class=a2><span>${r.open?R(r.q)+' 股｜均 '+(r.avgB!=null?r.avgB.toFixed(2):'—'):'0 股'}</span><span>${r.px!=null?'現 '+r.px+' <small>'+(r.auto?'收盤 ':'手填 ')+asD(r.pxd)+'</small>':''}</span></div>
@@ -183,7 +187,7 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
  const dvP=asDivPub(S,ac).filter(e=>e.c==cU(c)).reduce((a,e)=>a+e.v,0),tot=r.open&&r.un!=null?r.un+r.real+dvP:(!r.open?r.real+dvP:null);
  const tl=(S.trades||[]).map((x,i)=>({x,i})).filter(o=>cU(o.x.n)==c&&(o.x.ac=='a'?'a':'p')==ac).sort((a,b)=>(b.x.dt||'')>(a.x.dt||'')?1:(b.x.dt||'')<(a.x.dt||'')?-1:b.i-a.i);
  const ini=hasInit(S)?(S.init||[]).filter(z=>(z.ac=='a'?'a':'p')==ac&&cU(z.n)==c&&(+z.q||0)>0):[];
- return`<div class=ovh><button onclick="asClose()">✕</button><div><b>${esc(c)} ${esc(nameOf(c))}</b> <span class=h>${ac=='a'?'⚡ 主動':'🛡️ 被動'}</span></div>${ac=='a'?`<button class=aiq onclick="aiOpen({q:${(()=>{try{const T0=asThesisOf(S,c);return T0&&exEval(T0).some(x=>x.r&&x.r.v===true&&!exAckOf(T0,x.key))?"'exit'":"'buy'"}catch(e){return"'buy'"}})()},codes:['${esc(c)}']})">🤖 問 AI</button>`:''}</div>
+ return`<div class=ovh><button onclick="asClose()">✕</button><div><b>${esc(c)} ${esc(nameOf(c))}</b> <span class=h>${ac=='a'?'⚡ '+asAcL('a'):'🛡️ '+asAcL('p')}</span></div>${ac=='a'?`<button class=aiq onclick="aiOpen({q:${(()=>{try{const T0=asThesisOf(S,c);return T0&&exEval(T0).some(x=>x.r&&x.r.v===true&&!exAckOf(T0,x.key))?"'exit'":"'buy'"}catch(e){return"'buy'"}})()},codes:['${esc(c)}']})">🤖 問 AI</button>`:''}</div>
  <div class=asl>現價 <input type=number step=any data-px="${esc(c)}" value="${r.px??''}" placeholder="現價" style="width:100px"> <span class=h>${r.px!=null?(r.auto?'自動 '+asD(r.pxd)+' 收盤':'手填 '+asD(r.pxd)):'尚未填'}</span>${r.open&&r.mv!=null?` <span class=h>｜${r.ac=='a'?'占主動 '+(()=>{const E2=stExposure(S);return E2.tot>0?((E2.by[c]||0)/E2.tot*100).toFixed(1):'—'})():'占被動 '+(()=>{const p=asSum(S,'p').mv;return p>0?(r.mv/p*100).toFixed(1):'—'})()}%｜占全部持股 ${(()=>{const t=asSum(S).mv;return t>0?(r.mv/t*100).toFixed(1):'—'})()}%</span>`:''}</div>
  ${(()=>{const g=ac=='a'?stDups(S).find(g=>g.c==cU(c)):null;return g?`<div class="asal bad">⚠️ 這檔有 ${g.L.length} 個沒出場的論點：${g.L.map(T=>`${T.id}（${esc(T.sid||'未指定')}，${stBk(T)?'補記，':''}停損 ${esc(T.stop||'—')}）`).join('、')}。同一檔同時間只能有一個。 <button onclick="asMergeOpen('${esc(cU(c))}')">合併…</button></div>`:''})()}
  ${th}
@@ -211,7 +215,7 @@ function asTradeHtml(){const a=AT;return`<div class=ovh><button onclick="asBack(
  ${asSeg('k',[['buy','買進'],['sell','賣出'],['div','配息']])}
  <div class=g><label>${a.k=='div'?'除息日':'日期'}${asAtIn('dt','date')}</label><label>代號${asAtIn('c','','例如 2330','autocomplete=off')}<span class=h id=atNm>${asNmHtml()}</span></label></div>
  <div class=chips id=atSug></div>
- <label>部位${asSeg('ac',[['p','🛡️ 被動'],['a','⚡ 主動']])}</label>
+ <label>${asNL()?'類型':'部位'}${asSeg('ac',[['p','🛡️ '+asAcL('p')],['a','⚡ '+asAcL('a')]])}</label>
  <div class=g>${a.k=='div'?`<label>每股配息(元)${asAtIn('dps','number')}</label><label>發放日${asAtIn('pdt','date')}</label>`:`<label>股數${asAtIn('q','number','股數')}</label><label>成交價(元)${asAtIn('px','number','成交價')}</label>`}</div>
  <div class=h id=atFee></div><div id=atTh></div>
  <label>備註（選填）${asAtIn('note','','')}</label>
@@ -351,12 +355,13 @@ function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
  const r4=L?row(`<button class=lk onclick="setWs('loan');tab('R')">虧損上限 ›</button>`,`已用 <b class="${L.used>=75?'bad':L.used>=50?'wn':''}">${L.used.toFixed(0)}%</b>${L.Y!=null?'・約再跌 '+L.Y.toFixed(1)+'%':''}${tipI(`上限 ${W2(L.B)} 萬，剩 ${W2(Math.max(0,L.rb))} 萬${L.Y!=null?'，約可再跌 '+L.Y.toFixed(1)+'%':''}。\n買回後重新起算 ${nG}／${mx} 次${num(S.lossRef)?'（'+(S.lossRefD||'')+'）':''}。`,'虧損上限')}`,l1&&l1.on&&L.used>=+l1.th?`<div class="rks wn">① ${esc(l1.a||'停止加碼')}</div>`:''):'';
  const r5=lvX?row('曝險倍數（全帳戶）',`<b>${lvX.x} 倍</b>${tipI(lvX.t,'曝險倍數（全帳戶）')}`):row('曝險倍數（全帳戶）','<span class=h>先在上方「更新交割帳戶餘額」填現金</span>');
  const r6=es.n||es.na?row('出場紀律',`照規則 <b>${es.f}／${es.n}</b>${es.n?'（'+(es.f/es.n*100).toFixed(0)+'%）':''}${es.na?tipI(`出場訊號標為不適用 ${es.na} 次，不算在裡面。`,'出場紀律'):''}`):'';
- return`<div>${r1+r2+r3+r4+r5+r6}</div>`}
+ const nl=asNL(),ns=asNS();
+ return`<div>${(nl?'':r1)+(ns?'':r2)+(nl?'':r3+r4+r5)+(ns?'':r6)}</div>`}
 
 // ---------- 📈 資產趨勢（每天收盤畫一個點）
 let TRD=null;
 function asTrendDraw(){const el=$('asTrend');if(!el)return;const T=asTrend(S),F=b=>fold('trend','📈 資產趨勢',TRS,b);let TRS='';
- if(!T){el.innerHTML=F(`<div class=h>${S.dd?'收盤價資料讀取中，或撥款後還不到 2 個交易日。':'在信貸頁填撥款日後顯示。'}</div>`);return}
+ if(!T){el.innerHTML=F(`<div class=h>${asNL()?'收盤價資料讀取中，或開始記錄後還不到 2 個交易日（明天收盤後開始畫）。':S.dd?'收盤價資料讀取中，或撥款後還不到 2 個交易日。':'在信貸頁填撥款日後顯示。'}</div>`);return}
  const rg=S.trR||'all',vw=S.trV||'as',d0={'1m':addMon(TODAY,-1),'3m':addMon(TODAY,-3),'ytd':TODAY.slice(0,4)+'-01-01','all':''}[rg]||'';
  const P=T.pts.filter(p=>p.d>=d0);if(P.length<2){el.innerHTML=F('<div class=h>這段期間的資料不足 2 天。</div>');return}
  const a0=P[0],b0=P[P.length-1];let pk=0,mdd=0;for(const p of P){pk=Math.max(pk,p.twr);mdd=Math.min(mdd,p.twr/pk-1)}const tw=(b0.twr/a0.twr-1)*100;
