@@ -1,0 +1,132 @@
+// 🧭 第一次設定精靈（2026-12-21）：全新手機第一次打開時，一步一步問「想用來做什麼、有沒有信貸、現在有哪些持股」，
+// 填好就能用，不用先讀使用說明。也用來調整「顯示哪些功能」（底下「⚙️ 功能設定」）。
+// - S.use = { loan: 0/1, strat: 0/1 }：沒有這個欄位（舊的設定檔）＝全部功能都顯示，畫面和以前一樣。
+// - 不改任何計算：信貸條件、撥款前持股照原本的欄位存（L、Y、rates、dd、fee、Wp、Wa、init、initMode）。
+// 依賴 ui.js（S、save、build、tab、defTab、pickUi、imp、esc、nameOf、toast）、engine.js（norm、cU）、check.js（CK、ckLoad、ckM0，選用）
+// 投資帳本｜資產・策略・信貸｜https://ryanjj1111.github.io/Loan-Investment-Calculator/
+
+let SU = null;
+const suUse = () => S && S.use && typeof S.use == 'object' ? S.use : null;
+// 依用途隱藏用不到的功能：沒有 S.use 的舊設定檔不動
+function suApply() {
+  const u = suUse(), b = document.body; if (!b) return;
+  b.classList.toggle('u-noloan', !!u && !u.loan);
+  b.classList.toggle('u-nostrat', !!u && !u.strat);
+  if (!u || typeof isS == 'function' && isS()) return;
+  const w = typeof stWs == 'function' ? stWs() : '';
+  if ((w == 'loan' && !u.loan) || (w == 'st' && !u.strat)) { try { setWs('as') } catch (e) {} }
+}
+// 範例策略（新設定檔自動放的 3 個）沒有動過
+const suSeedOnly = () => (S.strategies || []).every(s => /^範例：/.test(s.name || '')) && !(S.theses || []).length;
+const suIsNew = () => !(S.trades || []).length && !(S.snaps || []).length && !(S.theses || []).length;
+const suEtf = c => /^00\d{2,4}[A-Z]?$/.test(cU(c));
+const suNum = v => { const x = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(x) ? x : null };
+// 最近收盤（檢核資料；還沒讀到時回 null）
+function suPx(c) { try { const m = typeof ckM0 == 'function' ? ckM0(c) : null; return m && +m.c > 0 ? +m.c : null } catch (e) { return null } }
+const suCkD = () => typeof CK != 'undefined' && CK && CK.d ? CK.d : '';
+
+// mode：'first'（第一次）或 'use'（只改顯示哪些功能）
+window.suOpen = (mode) => {
+  const u = suUse();
+  SU = { mode: mode || 'first', use: { loan: u ? +!!u.loan : 0, strat: u ? +!!u.strat : 0 },
+    loan: { L: '', Y: 7, r: '', dd: TODAY, fee: '', Wp: '', Wa: '' }, rows: [{ n: '', q: '', avg: '', ac: '' }] };
+  if (SU.mode == 'use' && !u) SU.use = { loan: 1, strat: 1 };
+  if (typeof ckLoad == 'function') ckLoad().then(() => { if (SU && SU.cur == 'hold') suRender() }).catch(() => {});
+  $('su').style.display = 'flex'; suRender();
+};
+window.suClose = () => { $('su').style.display = 'none'; SU = null };
+const suSteps = () => ['use', ...(SU.use.loan ? ['loan'] : []), 'hold', 'done'];
+window.suGo = d => { const L = suSteps(); const i = L.indexOf(SU.cur) + d; if (d > 0 && !suCheck()) return; if (i < 0) return; SU.cur = L[Math.min(i, L.length - 1)]; suRender(); const b = $('suBody'); if (b) b.scrollTop = 0 };
+window.suSet = (k, v) => { const p = k.split('.'); let o = SU; while (p.length > 1) o = o[p.shift()]; o[p[0]] = v; if (/^rows\.\d+\.n$/.test(k)) { const i = +k.split('.')[1], e = $('suN' + i); if (e) e.textContent = suRowInfo(SU.rows[i]) } if (/^use\./.test(k)) suRender() };
+window.suAdd = () => { SU.rows.push({ n: '', q: '', avg: '', ac: '' }); suRender() };
+window.suDel = i => { SU.rows.splice(i, 1); if (!SU.rows.length) SU.rows.push({ n: '', q: '', avg: '', ac: '' }); suRender() };
+window.suSimple = () => { suClose(); pickUi('simple') };
+function suRowInfo(r) { const c = cU(r.n); if (!c) return ''; const nm = typeof nameOf == 'function' ? nameOf(c) : ''; const px = suPx(c); return `${nm || '（找不到名稱，確認代號）'}${px ? `｜最近收盤 ${px}` : ''}` }
+function suRows() { return SU.rows.filter(r => cU(r.n) && (suNum(r.q) || 0) > 0) }
+// 每一步按「下一步」前檢查
+function suCheck() {
+  const e = [];
+  if (SU.cur == 'loan') { const l = SU.loan; if (!(suNum(l.L) > 0)) e.push('借款金額'); if (!(suNum(l.Y) > 0)) e.push('年期'); if (!(suNum(l.r) >= 0) || l.r === '') e.push('年利率'); if (!l.dd) e.push('撥款日'); if (l.Wp === '' || l.Wa === '') e.push('被動、主動各投入多少（沒有就填 0）');
+    if (!e.length && (suNum(l.Wp) || 0) + (suNum(l.Wa) || 0) > suNum(l.L) + 1e-9) { toast('被動＋主動投入超過借款金額'); return false } }
+  if (SU.cur == 'hold') { const bad = SU.rows.filter(r => cU(r.n) && !((suNum(r.q) || 0) > 0)); if (bad.length) e.push(`${bad.map(r => cU(r.n)).join('、')} 的股數`) }
+  if (e.length) { toast('請填：' + e.join('、')); return false }
+  return true;
+}
+const suOpt = (k, on, t, d, dis) => `<label class="suo${on ? ' on' : ''}${dis ? ' dis' : ''}"><input type=checkbox ${on ? 'checked' : ''} ${dis ? 'disabled' : `onchange="suSet('${k}',this.checked?1:0)"`}><span><b>${t}</b><small>${d}</small></span></label>`;
+const suIn = (k, v, ph, t = 'text', x = '') => `<input type=${t} value="${esc(String(v == null ? '' : v))}" placeholder="${esc(ph)}" oninput="suSet('${k}',this.value)" ${t == 'text' ? '' : 'inputmode=decimal'} ${x}>`;
+
+function suRender() {
+  if (!SU) return; const L = suSteps(); if (!SU.cur || !L.includes(SU.cur)) SU.cur = L[0];
+  const i = L.indexOf(SU.cur), first = SU.mode == 'first', loanW = SU.use.loan;
+  const dots = first ? `<div class=sud>${L.map((s, k) => `<i class="${k < i ? 'ok' : k == i ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  let h = '';
+  if (SU.cur == 'use') {
+    h = `<h2>${first ? '歡迎使用投資帳本' : '⚙️ 功能設定'}</h2>
+<div class=h>${first ? '先回答幾題，只留下你用得到的功能，約 3 分鐘。<b>資料只存在這支手機的瀏覽器</b>，不會上傳。' : '沒勾的功能會隱藏，資料不會刪掉，之後勾回來就會出現。'}</div>
+<div class=suq>你想用來做什麼？</div>
+${suOpt('', 1, '📊 記錄持股、看損益', '台股、美股的持股、損益、配息，每天自動更新收盤價', 1)}
+${suOpt('use.loan', SU.use.loan, '💰 我有借錢投資（信貸）', '看借錢有沒有比「不借、每月定期定額」好，設定最多能虧多少')}
+${suOpt('use.strat', SU.use.strat, '🧭 用策略管理買賣', '每檔寫下買進理由和停損，App 每天幫你檢查條件、提醒該做的事')}
+${first ? `<div class=sua><button class=lnk onclick="suSimple()">只想試算「借錢投資划算嗎」？→ 簡易版</button>
+<label class=lnk>已經有設定檔？匯入 JSON<input type=file accept=".json,application/json" onchange="suClose();imp(this)" style="display:none"></label></div>` : ''}`;
+  } else if (SU.cur == 'loan') {
+    const l = SU.loan;
+    h = `<h2>💰 信貸條件</h2><div class=h>照貸款合約填。其他細節（每月收入支出、虧損上限、ETF 比例）之後在「💰 信貸」頁調整。</div>
+<div class=sug><label>借款金額（萬）${suIn('loan.L', l.L, '例如 100', 'number')}</label><label>年期（年）${suIn('loan.Y', l.Y, '7', 'number')}</label>
+<label>年利率（%）${suIn('loan.r', l.r, '例如 2.9', 'number', 'step=any')}</label><label>撥款日${suIn('loan.dd', l.dd, '', 'date')}</label>
+<label>開辦費（元）${suIn('loan.fee', l.fee, '沒有填 0', 'number')}</label></div>
+<div class=suq>借到的錢怎麼投入？</div>
+<div class=sug><label>被動：長期持有 ETF（萬）${suIn('loan.Wp', l.Wp, '例如 50', 'number', 'step=any')}</label><label>主動：自己選股（萬）${suIn('loan.Wa', l.Wa, '例如 40', 'number', 'step=any')}</label></div>
+<div class=h>剩下的當保留現金（付利息、跌時加碼）。</div>`;
+  } else if (SU.cur == 'hold') {
+    const ckd = suCkD();
+    h = `<h2>📋 ${loanW ? '借錢之前就有的台股' : '現在的台股持股'}</h2>
+<div class=h>打開券商 App 的「庫存」照著填。<b>成本均價</b>是券商顯示的每股均價（含手續費），損益才會和券商一樣。${loanW ? '借錢之後才買的，之後用「＋記交易」記。' : '之後的買賣用「＋記交易」記。'}</div>
+<div class=sur>${SU.rows.map((r, k) => `<div class=suw><div class=sux>${suIn(`rows.${k}.n`, r.n, '代號，例如 0050', 'text', 'autocomplete=off autocapitalize=characters')}<button class=sdel onclick="suDel(${k})" aria-label="刪除">✕</button></div>
+<div class=h id=suN${k}>${esc(suRowInfo(r))}</div>
+<div class=sux>${suIn(`rows.${k}.q`, r.q, '股數（1 張＝1000）', 'number')}${suIn(`rows.${k}.avg`, r.avg, '成本均價（元／股）', 'number', 'step=any')}</div>
+<div class=sux><select onchange="suSet('rows.${k}.ac',this.value)"><option value="" ${!r.ac ? 'selected' : ''}>自動（ETF＝${loanW ? '被動' : '長期持有'}，個股＝${loanW ? '主動' : '自己選股'}）</option><option value=p ${r.ac == 'p' ? 'selected' : ''}>${loanW ? '被動部位' : '長期持有'}</option><option value=a ${r.ac == 'a' ? 'selected' : ''}>${loanW ? '主動部位' : '自己選股'}</option></select></div></div>`).join('')}</div>
+<button onclick="suAdd()">＋再加一檔</button>
+<div class=h style="margin-top:8px">起算價用${loanW ? '撥款日' : '最近一個交易日'}的收盤價${ckd ? `（目前資料到 ${ckd.slice(5).replace('-', '/')}）` : ''}${loanW ? '；撥款日比較早的話，之後到「💰 信貸 → 撥款前狀態」把收盤價改成撥款日那天' : ''}。沒有持股或想之後再填，直接按「下一步」。美股在最後一步新增。</div>`;
+  } else {
+    const n = suRows().length;
+    h = `<h2>✅ 差不多了</h2>
+<div class=h>${n ? `會記下 ${n} 檔台股持股。` : '還沒有台股持股，之後用「＋記交易」記。'}${SU.use.loan ? '信貸條件會存進「💰 信貸」。' : ''}</div>
+<div class=suq>三件事讓你用得更順</div>
+<ol class=sul><li><b>備份</b>：資料只存在這個瀏覽器，換手機或清除瀏覽資料就會不見。按「開始使用」後到最下面「⬇️ 匯出設定檔」存一份到雲端硬碟，之後每月存一次。</li>
+<li><b>加入主畫面</b>：iPhone 用 Safari 按「分享 → 加入主畫面」；Android 用 Chrome 按右上「⋮ → 加入主畫面」。之後從圖示打開就像 App。</li>
+<li><b>有美股</b>：到「📊 資產 → 美股」按「＋新增美股帳戶」，照券商填持股。</li></ol>
+<div class=h>之後想改顯示哪些功能，按最下面的「⚙️ 功能設定」。看不懂的地方按 ⓘ 或「📖 使用說明」。</div>`;
+  }
+  const last = SU.cur == 'done', nav = SU.mode == 'use'
+    ? `<button onclick="suClose()">取消</button><button class=pri onclick="suSaveUse()">儲存</button>`
+    : `${i ? `<button onclick="suGo(-1)">上一步</button>` : `<span></span>`}<button class=pri onclick="${last ? 'suFinish()' : 'suGo(1)'}">${last ? '開始使用' : '下一步'}</button>`;
+  $('suBody').innerHTML = dots + h + `<div class=sun>${nav}</div>`;
+}
+
+// 只改顯示哪些功能
+window.suSaveUse = () => {
+  const was = suUse(); S.use = { loan: SU.use.loan, strat: SU.use.strat };
+  if (S.use.strat && was && !was.strat && !(S.strategies || []).length && typeof stSeed == 'function') stSeed(S);
+  save(); suClose(); build(); suApply();
+  toast(S.use.loan && !(+S.L > 0) ? '已顯示「💰 信貸」：到信貸頁填信貸條件' : '已更新顯示的功能');
+};
+
+// 完成：寫進設定（只用原本的欄位）
+window.suFinish = () => {
+  const u = SU.use, l = SU.loan, ckd = suCkD();
+  S.ui = 'pro'; S.use = { loan: u.loan, strat: u.strat };
+  if (u.loan) {
+    S.L = suNum(l.L); S.Y = suNum(l.Y); S.rates = [{ k: 1, r: suNum(l.r) }]; S.dd = l.dd; S.fee = suNum(l.fee) || 0;
+    S.Wp = suNum(l.Wp) || 0; S.Wa = suNum(l.Wa) || 0;
+  } else { S.L = 0; S.Wp = 0; S.Wa = 0; S.fee = 0; S.dd = ckd && ckd <= TODAY ? ckd : TODAY }
+  const rows = suRows().map(r => { const c = cU(r.n), q = suNum(r.q), avg = suNum(r.avg), px = suPx(c) || avg || '';
+    return { ac: r.ac || (suEtf(c) ? 'p' : 'a'), n: c, q, px, c0: avg ? Math.round(avg * q) : '' } });
+  if (rows.length) { S.init = rows; S.initMode = 'detail' } else { S.init = []; S.initMode = 'none' }
+  if (!u.strat && suSeedOnly()) S.strategies = [];
+  try { norm(S) } catch (e) {}
+  ls('lcg', '1'); ls('lcw', 'as');
+  save(); suClose(); build(); suApply(); try { tab(defTab()); setWs('as') } catch (e) {}
+  if (typeof pxLoad == 'function') setTimeout(() => pxLoad(0), 300);
+  toast(rows.length ? `已記下 ${rows.length} 檔持股` : '設定好了，用「＋記交易」記第一筆');
+};

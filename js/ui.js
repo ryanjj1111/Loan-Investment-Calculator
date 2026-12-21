@@ -519,8 +519,8 @@ window.expCsv=()=>{const ss=sortedSnaps(),tw=twr(S,ss.map(o=>o.s)),q=v=>'"'+Stri
  ss.forEach((o,k)=>{const s=o.s,r=settle(S,s),t=tw[k];if(!r)return;rows.push([sDate(s),(+s.p).toFixed(2),(+s.a).toFixed(2),s.c,s.bp??'',s.ba??'',s.d??'',s.x50??'',r.sbOk?r.sb.toFixed(2):'',Math.round(r.rem),W2(r.real),W2(r.af),W2(r.ao),isNaN(r.x)?'':fx(r.x),t?t.rp.toFixed(2):'',t?t.ra.toFixed(2):'',s.note||''])});
  dl('loan-settlements-'+new Date().toISOString().slice(0,10)+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
 // 整份換成另一份資料（匯入設定檔、雲端還原共用）
-function impApply(raw,kind){const pu=S.ui,m=migrate(raw);S=m.o;fixCur();ls('lce',sigE());setTimeout(()=>{ls('lch',sig());ls('lcx',new Date().toISOString());ls('lcxk',kind||'file');bkUpd()},0);if(hasSettle())S.ui='pro';else if(!S.ui)S.ui=pu||'pro';$('chz').style.display='none';hi=null;lastE=[];save();build();tab(isS()?'F':curT);if(m.note)alert(m.note)}
+function impApply(raw,kind){const pu=S.ui,m=migrate(raw);S=m.o;fixCur();ls('lce',sigE());setTimeout(()=>{ls('lch',sig());ls('lcx',new Date().toISOString());ls('lcxk',kind||'file');bkUpd()},0);if(hasSettle())S.ui='pro';else if(!S.ui)S.ui=pu||'pro';$('chz').style.display='none';if($('su'))$('su').style.display='none';hi=null;lastE=[];save();build();tab(isS()?'F':curT);if(typeof suApply=='function')suApply();if(m.note)alert(m.note)}
 window.imp=el=>{const f=el.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const raw=JSON.parse(rd.result);if(typeof rpGuard=='function'&&!rpGuard(raw)){el.value='';return}impApply(raw,'file')}catch(e){alert('JSON 格式錯誤')}el.value=''};rd.readAsText(f)};
-window.resetD=()=>{if(confirm('清除目前所有設定、出入金與結算紀錄，回到預設？（建議先匯出備份）')){ls('lc3',null);load();lastE=[];hi=null;build();tab('F');if(!S.ui)$('chz').style.display='flex'}};
+window.resetD=()=>{if(confirm('清除目前所有設定、出入金與結算紀錄，回到預設？（建議先匯出備份）')){ls('lc3',null);load();lastE=[];hi=null;build();tab('F');if(typeof suApply=='function')suApply();if(!S.ui)suOpen('first')}};
 window.showGd=()=>{$('gdn').checked=ls('lcg')=='1';$('gd').style.display='flex'};
 window.closeGd=()=>{ls('lcg',$('gdn').checked?'1':null);$('gd').style.display='none'};
