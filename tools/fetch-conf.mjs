@@ -1,6 +1,6 @@
 // 台股法說會行事曆（全市場公開資料，不含任何個人持股）→ data/mkt/tw-conf.json
 //   來源：證交所、櫃買中心的重大訊息（OpenAPI，一次只有一個發言日的公告），挑出召開／受邀參加法人說明會的公告，
-//   解析日期、時間、主辦、地點，併進舊清單（排程漏跑一天也不會丟掉之前的），只留「還沒開的」和「過去 7 天」。
+//   解析日期、時間、主辦、地點，併進舊清單（排程漏跑一天也不會丟掉之前的），只留「還沒開的」和「過去 10 天」。
 //   用途：晨報、App 提醒法說日期。為什麼要另存：重大訊息只在公告隔天看得到一次，法說通常是一週後才開。
 // 用法：node tools/fetch-conf.mjs（MKT_DEBUG=1 印欄位與解析結果）
 // 測試：node tools/test/conf-test.mjs（parseConf、mergeConf）
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const URLS = [['上市', 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L'], ['上櫃', 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O']];
-const KEEP_PAST = 7;   // 開完之後再留幾天（晨報「昨天法說」要用）
+const KEEP_PAST = 10;   // 開完之後再留幾天（法說的報導常晚幾天才有，留久一點方便回頭查；2026-12-22 由 7 天改）
 
 // 欄位名稱兩家不一定一樣、還可能有空白（證交所「主旨 」），用多個名稱找
 const ent = t => t.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
@@ -87,7 +87,7 @@ async function main() {
     add.push(...got) }
   const list = mergeConf(old.list, add, today);
   const out = { upd: new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' '), src: '證交所、櫃買中心重大訊息（OpenAPI）',
-    note: '公開資料。台股法說會：c 代號、n 名稱、mkt 上市／上櫃、d 日期、t 時間、host 主辦（受邀參加的券商，或公司自辦）、where 地點、ann 公告日。只留還沒開的和過去 7 天；取消的會拿掉。', list };
+    note: '公開資料。台股法說會：c 代號、n 名稱、mkt 上市／上櫃、d 日期、t 時間、host 主辦（受邀參加的券商，或公司自辦）、where 地點、ann 公告日。只留還沒開的和過去 10 天；取消的會拿掉。', list };
   if (JSON.stringify(old.list || []) === JSON.stringify(list)) { console.log(`法說行事曆沒有變（${list.length} 場）`); return }
   fs.mkdirSync('data/mkt', { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out) + '\n');
   console.log(`已寫入 ${OUT}：${list.length} 場（今天以後 ${list.filter(x => x.d >= today).length} 場）${bad.length ? `；${bad.join('、')}讀不到，保留舊的` : ''}`) }

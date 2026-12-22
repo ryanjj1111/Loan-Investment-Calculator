@@ -3,9 +3,9 @@
 // ================= 計算核心（純函式，無 DOM）=================
 const TODAY=(()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())})();
 const DEF={v:10,pxa:{},feeMode:'now',feeDay:10,strategies:[],theses:[],tags:{},ui:'',rng:'all',ptLast:0,trades:[],names:{},px:{},trOpen:1,trG:{},init:[],initMode:'none',pxd:{},feeSame:1,bm:'0050',hi50:'',trMore:0,fees:{p:{d:6,mn:20},a:{d:6,mn:20}},
- L:100,Y:7,rates:[{k:1,r:2.9}],fee:6000,feeDed:1,dd:TODAY,lock:12,pen:3,early:0,E:0,
+ L:100,Y:5,rates:[{k:1,r:3.5}],fee:5000,feeDed:1,dd:TODAY,lock:24,pen:3,early:0,E:0,
  sals:[{m:TODAY.slice(0,7),v:80000}],livs:[{m:TODAY.slice(0,7),v:45000}],
- Wc:0,Wp:50,Wa:49.4,lk:{Wc:1},K:3,Ra:10,cr:1.5,
+ Wc:0,Wp:50,Wa:49.5,lk:{Wc:1},K:3,Ra:10,cr:1.5,
  etfs:[{n:'0050',w:100,p:7.9,y:2.9,c:1}],
  tax:20,bf:0.1425,stE:0.1,stS:0.3,
  sv0p:0,sv0a:0,sv0:0,sc0:0,p0050:'',br:6,grow:0,
