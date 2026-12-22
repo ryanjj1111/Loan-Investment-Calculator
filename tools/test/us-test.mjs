@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift,usEvMarks,usDayChg};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usDripUndo,usDripQ,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift,usEvMarks,usDayChg};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -131,7 +131,7 @@ ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
  const S4=E.usTxApply(A0,{k:'s',n:'CCC',q:1,px:50,cash:1});
  eq([S4.items.find(x=>x.n=='CCC'),S4.rec.costC,S4.rec.pnlC],[{n:'CCC',q:2,c0:null},null,null],'賣出沒填成本的：股數照扣、損益算不出（null）');
  eq([E.usTxApply(A0,{k:'s',n:'AAA',q:11,px:1}).err,E.usTxApply(A0,{k:'s',n:'ZZZ',q:1,px:1}).err,E.usTxApply(A0,{k:'s',n:'AAA',q:1,px:0}).err,E.usTxApply(A0,{k:'s',n:'AAA',q:1,px:1,cost:2000}).err],
-  ['這個帳戶只有 10 股 AAA','這個帳戶沒有 ZZZ','成交價要大於 0','賣出部分的成本超過這一檔剩下的成本（1000.00）'],'賣出：股數超過、沒有這一檔、價格 0、成本超過都擋下');
+  ['這個帳戶只有 10 股 AAA（多 1 股，超過 5% 不會自動當成股利再投入；真的比較多就先到「更新部位」改股數）','這個帳戶沒有 ZZZ','成交價要大於 0','賣出部分的成本超過這一檔剩下的成本（1000.00）'],'賣出：股數超過、沒有這一檔、價格 0、成本超過都擋下');
  const B1=E.usTxApply(A0,{k:'b',n:'AAA',q:2,px:125,fee:1,cash:1});
  eq([B1.items.find(x=>x.n=='AAA'),B1.cash,B1.rec.costC,B1.rec.pnlC],[{n:'AAA',q:12,c0:1251},983.56,25100,null],'買進：股數、成本加上去（含手續費），現金扣掉');
  const B2=E.usTxApply(US.accts[1],{k:'b',n:'NEW',q:1.5,px:10,cash:0});
@@ -178,4 +178,20 @@ ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
 {const T={rows:[{n:'AAA',q:10,px:110,src:'a'},{n:'BBB',q:2,px:50,src:'a'},{n:'CCC',q:3,px:9,src:'m'}]},D=E.usDayChg(T,{d:'2026-12-18',pv:{AAA:100,BBB:52}});
  eq([D.amtC,D.n,D.miss,D.top.n,D.d],[(10*10-2*2)*100,2,1,'AAA','2026-12-18'],'今日漲跌：有自動價的持股和前一日收盤比，手填價的另外數');
  near(D.pct,96/1104*100,'今日漲跌 %');ok(E.usDayChg(T,null)==null,'沒有自動價格檔：不算')}
+// ---- 7) 股利再投入（股數比 App 多一點；數字都是虛構的）
+{const A={cash:100,items:[{n:'AAA',q:3.0006,c0:915.9}]};
+ const R=E.usTxApply(A,{k:'s',n:'AAA',q:3.0022,px:341.03,fee:0.02,cash:1});
+ ok(!R.err,'賣出股數比 App 多 0.0016 股（< 5%）：不擋');
+ eq([R.rec.dq,R.rec.dC],[0.0016,55],'差額當成股利再投入：0.0016 股 × 341.03 ≈ $0.55');
+ eq(R.rec.procC,102382,'實拿＝3.0022 × 341.03 − 0.02（券商的成交價只顯示到分，可能差 1 分）');
+ eq(R.rec.costC,91590+55,'扣掉的成本＝原本成本＋股利再投入');
+ eq(R.rec.pnlC,102382-91645,'已實現損益只算原本的股數（股利那一點另外算）');
+ ok(!R.items.some(x=>x.n=='AAA'),'全部賣出，這一檔移除');eq(R.cash,1123.82,'現金加實拿');
+ ok(/超過 5%/.test(E.usTxApply(A,{k:'s',n:'AAA',q:3.2,px:341,cash:0}).err||''),'多超過 5%：擋下，請先更新部位');
+ eq(E.usDripQ({q:5,c0:1},5.002),0.002,'usDripQ：多 0.002 股');ok(E.usDripQ({q:5},6)<0,'usDripQ：多 20% → 負數（不自動）');
+ const U=E.usDripUndo({cash:1,items:[{n:'BBB',q:5.0015,c0:963.5}]},{n:'BBB',q:0.0015,amtC:21});
+ eq([U.items[0].q,U.items[0].c0],[5,963.29],'刪掉股利再投入：股數、成本扣回去');
+ ok(E.usDripUndo({items:[]},{n:'BBB',q:0.1,amtC:1}).err,'那一檔已經沒了：還原不了');
+ const Z=E.usRealized([{k:'s',n:'AAA',q:3.0022,procC:102381,pnlC:10736,d:'2026-12-21'},{k:'div',drip:1,n:'AAA',q:0.0016,amtC:55,d:'2026-12-21'}],'2026');
+ eq([Z.pnlC,Z.divC],[10736,55],'已實現和股利分開算，股利再投入算進股利')}
 console.log(`\n${n-bad}／${n} 通過`);process.exit(bad?1:0);

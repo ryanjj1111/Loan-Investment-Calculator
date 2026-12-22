@@ -89,10 +89,15 @@ function usDiff(b,a){const L=[],B={},Af={};for(const x of usClean(b.items))B[x.n
 // ---------- 記買進／賣出（快照帳戶）：照一筆交易改股數、成本、現金，並算出已實現損益
 // t={k:'s'|'b',n,q,px,fee,cost,cash}；cost＝賣出部分的成本（美元，留空＝照均價扣）；cash＝錢進出這個帳戶的美元現金
 // 回傳 {err} 或 {items,cash,rec}；rec 的金額都是「分」：amtC 成交金額、procC 賣出實拿／買進總花費、costC 扣掉（或加上）的成本、pnlC 已實現損益（沒有成本＝null）
+// 股利再投入（2026-12-22）：券商把股息自動買成零股，股數會比 App 多一點。賣出或更新部位時股數比 App 多、差額不超過持股的 5%，
+// 差額就當成股利再投入：成本加「差額 × 價格」，同一筆金額記成股利（k:'div'、drip:1，不動現金）
+const US_DRIP_MAX=0.05;
+function usDripQ(it,q){if(!it||!(q>it.q+1e-9))return 0;const x=usQ(q-it.q);return x<=it.q*US_DRIP_MAX+1e-9?x:-x}
 function usTxApply(A,t){const k=t&&t.k=='b'?'b':'s',n=usCode(t&&t.n),q=usQ(usNum(t&&t.q)),px=usNum(t&&t.px),fee=usNum(t&&t.fee)||0,items=usClean(A&&A.items),it=items.find(x=>x.n==n),cash0=usNum(A&&A.cash);
  if(!n||!/^[A-Z0-9.\-]{1,10}$/.test(n))return{err:'代號看起來不對'};if(!(q>0))return{err:'股數要大於 0'};if(!(px>0))return{err:'成交價要大於 0'};if(fee<0)return{err:'手續費不能是負的'};
  const amtC=Math.round(q*px*100),feeC=usC(fee);let costC,procC,pnlC=null,cash=cash0,c0C=it&&it.c0!=null?usC(it.c0):null;
- if(k=='s'){if(!it)return{err:`這個帳戶沒有 ${n}`};if(q>it.q+1e-9)return{err:`這個帳戶只有 ${usQt0(it.q)} 股 ${n}`};
+ let dq=0,dC=0;
+ if(k=='s'){if(!it)return{err:`這個帳戶沒有 ${n}`};if(q>it.q+1e-9){const x=usDripQ(it,q);if(x<0)return{err:`這個帳戶只有 ${usQt0(it.q)} 股 ${n}（多 ${usQt0(-x)} 股，超過 5% 不會自動當成股利再投入；真的比較多就先到「更新部位」改股數）`};dq=x;dC=Math.round(dq*px*100);it.q=usQ(it.q+dq);if(c0C!=null){c0C+=dC;it.c0=c0C/100}}
   const all=Math.abs(q-it.q)<1e-9,cu=usNum(t.cost);if(cu!=null&&cu<0)return{err:'成本不能是負的'};
   costC=cu!=null?usC(cu):c0C==null?null:all?c0C:Math.round(c0C*q/it.q);if(c0C!=null&&costC>c0C)return{err:`賣出部分的成本超過這一檔剩下的成本（${(c0C/100).toFixed(2)}）`};
   procC=amtC-feeC;if(costC!=null)pnlC=procC-costC;
@@ -100,7 +105,10 @@ function usTxApply(A,t){const k=t&&t.k=='b'?'b':'s',n=usCode(t&&t.n),q=usQ(usNum
   if(t.cash)cash=Math.round((cash0||0)*100+procC)/100}
  else{costC=procC=amtC+feeC;if(t.cash){if(Math.round((cash0||0)*100)<procC)return{err:'這個帳戶的美元現金不夠；錢不是從帳戶現金出的就取消勾選'};cash=Math.round((cash0||0)*100-procC)/100}
   if(it){it.q=usQ(it.q+q);it.c0=c0C==null?null:(c0C+costC)/100}else items.push({n,q,c0:costC/100})}
- return{items,cash,rec:Object.assign({k,n,q,px,fee,amtC,procC,costC,pnlC,cash:t.cash?1:0},t.cash&&cash0==null?{cn:1}:{})}}
+ return{items,cash,rec:Object.assign({k,n,q,px,fee,amtC,procC,costC,pnlC,cash:t.cash?1:0},t.cash&&cash0==null?{cn:1}:{},dq?{dq,dC}:{})}}
+// 刪掉一筆股利再投入並還原：股數、成本扣回去
+function usDripUndo(A,r){const items=usClean(A&&A.items),it=items.find(x=>x.n==r.n);if(!it||it.q<r.q-1e-9)return{err:`帳戶裡的 ${r.n} 已經不到 ${usQt0(r.q)} 股，還原不了`};
+ if(Math.abs(it.q-r.q)<1e-9)items.splice(items.indexOf(it),1);else{it.q=usQ(it.q-r.q);if(it.c0!=null)it.c0=Math.max(0,usC(it.c0)-r.amtC)/100}return{items,cash:usNum(A&&A.cash)}}
 const usQt0=q=>String(usQ(q));
 // rec.cn＝記這筆之前帳戶現金是沒填的
 // 刪除一筆交易並還原它對股數、成本、現金的影響；之後手動改過部位、還原不了時回傳 err（可以改用「只刪紀錄」）
