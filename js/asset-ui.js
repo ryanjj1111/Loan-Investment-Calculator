@@ -447,7 +447,7 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
  return{D,act,near,watch,orders,room,cand,H,FT}}
 // 計畫和實際對帳：資料定案時存當天的清單（只存代號、買賣、股數），隔天比對實際交易
 function asTmrLog(R){if(!R.D.final)return;const d=R.D.d;S.tmrLog=S.tmrLog||[];if(S.tmrLog.some(x=>x.d==d))return;
- S.tmrLog.unshift({d,it:R.orders.map(o=>({c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0}))});S.tmrLog=S.tmrLog.slice(0,30);try{save()}catch(e){}}
+ S.tmrLog.unshift({d,it:R.orders.map(o=>{const T=o.th?stThesis(S,o.th):null,st=T?num(T.stop):null;return{c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0,...(st!=null&&!o.buy?{st}:{})}})});S.tmrLog=S.tmrLog.slice(0,30);try{save()}catch(e){}}
 function asTmrCheck(){const L=(S.tmrLog||[]).filter(x=>x.d<asExpTd()&&x.it.length).slice(0,1)[0];if(!L)return null;const nx=asNextTd(L.d);let done=0,dec=0,miss=[];
  for(const o of L.it){const tr=(S.trades||[]).some(x=>cU(x.n)==o.c&&x.dt>L.d&&x.dt<=nx&&(o.s=='賣'?x.k=='sell':x.k=='buy'));const T=o.th?stThesis(S,o.th):null,ak=T&&o.k&&o.k!='stop'?(T.exAck||{})[o.k]:null;
   if(tr)done++;else if(ak&&(ak.k=='skip'||ak.k=='na'))dec++;else if(!o.b)miss.push(o)}
@@ -460,8 +460,18 @@ function asTmrMiss(){const ex=asExpTd(),out={};
    if((S.trades||[]).some(x=>cU(x.n)==o.c&&x.k=='sell'&&x.dt>L.d))continue;const k=o.k||'stop';
    if((T.exLog||[]).some(z=>z.key==k&&(z.k=='skip'||z.k=='na'||z.k=='sell')&&((z.pd||z.d)>=L.d)))continue;
    if(k!='stop'){const ak=(T.exAck||{})[k];if(ak&&(typeof ak=='string'||ak.k=='skip'||ak.k=='na'))continue}
-   const id=T.id+'|'+k,m=out[id]||(out[id]={T,c:o.c,k,first:L.d,n:0});m.n++;if(L.d<m.first)m.first=L.d}}
+   const id=T.id+'|'+k,m=out[id]||(out[id]={T,c:o.c,k,first:L.d,last:L.d,n:0,occ:[]});m.n++;m.occ.push({d:L.d,o});if(L.d<m.first)m.first=L.d;if(L.d>m.last)m.last=L.d}}
+ // 計畫之後停損改過（2026-12-22）：每一次沒賣的那天，收盤都沒跌破現在的停損價（或現在的停損價比當時低）→ 顯示改了什麼、可以一鍵確認
+ for(const m of Object.values(out)){if(m.k!='stop')continue;const cs=num(m.T.stop);if(cs==null)continue;
+  const lg=(S.thLog||[]).filter(z=>z.id==m.T.id&&z.f=='stop'&&String(z.at).slice(0,10)>=m.first);
+  const chk=x=>{const pc=typeof PXH!='undefined'&&PXH[x.d]?num(PXH[x.d][m.c]):null,ps=x.o.st!=null?num(x.o.st):null;return{pc,ps,ok:(pc!=null&&pc>cs)||(pc==null&&ps!=null&&cs<ps)}};
+  const R=m.occ.map(chk);if(!R.length||!R.every(x=>x.ok))continue;const f=R[m.occ.findIndex(x=>x.d==m.first)]||R[0];
+  m.ls={from:f.ps??(lg.length?num(lg[0].o):null),to:cs,pc:f.pc,at:lg.length?String(lg[lg.length-1].at).slice(0,10):''}}
  return Object.values(out).sort((a,b)=>a.first<b.first?-1:1)}
+// 計畫之後放寬了停損、收盤也沒跌破新的停損：一鍵記成「不照做：放寬停損」，提醒就不再出現（紀錄留著給季復盤）
+window.asMissAck=(id,d)=>{const m=asTmrMiss().find(z=>z.T.id==id&&z.k=='stop');if(!m||!m.ls)return;const x=m.ls;
+ const n=`${asD(d)}${m.n>1?` 起 ${m.n} 次`:''}收盤${x.pc!=null?' '+x.pc+' ':''}跌破當時的停損${x.from!=null?' '+x.from:''}，沒有賣；之後停損改成 ${x.to}${x.at?`（${asD(x.at)}）`:''}。放寬停損，一鍵確認`;
+ exMark(m.T,'stop','skip',n,TODAY,m.last);save();if(typeof asCalc=='function')asCalc();toast('已記成不照做：放寬停損')};
 const asAlBtns=a=>{const m=asAlRow(a).match(/<button[\s\S]*<\/button>/);return m?' '+m[0]:''};
 // 自動資料過期警示：資料比應該要到的交易日舊（當天 19:00 前只看前一個交易日，因為當天的資料可能還在路上）
 function asStaleHtml(){const D=asDataStat(),ex=D.ex,ds=[D.it[0].d,D.d].filter(Boolean).sort(),old=ds[0]||'';if(!old)return'';
@@ -475,7 +485,7 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const dec=(T,k,lab)=>`<button onclick="exDecide('${T.id}','${k}','sell')">${lab||'記賣出'}</button>`;
  const see=c=>`<button onclick="asStock('${c}','a')">看個股</button>`;
  // ① 沒照做、也沒寫原因（處理之前一直列在最上面）
- const ms=miss.length?`<div class=tmmiss>${miss.map(m=>`<div class=tmmr><div>${ic('triangle-exclamation-point')}<b>${nm(m.c)}</b> ${asSid(m.T)}：${asD(m.first)} 起該賣沒賣，也沒寫原因${m.n>1?`（${m.n} 次）`:''}</div><div class=bt>${dec(m.T,m.k)}<button onclick="exDecide('${m.T.id}','${m.k}','skip')">補寫原因</button></div></div>`).join('')}</div>`:'';
+ const ms=miss.length?`<div class=tmmiss>${miss.map(m=>`<div class=tmmr><div>${ic('triangle-exclamation-point')}<b>${nm(m.c)}</b> ${asSid(m.T)}：${m.ls?`${asD(m.first)}${m.n>1?` 起 ${m.n} 次`:''}收盤${m.ls.pc!=null?' '+m.ls.pc+' ':''}跌破當時的停損${m.ls.from!=null?' '+m.ls.from:''}，沒有賣；之後停損改成 <b>${m.ls.to}</b>${m.ls.at?`（${asD(m.ls.at)}）`:''}，還沒確認`:`${asD(m.first)} 起該賣沒賣，也沒寫原因${m.n>1?`（${m.n} 次）`:''}`}</div><div class=bt>${m.ls?`<button class=pri onclick="asMissAck('${m.T.id}','${m.first}')">確認（記成不照做：放寬停損）</button>`:dec(m.T,m.k)}<button onclick="exDecide('${m.T.id}','${m.k}','skip')">${m.ls?'自己寫原因':'補寫原因'}</button></div></div>`).join('')}</div>`:'';
  // ② 開盤要下的單：賣（照規則）、要自己判斷、買
  const sells=R.act.filter(x=>!x.dec&&x.q>0&&x.fr>0),judge=R.act.filter(x=>!x.dec&&!(x.q>0&&x.fr>0)),done=R.act.filter(x=>x.dec),buys=R.cand.filter(x=>x.q>0);
  const sCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-s">賣</span>${nm(x.c)} ${asSid(x.T)}${x.prov?' <span class=wn>暫定</span>':''}</span><span>${x.q.toLocaleString()} 股</span></div>
