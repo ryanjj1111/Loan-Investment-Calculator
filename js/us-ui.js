@@ -217,11 +217,16 @@ window.usEdSave=()=>{const e=USE,name=String(e.name||'').trim();if(!name){toast(
  try{if(typeof rpSave=='function')rpSave('更新美股部位前')}catch(x){}
  if(!S.us||!Array.isArray(S.us.accts))S.us=usDef();const us=S.us;us.on=true;let A=e.id?us.accts.find(a=>a.id==e.id):null;const isNew=!A;
  if(!A){A=usAcctDef(usNewId(us),name);us.accts.push(A)}
+ // 股利再投入：股數比原本多一點（≤ 5%）、成本欄沒動 → 成本加「差額 × 現價」，記一筆股利再投入（不動現金）
+ const DR=[];if(A){const old=usClean(A.items);for(const it of items){const o=old.find(x=>x.n==it.n),row=e.rows.find(x=>usCode(x.n)==it.n);if(!o||!row)continue;const dq=usDripQ(o,it.q),px=usNum(row.px);if(!(dq>0)||!(px>0))continue;
+  const c=usNum(row.c),same=o.c0==null?c==null:c!=null&&(e.cm=='a'?Math.abs(c-o.c0/o.q)<1e-4:Math.abs(c-o.c0)<0.005);if(!same)continue;const dC=Math.round(dq*px*100);it.c0=o.c0==null?null:(usC(o.c0)+dC)/100;DR.push({n:it.n,q:dq,amtC:dC})}}
  const after={name,cash,items:usClean(items)},D=isNew?[`新增帳戶，${after.items.length} 檔`]:usDiff(A,after);
  A.name=name;A.cash=cash;A.items=after.items;A.note=String(e.note||'').trim();A.upd=TODAY;
  us.px=us.px||{};us.pxd=us.pxd||{};us.pxa=us.pxa||{};for(const r of e.rows){const n=usCode(r.n),px=usNum(r.px);if(n&&px>0&&String(r.px)!=String(r.px0)){us.px[n]=px;us.pxd[n]=TODAY;us.pxa[n]='手填'}}
  us.log=D.map(t=>({dt:TODAY,acct:A.id,t})).concat(us.log||[]).slice(0,100);
- usHistSync();USUNDO=null;save();USE=null;AV='us';ls('lcav','us');asClose();toast(D.length?`已更新「${name}」：${D.length} 項變動`:`「${name}」沒有變動，更新日記為今天`,0)};
+ if(DR.length){const f=usFxNow(),base='t'+Date.now().toString(36);const R=DR.map((x,i)=>({id:base+'r'+i,d:TODAY,acct:A.id,k:'div',drip:1,n:x.n,q:x.q,amtC:x.amtC,cash:0,fx:f?f.v:null,at:TODAY}));
+  us.tx=R.concat(us.tx||[]).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);us.log=R.map(r=>({dt:TODAY,acct:A.id,t:`股利再投入 ${r.n} ${usQt(r.q)} 股 ${usU2(r.amtC)}（股數比原本多，成本一起加）`,tx:r.id})).concat(us.log).slice(0,100)}
+ usHistSync();USUNDO=null;save();USE=null;AV='us';ls('lcav','us');asClose();toast(D.length?`已更新「${name}」：${D.length} 項變動${DR.length?`（${DR.map(x=>x.n).join('、')} 多的股數記成股利再投入）`:''}`:`「${name}」沒有變動，更新日記為今天`,0)};
 window.usEdRm=()=>{const A=S.us.accts.find(a=>a.id==USE.id);if(!A||!confirm(`刪除帳戶「${A.name||A.id}」和裡面的 ${(A.items||[]).length} 檔持股？（會先存還原點）`))return;try{if(typeof rpSave=='function')rpSave('刪除美股帳戶前')}catch(x){}
  S.us.accts=S.us.accts.filter(a=>a!==A);S.us.log=[{dt:TODAY,acct:A.id,t:`刪除帳戶「${A.name||A.id}」`}].concat(S.us.log||[]).slice(0,100);save();USE=null;asClose();toast('已刪除帳戶',0)};
 
@@ -280,15 +285,16 @@ const usTxT=()=>({k:USX.k,n:USX.n,q:USX.q,px:USX.px,fee:USX.fee,cost:USX.k=='s'?
 // 預覽：股數、成交價都填了才算
 window.usTxPv=()=>{const el=$('usTxP');if(!el||!USX)return;const A=(S.us.accts||[]).find(a=>a.id==USX.acct);if(!A||!USX.n||usNum(USX.q)==null||usNum(USX.px)==null){el.innerHTML='<span class=h>填好股數和成交價，這裡會算出金額'+(USX.k=='s'?'和已實現損益':'')+'。</span>';return}
  const r=usTxApply(A,usTxT());if(r.err){el.innerHTML=`<span class=wn>${esc(r.err)}</span>`;return}const c=r.rec,left=r.items.find(y=>y.n==USX.n);
- el.innerHTML=USX.k=='s'?`成交金額 ${usU2(c.amtC)}${c.procC!=c.amtC?'，扣手續費實拿 '+usU2(c.procC):''}<br>扣掉成本 ${c.costC==null?'—（沒填成本）':usU2(c.costC)}<br>已實現損益 <b class="${usCl(c.pnlC)}">${c.pnlC==null?'算不出來':usSg2(c.pnlC)}${c.pnlC!=null&&c.costC>0?'（'+usPc(c.pnlC/c.costC*100)+'）':''}</b><br><span class=h>記下後剩 ${left?usQt(left.q)+' 股':'0 股（這一檔會從帳戶移除）'}${USX.cash?'，現金 '+usU2(usC(r.cash)):''}</span>`
-  :`總花費 ${usU2(c.procC)}${c.procC!=c.amtC?'（含手續費）':''}<br><span class=h>記下後有 ${usQt(left.q)} 股${left.c0!=null?'，成本 '+usU2(usC(left.c0)):''}${USX.cash?'，現金剩 '+usU2(usC(r.cash)):''}</span>`};
+ el.innerHTML=(c.dq?`<span class=h>比 App 多 ${usQt(c.dq)} 股（多半是股利再投入）：記成股利 ${usU2(c.dC)}，成本也加 ${usU2(c.dC)}，再全部賣出。</span><br>`:'')+(USX.k=='s'?`成交金額 ${usU2(c.amtC)}${c.procC!=c.amtC?'，扣手續費實拿 '+usU2(c.procC):''}<br>扣掉成本 ${c.costC==null?'—（沒填成本）':usU2(c.costC)}<br>已實現損益 <b class="${usCl(c.pnlC)}">${c.pnlC==null?'算不出來':usSg2(c.pnlC)}${c.pnlC!=null&&c.costC>0?'（'+usPc(c.pnlC/c.costC*100)+'）':''}</b><br><span class=h>記下後剩 ${left?usQt(left.q)+' 股':'0 股（這一檔會從帳戶移除）'}${USX.cash?'，現金 '+usU2(usC(r.cash)):''}</span>`
+  :`總花費 ${usU2(c.procC)}${c.procC!=c.amtC?'（含手續費）':''}<br><span class=h>記下後有 ${usQt(left.q)} 股${left.c0!=null?'，成本 '+usU2(usC(left.c0)):''}${USX.cash?'，現金剩 '+usU2(usC(r.cash)):''}</span>`)};
 window.usTxSave=()=>{const x=USX,us=S.us,A=(us.accts||[]).find(a=>a.id==x.acct);if(!A){toast(x.n?'沒有帳戶持有 '+x.n:'請填代號',0);return}
  if(!/^\d{4}-\d{2}-\d{2}$/.test(x.d||'')||isNaN(Date.parse(x.d))){toast('請填成交日',0);return}if(x.d>TODAY){toast('成交日不能是未來',0);return}
  const r=usTxApply(A,usTxT());if(r.err){toast(r.err,0);return}
  try{if(typeof rpSave=='function')rpSave(`記美股${x.k=='s'?'賣出':'買進'}前`)}catch(e){}
  const f=usFxNow(),c=r.rec,rec=Object.assign({id:'t'+Date.now().toString(36),d:x.d,acct:A.id},c,{fx:f?f.v:null,at:TODAY});
- A.items=r.items;A.cash=r.cash;us.tx=[rec].concat(us.tx||[]).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
- const t=`${c.k=='s'?'賣出':'買進'} ${c.n} ${usQt(c.q)} 股 @ ${c.px}${x.d!=TODAY?`（${usD(x.d)} 成交）`:''}${c.k=='s'?'，已實現 '+(c.pnlC==null?'算不出（沒填成本）':usSg2(c.pnlC)):''}`;
+ const dr=c.dq?{id:rec.id+'d',d:x.d,acct:A.id,k:'div',drip:1,n:c.n,q:c.dq,amtC:c.dC,cash:0,fx:f?f.v:null,at:TODAY}:null;
+ A.items=r.items;A.cash=r.cash;us.tx=(dr?[rec,dr]:[rec]).concat(us.tx||[]).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+ const t=`${c.k=='s'?'賣出':'買進'} ${c.n} ${usQt(c.q)} 股 @ ${c.px}${x.d!=TODAY?`（${usD(x.d)} 成交）`:''}${c.k=='s'?'，已實現 '+(c.pnlC==null?'算不出（沒填成本）':usSg2(c.pnlC)):''}${c.dq?`（含股利再投入 ${usQt(c.dq)} 股 ${usU2(c.dC)}）`:''}`;
  us.log=[{dt:TODAY,acct:A.id,t,tx:rec.id}].concat(us.log||[]).slice(0,100);
  usHistSync();save();USX=null;AV='us';ls('lcav','us');asClose();toast('已記下：'+t,0)};
 // 一筆交易的明細與刪除
@@ -298,19 +304,22 @@ window.usTxView=id=>{const r=(S.us.tx||[]).find(x=>x.id==id);if(!r)return;if(US_
  <div class=asbtn><button onclick="usTxDel('${esc(r.id)}',1)">🗑 刪除並還原部位</button><button onclick="usTxDel('${esc(r.id)}',0)">只刪紀錄</button></div>
  <div class=h>「刪除並還原部位」會把這筆對股數、成本${r.cash?'、現金':''}的影響倒回去。如果你之後已經在「更新部位」手動改過這一檔，就用「只刪紀錄」，避免改兩次。</div>`)};
 window.usTxDel=(id,restore)=>{const us=S.us,r=(us.tx||[]).find(x=>x.id==id);if(!r)return;const A=(us.accts||[]).find(a=>a.id==r.acct),ck=!!US_CK[r.k];let u=null;
- if(restore){if(!A){toast('找不到這筆的帳戶，請用「只刪紀錄」',0);return}u=ck?usCashUndo(A,r):usTxUndo(A,r);if(u.err){toast(u.err+'；請改用「只刪紀錄」',0);return}}
+ if(restore){if(!A){toast('找不到這筆的帳戶，請用「只刪紀錄」',0);return}u=r.drip?usDripUndo(A,r):ck?usCashUndo(A,r):usTxUndo(A,r);if(u.err){toast(u.err+'；請改用「只刪紀錄」',0);return}}
  if(!confirm(restore?'刪除這筆並還原部位？（會先存還原點）':'只刪紀錄，部位不動？'))return;
  try{if(typeof rpSave=='function')rpSave('刪除美股交易前')}catch(e){}
- if(u){if(!ck)A.items=u.items;A.cash=u.cash;if(ck)usHistShiftAll(r.d,-usCashD(r),r.acct)}us.tx=us.tx.filter(x=>x!==r);
+ if(u){if(!ck||r.drip)A.items=u.items;A.cash=u.cash;if(ck&&!r.drip)usHistShiftAll(r.d,-usCashD(r),r.acct)}us.tx=us.tx.filter(x=>x!==r);
  us.log=[{dt:TODAY,acct:r.acct,t:`刪除 ${usD(r.d)} ${ck?US_CK[r.k]+' '+usU2(r.amtC):(r.k=='s'?'賣出':'買進')+' '+r.n+' '+usQt(r.q)+' 股'}的紀錄${u?(ck?'（現金和資產趨勢已還原）':'（部位已還原）'):''}`}].concat(us.log||[]).slice(0,100);
  if(!ck)usHistSync();save();asClose();toast(u?'已刪除，部位已還原':'已刪除紀錄',0)};
-function usCashView(r){asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>${US_CK[r.k]} ${usU2(r.amtC)}</b></div>
+function usCashView(r){if(r.drip)return asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>股利再投入 ${esc(r.n)} ${usU2(r.amtC)}</b></div>
+ <div class=asl>${esc(r.d)}・${esc(usAcN(r.acct))}<br>股數比 App 多 ${usQt(r.q)} 股，當成券商把股息自動買成零股：算進股利 ${usU2(r.amtC)}，成本也加這麼多；現金不變。${r.fx>0?`<br>約 NT$${R(r.amtC/100*r.fx)}（記帳當時匯率 ${r.fx}）`:''}</div>
+ <div class=asbtn><button onclick="usTxDel('${esc(r.id)}',1)">🗑 刪除並還原</button><button onclick="usTxDel('${esc(r.id)}',0)">只刪紀錄</button></div>
+ <div class=h>「刪除並還原」會把這 ${usQt(r.q)} 股和成本扣回去；那一檔已經賣掉的話，用「只刪紀錄」。</div>`);asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>${US_CK[r.k]} ${usU2(r.amtC)}</b></div>
  <div class=asl>${esc(r.d)}・${esc(usAcN(r.acct))}<br>${r.hn?`記的時候補進資產趨勢 ${r.hn} 個點`:'從記的那天起算進資產趨勢'}${r.k=='div'&&r.fx>0?`<br>約 NT$${R(r.amtC/100*r.fx)}（記帳當時匯率 ${r.fx}）`:''}</div>
  <div class=asbtn><button onclick="usTxDel('${esc(r.id)}',1)">🗑 刪除並還原</button><button onclick="usTxDel('${esc(r.id)}',0)">只刪紀錄</button></div>
  <div class=h>「刪除並還原」會把帳戶現金和資產趨勢改回去（之後新記的資產趨勢點也一起改）。之後已經在「更新部位」照券商改過現金，就用「只刪紀錄」，避免改兩次。</div>`)}
 // 一筆買賣或現金紀錄的一行（交易與部位變動紀錄、走勢點的說明共用）
-const usTxTxt=r=>US_CK[r.k]?`💵 ${US_CK[r.k]} ${r.k=='out'?'−':'+'}${usU2(r.amtC)}`:`${r.k=='s'?'賣出':'買進'} ${r.n} ${usQt(r.q)} 股 @ ${r.px}${r.k=='s'&&r.pnlC!=null?'，已實現 '+usSg2(r.pnlC):''}`;
-const usTxRow=r=>US_CK[r.k]?`<div class=asr onclick="usTxView('${esc(r.id)}')"><div class=a1><span>${esc(usD(r.d))} <b>💵 ${US_CK[r.k]}</b></span><b class="${r.k=='div'?'up':''}">${r.k=='out'?'−':'+'}${usU2(r.amtC)}</b></div><div class=a2><span>${esc(usAcN(r.acct))}</span><span class=h>點一下看明細、刪除</span></div></div>`:`<div class=asr onclick="usTxView('${esc(r.id)}')"><div class=a1><span>${esc(usD(r.d))} <b>${r.k=='s'?'賣出':'買進'} ${esc(r.n)}</b> ${usQt(r.q)} 股</span>${r.k=='s'?`<b class="${usCl(r.pnlC)}">${r.pnlC==null?'<small class=h>沒填成本</small>':usSg2(r.pnlC)}</b>`:`<span>${usU2(r.procC)}</span>`}</div><div class=a2><span>@ ${r.px}・${esc(usAcN(r.acct))}</span><span class=h>點一下看明細、刪除</span></div></div>`;
+const usTxTxt=r=>r.drip?`💵 股利再投入 ${r.n} ${usQt(r.q)} 股 +${usU2(r.amtC)}`:US_CK[r.k]?`💵 ${US_CK[r.k]} ${r.k=='out'?'−':'+'}${usU2(r.amtC)}`:`${r.k=='s'?'賣出':'買進'} ${r.n} ${usQt(r.q)} 股 @ ${r.px}${r.k=='s'&&r.pnlC!=null?'，已實現 '+usSg2(r.pnlC):''}`;
+const usTxRow=r=>US_CK[r.k]?`<div class=asr onclick="usTxView('${esc(r.id)}')"><div class=a1><span>${esc(usD(r.d))} <b>💵 ${r.drip?'股利再投入 '+esc(r.n)+' '+usQt(r.q)+' 股':US_CK[r.k]}</b></span><b class="${r.k=='div'?'up':''}">${r.k=='out'?'−':'+'}${usU2(r.amtC)}</b></div><div class=a2><span>${esc(usAcN(r.acct))}</span><span class=h>點一下看明細、刪除</span></div></div>`:`<div class=asr onclick="usTxView('${esc(r.id)}')"><div class=a1><span>${esc(usD(r.d))} <b>${r.k=='s'?'賣出':'買進'} ${esc(r.n)}</b> ${usQt(r.q)} 股</span>${r.k=='s'?`<b class="${usCl(r.pnlC)}">${r.pnlC==null?'<small class=h>沒填成本</small>':usSg2(r.pnlC)}</b>`:`<span>${usU2(r.procC)}</span>`}</div><div class=a2><span>@ ${r.px}・${esc(usAcN(r.acct))}</span><span class=h>點一下看明細、刪除</span></div></div>`;
 // ---------- 一檔：各帳戶明細、手填現價、名稱、主題
 window.usStock=n=>{n=usCode(n);const us=S.us,T=usCalc(us,usAu()),r=T.rows.find(x=>x.n==n),fx=usFxNow(),at=(us.attr||{})[n]||{},p=usPx(us,n,usAu()),ee=((USDT.ev&&USDT.ev.earn)||{})[n];if(!r)return;
  const tags=[...new Set([...Object.keys(S.themes||{}),...Object.values(us.attr||{}).map(x=>x&&x.tag).filter(Boolean)])].sort();
