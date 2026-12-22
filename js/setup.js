@@ -38,7 +38,7 @@ const suCkD = () => typeof CK != 'undefined' && CK && CK.d ? CK.d : '';
 window.suOpen = (mode) => {
   const u = suUse();
   SU = { mode: mode || 'first', use: { loan: u ? +!!u.loan : 0, strat: u ? +!!u.strat : 0 },
-    loan: { L: '', Y: 7, r: '', dd: TODAY, fee: '', Wp: '', Wa: '' }, rows: [{ n: '', q: '', avg: '', ac: '' }], ai: { open: 0, txt: '', chk: null } };
+    loan: { L: '', Y: 5, r: '', dd: TODAY, fee: '', Wp: '', Wa: '' }, rows: [{ n: '', q: '', avg: '', ac: '' }], ai: { open: 0, txt: '', chk: null } };
   if (SU.mode == 'use' && !u) SU.use = { loan: 1, strat: 1 };
   if (typeof ckLoad == 'function') ckLoad().then(() => { if (SU && SU.cur == 'hold') suRender() }).catch(() => {});
   $('su').style.display = 'flex'; suRender();
@@ -86,7 +86,7 @@ window.suDemo = async () => {
   const A = at(F0, 0), B = at(F0, -3) || at(F1, 0);
   ls('lc3', null); load();
   const dd = A ? A.d : (suCkD() || TODAY), px = c => (A && A.px(c)) || suPx(c) || '';
-  Object.assign(S, { ui: 'pro', demo: 1, use: { loan: 1, strat: 1, obOff: 1 }, L: 100, Y: 7, rates: [{ k: 1, r: 2.9 }], dd, fee: 6000, Wp: 50, Wa: 49.4, initMode: 'detail',
+  Object.assign(S, { ui: 'pro', demo: 1, use: { loan: 1, strat: 1, obOff: 1 }, L: 100, Y: 5, rates: [{ k: 1, r: 3.5 }], dd, fee: 5000, Wp: 50, Wa: 49.5, initMode: 'detail',
     init: [{ ac: 'p', n: '0050', q: 3000, px: px('0050'), c0: px('0050') ? Math.round(px('0050') * 3000 * 0.92) : '' },
       { ac: 'a', n: '2330', q: 200, px: px('2330'), c0: px('2330') ? Math.round(px('2330') * 200 * 0.85) : '' }] });
   if (B && B.px('2454') && typeof NEW == 'object' && NEW.trades) { const x = NEW.trades(); Object.assign(x, { dt: B.d, ac: 'a', k: 'buy', n: '2454', q: 100, px: B.px('2454'), note: '示範：虛構的一筆買進', rs: '' }); S.trades = [x] }
@@ -222,8 +222,8 @@ ${first ? `<div class=sua><button class=lnk onclick="suSimple()">只想試算「
   } else if (SU.cur == 'loan') {
     const l = SU.loan;
     h = `<h2>💰 信貸條件</h2><div class=h>照貸款合約填。其他細節（每月收入支出、虧損上限、ETF 比例）之後在「💰 信貸」頁調整。</div>
-<div class=sug><label>借款金額（萬）${suIn('loan.L', l.L, '例如 100', 'number')}</label><label>年期（年）${suIn('loan.Y', l.Y, '7', 'number')}</label>
-<label>年利率（%）${suIn('loan.r', l.r, '例如 2.9', 'number', 'step=any')}</label><label>撥款日${suIn('loan.dd', l.dd, '', 'date')}</label>
+<div class=sug><label>借款金額（萬）${suIn('loan.L', l.L, '例如 100', 'number')}</label><label>年期（年）${suIn('loan.Y', l.Y, '5', 'number')}</label>
+<label>年利率（%）${suIn('loan.r', l.r, '例如 3.5', 'number', 'step=any')}</label><label>撥款日${suIn('loan.dd', l.dd, '', 'date')}</label>
 <label>開辦費（元）${suIn('loan.fee', l.fee, '沒有填 0', 'number')}</label></div>
 <div class=suq>借到的錢怎麼投入？</div>
 <div class=sug><label>被動：長期持有 ETF（萬）${suIn('loan.Wp', l.Wp, '例如 50', 'number', 'step=any')}</label><label>主動：自己選股（萬）${suIn('loan.Wa', l.Wa, '例如 40', 'number', 'step=any')}</label></div>
