@@ -49,7 +49,8 @@ eq('更正後不留 fix 標記', L.find(x => x.c === '2330').fix, undefined);
 L = mergeConf(L, [f], today);
 eq('取消的拿掉', L.some(x => x.c === '2454'), false);
 const old = [{ c: '2412', n: '舊', d: '2026-11-20', t: '', host: '公司自辦' }, { c: '1101', n: '近', d: '2026-11-25', t: '', host: '公司自辦' }];
-eq('只留過去 7 天', mergeConf(old, [], today).map(x => x.c), ['1101']);
+old.push({ c: '1102', n: '第 10 天', d: '2026-11-21', t: '', host: '公司自辦' });
+eq('只留過去 10 天', mergeConf(old, [], today).map(x => x.c), ['1102', '1101']);
 
 console.log(bad ? `法說行事曆測試：${bad}/${n} 項失敗` : `法說行事曆測試：${n} 項全部通過`);
 process.exit(bad ? 1 : 0);

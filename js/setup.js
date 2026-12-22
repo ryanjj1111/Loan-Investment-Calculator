@@ -86,7 +86,7 @@ window.suDemo = async () => {
   const A = at(F0, 0), B = at(F0, -3) || at(F1, 0);
   ls('lc3', null); load();
   const dd = A ? A.d : (suCkD() || TODAY), px = c => (A && A.px(c)) || suPx(c) || '';
-  Object.assign(S, { ui: 'pro', demo: 1, use: { loan: 1, strat: 1, obOff: 1 }, L: 100, Y: 7, rates: [{ k: 1, r: 2.9 }], dd, fee: 6000, Wp: 50, Wa: 40, initMode: 'detail',
+  Object.assign(S, { ui: 'pro', demo: 1, use: { loan: 1, strat: 1, obOff: 1 }, L: 100, Y: 7, rates: [{ k: 1, r: 2.9 }], dd, fee: 6000, Wp: 50, Wa: 49.4, initMode: 'detail',
     init: [{ ac: 'p', n: '0050', q: 3000, px: px('0050'), c0: px('0050') ? Math.round(px('0050') * 3000 * 0.92) : '' },
       { ac: 'a', n: '2330', q: 200, px: px('2330'), c0: px('2330') ? Math.round(px('2330') * 200 * 0.85) : '' }] });
   if (B && B.px('2454') && typeof NEW == 'object' && NEW.trades) { const x = NEW.trades(); Object.assign(x, { dt: B.d, ac: 'a', k: 'buy', n: '2454', q: 100, px: B.px('2454'), note: '示範：虛構的一筆買進', rs: '' }); S.trades = [x] }
