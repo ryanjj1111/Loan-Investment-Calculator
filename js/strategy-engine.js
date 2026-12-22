@@ -285,7 +285,7 @@ window.stAdjApply=id=>{const T=stThesis(S,id);if(!T)return;const E2=stAdjPend(T)
  const F=[['stop','停損價'],['tgtPx','目標價'],['stop0','進場停損'],['px0','進場價'],['hi0','進場時 52 週高點']];if(!(T.baseAuto&&String(T.baseAuto).endsWith('|'+T.basePx)))F.push(['basePx','起算價']);
  const ch=F.filter(([k])=>num(T[k])!=null).map(([k,l])=>[k,l,num(T[k]),+(num(T[k])*K).toFixed(2)]);
  if(!confirm(`${c} ${nameOf(c)}：${stMD(d)} 股價單位改變（×${K.toFixed(4)}）。換算這些數字？\n`+(ch.map(x=>`${x[1]}：${x[2]} → ${x[3]}`).join('\n')||'（沒有要換算的數字）')))return;
- T.adjLog=(T.adjLog||[]).concat([{d:TODAY,ev:E2.map(e=>e[0]),k:+K.toFixed(6),ch:ch.map(x=>[x[0],x[2],x[3]])}]);for(const x of ch)T[x[0]]=x[3];T.adjD=d;
+ T.adjLog=(T.adjLog||[]).concat([{d:TODAY,ev:E2.map(e=>e[0]),k:+K.toFixed(6),ch:ch.map(x=>[x[0],x[2],x[3]])}]);for(const x of ch){T[x[0]]=x[3];if(typeof tlAdd=='function'&&(x[0]=='stop'||x[0]=='tgtPx'))tlAdd(S,{id:T.id,f:x[0],o:x[2],n:x[3],src:'app'})}T.adjD=d;
  const has=(S.trades||[]).some(x=>x.k=='sdiv'&&cU(x.n)==c&&x.dt>=E2[0][0]);if(!has){const pd=new Date(d+'T00:00:00Z');pd.setUTCDate(pd.getUTCDate()-1);const q0=(sharesAt(S,pd.toISOString().slice(0,10))['a|'+c]||0),add=Math.round(q0*(1/K-1));
   if(add>0&&confirm(`同時記一筆配股 ${add.toLocaleString()} 股（${stMD(d)}，${q0.toLocaleString()} 股 × ${(1/K-1).toFixed(4)}）？\n股數以券商 App 為準，之後可以在交易紀錄修改。`)){const x=NEW.trades();Object.assign(x,{dt:d,ac:'a',k:'sdiv',n:c,q:String(add),px:'',note:'配股／分割（換算時自動建議）',thesisId:T.id});S.trades.push(x)}}
  save();if(typeof stBuild=='function')stBuild();if(typeof upd=='function')upd();if(typeof asCalc=='function')asCalc();toast(`${T.id} 已換算`,0)};
@@ -354,11 +354,11 @@ function stMerge(S,keepId,dropId){const P=stMergePlan(S,keepId,dropId);if(!P)ret
  {const m=/^T(\d+)$/.exec(D.id||'');if(m)S.thMax=Math.max(+S.thMax||0,+m[1])}S.theses=S.theses.filter(T=>T.id!=D.id);return K}
 // 轉換論點：舊論點以「轉換」結案（不產生交易，用當天收盤結算），新論點用當天收盤當起算價、承接股數
 // 用在事件型轉長期、短期轉長期、改歸類；舊論點是補記的，新論點也算補記
-function stConvert(S,oldId,sid,px,d){const O=stThesis(S,oldId),st=stStrat(S,sid);px=num(px);d=d||TODAY;if(!O||!st||px==null||O.status=='exit')return null;
+function stConvert(S,oldId,sid,px,d,noLog){const O=stThesis(S,oldId),st=stStrat(S,sid);px=num(px);d=d||TODAY;if(!O||!st||px==null||O.status=='exit')return null;
  const p=stPerf(S,O);if(!(p.q>0))return null;
  const N=stNewThesis(S,{code:O.code,sid,sver:st.ver,status:'hold',created:d,convFrom:{id:O.id,d,px,q:p.q},convBk:stBk(O)?1:0,why:O.why||'',expectM:''});
  N.reviews=[{date:d,kind:'其他',ok:1,note:`由 ${O.id}（${O.sid||'未指定'} v${O.sver||''}）轉換；起算價 ${px}（${d} 收盤），承接 ${p.q} 股`}];
  stThDefaults(S,N,px);N.stop0=num(N.stop)??'';N.px0=px;N.risk0=num(N.stop)!=null&&num(N.stop)<px?+((px-num(N.stop))/px*100).toFixed(2):'';N.rec0='轉換';N.rec0d=d;
  O.status='exit';O.exit=Object.assign({},O.exit||{},{date:d,reason:'conv',followed:'',note:`轉換到 ${N.id}（${sid}）`,px});
- S.theses.push(N);return N}
+ S.theses.push(N);if(!noLog&&typeof tlNewM=='function')tlNewM(N,`由 ${O.id} 換策略`);return N}
 const stRmul=(T,ret)=>{const r=num(T.risk0);return r&&ret!=null?ret/r:null};

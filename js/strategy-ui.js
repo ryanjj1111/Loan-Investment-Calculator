@@ -38,7 +38,7 @@ document.addEventListener('input',e=>{const d=e.target.dataset;if(d.tag===undefi
 document.addEventListener('toggle',e=>{const t=e.target;if(!t.dataset)return;if(t.dataset.th){t.open?stOpen.add(t.dataset.th):stOpen.delete(t.dataset.th)}else if(t.dataset.sl){t.open?stLibOpen.add(t.dataset.sl):stLibOpen.delete(t.dataset.sl)}},true);
 
 // ---------- 動作
-window.stAddTh=()=>{const T=stNewThesis(S,{sid:(S.strategies||[]).filter(s=>+s.on)[0]?.id||''});const st=stStrat(S,T.sid);if(st)T.sver=st.ver;S.theses.push(T);stOpen.add(T.id);stFilter='all';stBuild();upd()};
+window.stAddTh=()=>{const T=stNewThesis(S,{sid:(S.strategies||[]).filter(s=>+s.on)[0]?.id||''});const st=stStrat(S,T.sid);if(st)T.sver=st.ver;S.theses.push(T);if(typeof tlNewM=='function')tlNewM(T,'策略頁新增');stOpen.add(T.id);stFilter='all';stBuild();upd()};
 window.stDelTh=id=>{const i=stTi(id);if(i<0)return;const n=(S.trades||[]).filter(x=>x.thesisId==id).length;if(!confirm(`刪除論點 ${id}？${n?`有 ${n} 筆交易會改回「未分類」（交易本身不會刪除）。`:''}`))return;(S.trades||[]).forEach(x=>{if(x.thesisId==id)x.thesisId=''});{const m=/^T(\d+)$/.exec(id);if(m)S.thMax=Math.max(+S.thMax||0,+m[1])}S.theses.splice(i,1);stBuild();renderTrades();upd()};
 window.stAddPlan=id=>{const T=stThesis(S,id);T.plan=T.plan||[];T.plan.push({n:T.plan.length+1,cond:'',pct:'',tid:''});stBuild();upd()};
 window.stDelPlan=(id,j)=>{const T=stThesis(S,id);T.plan.splice(j,1);T.plan.forEach((r,k)=>r.n=k+1);stBuild();upd()};
@@ -66,6 +66,7 @@ function stThCard(T){const i=stTi(T.id),c=cU(T.code),st=stStrat(S,T.sid),sopt=[[
   <label>目標價(元，選填)${inp(`theses.${i}.tgtPx`,T.tgtPx,'o')}</label>
   <label>現價(元，與資產頁共用)<input type=number step=any data-px="${esc(c)}" value="${esc((S.px||{})[c]??'')}" ${c?'':'disabled'}></label>
  </div>
+ ${typeof tlHtml=='function'?tlHtml(T):''}
  ${stCondBox(T,st)}
  <label>補充一句為什麼買（選填）${stTxt(`theses.${i}.why`,T.why,'勾選的條件之外，還想補充的理由',2)}</label>
  <label>什麼情況代表我錯了${stTxt(`theses.${i}.wrongIf`,T.wrongIf,st?'預設帶入策略的「理由失效」規則':'例如：連續兩個月營收年減、法人下修 EPS')}</label>
