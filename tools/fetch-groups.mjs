@@ -42,7 +42,7 @@ function applyThemes(o){let D;try{D=JSON.parse(fs.readFileSync('data/themes.json
   const size={};for(const L of Object.values(o.stocks))for(const x of L)size[x]=(size[x]||0)+1;
   const buzz=x=>!D.buzzKeep.includes(x)&&D.buzz.some(b=>x.startsWith(b));
   const mem={},prim={};
-  for(const[c,L]of Object.entries(o.stocks)){const T=new Set();L.forEach(x=>(seg2t[x]||[]).forEach(t=>T.add(t)));if(T.size)mem[c]=[...T].sort();
+  for(const[c,L]of Object.entries(o.stocks)){const T=new Set();L.forEach(x=>(seg2t[x]||[]).forEach(t=>T.add(t)));if(D.override[c])T.add(D.override[c]);if(T.size)mem[c]=[...T].sort();   // 指定的主要主題也算成員（2026-12-23）
     if(D.override[c]){prim[c]=D.override[c];continue}
     const core=L.filter(x=>!buzz(x)),use=core.length?core:L,v={},sp={};
     for(const x of use)for(const t of seg2t[x]||[]){v[t]=(v[t]||0)+1;sp[t]=Math.min(sp[t]??1e9,size[x])}
