@@ -44,9 +44,12 @@ function evScan(st){const out=[];if(!CK||!CK.s)return out;const iJ=CK.f.indexOf(
   const r=evCheck(c,st);if(r.v=='bad')continue;out.push({c,r,n:r.lack.length})}
  return out.sort((a,b)=>a.n-b.n||(a.c<b.c?-1:1))}
 const evIc=s=>s==1?'✅':s==0?'❌':s==-2?'✋':'⏳';
-function evCodeIn(){return`<div class=chips>${EV.codes.map(c=>`<span class="thc on">${esc(c)} ${esc(nameOf(c))} <a href="#" onclick="evDel('${c}');return false">✕</a></span>`).join('')}</div>${EV.codes.length<3?`<input id=evIn placeholder="代號或名字（最多 3 檔）" oninput="evSug(this.value)" style="width:100%"><div class=chips id=evSug></div>`:''}`}
+// 美股：App 沒有美股策略規則，選了就整理問題給 AI（us-ui.js 的 usAskText）
+const evUsOn=()=>typeof avOn=='function'&&avOn()&&typeof usAsk=='function';
+function evUsHits(V){if(!evUsOn()||!/^[A-Z][A-Z.\-]{0,6}$/.test(V))return[];const P=USDT.px&&USDT.px.px||{},H=[...new Set(S.us.accts.flatMap(a=>usClean(a.items).map(x=>x.n)))],L=[...new Set(H.concat(Object.keys(P)))].filter(c=>c.startsWith(V)&&!STK[c]);return L.sort((a,b)=>(b==V)-(a==V)||a.length-b.length||(a<b?-1:1)).slice(0,4)}
+function evCodeIn(){return`<div class=chips>${EV.codes.map(c=>`<span class="thc on">${esc(c)} ${esc(nameOf(c))} <a href="#" onclick="evDel('${c}');return false">✕</a></span>`).join('')}</div>${EV.codes.length<3?`<input id=evIn placeholder="代號或名字（最多 3 檔）${evUsOn()?'；美股打代號':''}" oninput="evSug(this.value)" style="width:100%"><div class=chips id=evSug></div>`:''}`}
 window.evSug=v=>{const el=$('evSug');if(!el)return;v=String(v||'').trim();const V=v.toUpperCase(),hits=[];if(v){if(STK[V]&&!EV.codes.includes(V))hits.push(V);const asc=/^[0-9A-Z]+$/.test(V);for(const c in STK){if(hits.length>=6)break;if(c!=V&&(asc?c.startsWith(V):STK[c].includes(v))&&!EV.codes.includes(c))hits.push(c)}}
- el.innerHTML=hits.map(c=>`<button onclick="evAdd('${c}')">${c} ${esc(STK[c]||'')}</button>`).join('')};
+ el.innerHTML=hits.map(c=>`<button onclick="evAdd('${c}')">${c} ${esc(STK[c]||'')}</button>`).join('')+evUsHits(V).map(c=>`<button onclick="usAsk('eval','${esc(c)}')">${esc(c)} 美股 → 問 AI</button>`).join('')};
 window.evAdd=c=>{c=cU(c);if(!EV.codes.includes(c)&&EV.codes.length<3)EV.codes.push(c);evRender()};
 window.evDel=c=>{EV.codes=EV.codes.filter(x=>x!=c);evRender()};
 window.evSet=(k,v)=>{EV[k]=v;if(k=='mode'||k=='tech')EV.scan=null;evRender()};
@@ -61,7 +64,7 @@ function evCard(c,st){const r=evCheck(c,st),b=evBuy(c,st),ic={ok:'✅',wait:'⏳
   <div class="${r.v=='ok'?'ok':r.v=='bad'?'wn':'h'}" style="margin:4px 0"><b>${ic} ${r.v=='ok'?'可以買':r.v=='bad'?'現在不買':'只差資料'}</b>：${esc(r.why)}</div>
   ${by}<details><summary>完整條件（${esc(st.id)}）</summary>${grp}</details><div class=asbtn>${go}<button onclick="evAsk('${c}')">🤖 ${EV_ASK[r.v]}</button>${typeof wlBtn=='function'?wlBtn(c,st.id):''}</div>${r.v!='ok'?`<div class=h>策略還在測試；判斷不是 ✅ 也可以問 AI。AI 回覆後建立的論點會標「規則外觀察」，績效另外算。</div>`:''}<div id="evAi_${c}"></div></div>`}
 function evRender(){const L=evOn(),c0=EV.codes[0];let h=`<div class=ovh><button onclick="asClose()">✕</button><div><b>🔍 評估</b></div></div>
- <div class=h>App 先用策略規則判斷；判斷不了的再問 AI。不建論點、不記交易。</div>
+ <div class=h>App 先用策略規則判斷；判斷不了的再問 AI。不建論點、不記交易。${evUsOn()?'美股沒有策略規則，選了會整理成問題給 AI。':''}</div>
  <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button><button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button>${typeof wkHtml=='function'&&typeof prvOn=='function'&&prvOn()?`<button class="${EV.mode=='wk'?'pri':''}" onclick="evSet('mode','wk')">📰 週報候選</button>`:''}</div>`;
  if(!evOn().length){asOvOpen(h+stEmptyHtml());return}
  if(typeof wlHtml=='function'&&(EV.mode=='strat'||EV.mode=='stock'&&!EV.codes.length))h+=wlHtml();

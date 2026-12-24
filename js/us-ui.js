@@ -118,7 +118,7 @@ function usViewHtml(T,fx,AL,W){const al=usAlloc(T),om=typeof ORDM!='undefined'?O
   <div class=asbar><span style="width:${al.stockP}%;background:var(--c5)" title="持股"></span><span style="width:${al.cashP}%;background:var(--c8)" title="現金"></span></div>
   <div class=asl><span class=dot style="background:var(--c5)"></span>持股 ${al.stockP.toFixed(0)}%　<span class=dot style="background:var(--c8)"></span>現金 ${al.cashP.toFixed(0)}%</div>
   <div class=g style="margin-top:6px"><label>單日漲跌提醒（%）<input type=number step=any inputmode=decimal value="${usWOpt(S.us).mv}" onchange="usWSet('mv',this.value)"></label><label><span>單一持股上限（%）${tipI('單日漲跌或單一持股占比超過這兩個門檻，就會標在那一檔，也會出現在「今日」；只是提醒，不會自動做任何事。','提醒門檻')}</span><input type=number step=any inputmode=decimal value="${usWOpt(S.us).cap}" onchange="usWSet('cap',this.value)"></label></div>`);
- h+=usSec('acct','🏦 帳戶（'+T.accts.length+'）',T.accts.map(a=>esc(a.name||a.id)).join('、').slice(0,40),`${USUNDO?`<div class=stal style="margin-bottom:8px">剛才貼上更新了 ${esc(USUNDO.names)}。<button onclick="usUndo()">↩ 復原這次貼上</button></div>`:''}${T.accts.length>1?`<div class=asgs style="margin-top:4px">${ordTog('ua')}</div>`:''}
+ h+=usSec('acct','🏦 帳戶（'+T.accts.length+'）',T.accts.map(a=>esc(a.name||a.id)).join('、').slice(0,40),`${USUNDO?`<div class=stal style="margin-bottom:8px">剛才貼上更新了 ${esc(USUNDO.names)}。<button onclick="usUndo()">↩ 復原這次貼上</button></div>`:''}<div class=asbtn style="margin-top:6px"><button class=pri onclick="usUpd()">＋更新部位</button><span class=h style="align-self:center">和券商對帳、認股入帳時用；平常買賣用最下面的「＋記交易」</span></div>${T.accts.length>1?`<div class=asgs style="margin-top:4px">${ordTog('ua')}</div>`:''}
   ${T.accts.map(a=>{const d=a.upd?usDays(a.upd,TODAY):null;return`<div class=asr data-ok="${esc(a.id)}" onclick="${om=='ua'?'':`usAcct('${esc(a.id)}')`}"><div class=a1><span><b>${esc(a.name||a.id)}</b> <small class=h>${a.mode=='ledger'?'帳本':'快照'}・${a.rows.length} 檔</small></span>${om=='ua'?ordBtn('ua',a.id):`<b>${usMn(a.valC,fx)}</b>`}</div>
    <div class=a2><span>未實現損益 ${a.plN?`<b class="${usCl(a.plC)}">${usSg(a.plC,fx)}${a.plp!=null?`（${usPc(a.plp)}）`:a.freeC&&a.freeC==a.plC?'（公司給的）':''}</b>`:'<span class=h>沒有填成本</span>'}</span><span class="${d!=null&&d>90?'wn':''}">${a.upd?'上次更新 '+esc(usD(a.upd))+(d>90?'・建議核對':''):'還沒更新過'}</span></div></div>`}).join('')}
   <div class=asbtn><button onclick="usTx()">🧾 記買賣</button><button onclick="usCash()">💵 記現金</button><button onclick="usPaste()">📥 貼上 AI 整理的截圖</button><button onclick="usAcct()">＋新增帳戶</button></div>`);
@@ -268,8 +268,8 @@ function usTxHtml(){const x=USX,us=S.us,L=usTxAccts(),A=L.find(a=>a.id==x.acct),
  const inp=(k,ph)=>`<input type=number step=any inputmode=decimal value="${esc(x[k])}" placeholder="${ph}" oninput="USX.${k}=this.value;usTxPv()">`;
  const avg=it&&it.c0!=null&&it.q>0?it.c0/it.q:null;
  return`<div class=ovh><button onclick="asClose()">✕</button><b>${s?'記賣出':'記買進'}（美股）</b></div>
- ${typeof qtBox=='function'?qtBox('us'):''}
- <div class="seg sm"><button class="${s?'on':''}" onclick="usTxSet('k','s')">賣出</button><button class="${s?'':'on'}" onclick="usTxSet('k','b')">買進</button></div>
+ ${typeof qtBox=='function'?qtBox('us')+qtSw('us'):''}
+ <div class="seg sm"><button class="${s?'':'on'}" onclick="usTxSet('k','b')">買進</button><button class="${s?'on':''}" onclick="usTxSet('k','s')">賣出</button></div>
  <div class=g style="margin-top:6px"><label>代號<input value="${esc(x.n)}" list=usTxL autocapitalize=characters autocomplete=off placeholder="例如 AAPL" onchange="usTxSet('n',this.value)"><datalist id=usTxL>${codes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
   <label>帳戶${L.length?`<select onchange="usTxSet('acct',this.value)">${L.map(a=>`<option value="${esc(a.id)}" ${a.id==x.acct?'selected':''}>${esc(a.name||a.id)}</option>`).join('')}</select>`:`<span class=wn style="display:block;margin-top:6px">${x.n?'沒有帳戶持有 '+esc(x.n):'先填代號'}</span>`}</label></div>
  ${A&&x.n?`<div class=h>${it?`這個帳戶有 ${usQt(it.q)} 股，${it.c0==null?'沒填成本':it.c0===0?'成本 0（公司給的）':`成本 ${usU2(usC(it.c0))}（均價 ${avg.toLocaleString('en-US',{maximumFractionDigits:4})}）`}。`:'這個帳戶還沒有這一檔，記下後會新增。'}${!s&&it&&it.c0===0?' 買進後會和公司給的股數合併成同一筆成本。':''}</div>`:''}
@@ -424,6 +424,24 @@ function usAskText(){const q=USQ,us=S.us,au=usAu(),T=usCalc(us,au),fx=usFxNow(),
  let th='';try{const z=asSum(S),CS=asCash(),V=usAllView({p:z.p.mv,a:z.a.mv,cash:CS.v!=null?Math.max(0,CS.v*1e4):null},T,fx,null),L=usThemes(stExposure(S).grp||{},T,fx,V.tot).slice(0,5);
   if(L.length)th='\n【跨市場主題】（台股主動＋美股，占全資產）\n'+L.map(x=>`- ${x.g} ${x.p.toFixed(0)}%（台股 ${(x.tw/V.tot*100).toFixed(0)}%＋美股 ${(x.us/V.tot*100).toFixed(0)}%）`).join('\n')+(V.usd>0?`\n美元資產占全資產 ${V.ccy[1].p.toFixed(0)}%`:'')}catch(e){}
  const cal=W.filter(w=>w.k=='earn'||w.k=='earnDone'||w.k=='macro').map(w=>'- '+w.t).join('\n'),mv=W.filter(w=>w.k=='move').map(w=>'- '+w.t).join('\n');
+ if(q.q=='eval'){const n=q.n;if(!n)return'先填美股代號。';const r=T.rows.find(x=>x.n==n),P=au&&(au.px[n]??au.px[n.replace(/-/g,'.')]),L=R0.filter(x=>x.n!=n);
+  return`【任務】評估要不要買美股 ${n}${r&&r.name?' '+r.name:''}。今天 ${TODAY}。
+請上網查證後回答，每一項附來源與日期；查不到就寫「查不到」，不要猜。
+
+【我的狀況】
+${r?'已經持有：\n'+line(r):`還沒有 ${n}`}${P?`\n- ${n} 收盤價 ${P} 美元（美東 ${au.d}）`:''}
+我是長期持有、很少交易的投資人。${L.length?`\n\n【我的其他美股持股】\n${L.map(line).join('\n')}`:''}${th}
+
+【請回答】
+1. 靠什麼賺錢：主要產品占營收多少，誰是大客戶。
+2. 成長：近 4 季營收、EPS 年增率；公司給的下一季與全年財測；分析師 EPS 預估近 3 個月是上修還是下修（寫明機構與日期）。
+3. 估值：預估本益比，和自己過去 5 年中位數比、和 3 家業務最像的同業比。說明用的是哪一年的 EPS。
+4. 和我的持股重疊多少：同一個客戶、同一個題材、會一起跌的有哪幾檔。
+5. 最可能錯在哪：最有力的 2 個反方理由。
+6. 如果要買：把理由寫成 2～3 條之後可以檢查的事，每條寫「什麼數字代表我錯了」。
+7. 接下來 3 個月的重要日期。
+
+【回答格式】繁體中文、適合手機閱讀。第一行先寫「理由成立」「有疑慮」或「資料不足」。不要給目標價，也不要叫我買或賣。`}
  if(q.q=='earn'){const r=T.rows.find(x=>x.n==q.n)||R0[0];if(!r)return'還沒有美股持股。';const e=((USDT.ev&&USDT.ev.earn)||{})[r.n];
   return`【任務】${r.n}${r.name?' '+r.name:''} 財報後檢查${e?`（財報日 ${e.d}）`:'（請用最近一次財報）'}。今天 ${TODAY}。
 請上網查這次財報與法說會，每一項附來源與日期；查不到就寫「查不到」，不要猜。
@@ -460,12 +478,15 @@ ${cal?`\n【接下來的事件】\n${cal}\n`:''}${mv?`\n【最近單日大漲跌
 function usAskBrief(amt){if(!avOn())return'';const au=usAu(),T=usCalc(S.us,au),fx=usFxNow(),R0=T.rows.filter(r=>r.mvC>0).sort((a,b)=>b.mvC-a.mvC);if(!R0.length)return'';let share='';
  try{const z=asSum(S),CS=asCash(),V=usAllView({p:z.p.mv,a:z.a.mv,cash:CS.v!=null?Math.max(0,CS.v*1e4):null},T,fx,null);if(V.usd>0)share=`美元資產占全資產 ${V.ccy[1].p.toFixed(0)}%。`}catch(e){}
  return`【美股部位】（不進信貸計算；現價 ${au?au.d+' 收盤':'手填'}）${share}\n`+R0.map(r=>`- ${r.n}${r.name?' '+r.name:''}：占美股持股 ${r.w.toFixed(0)}%${r.plp!=null?`，未實現 ${usPc(r.plp)}`:''}${r.free?'，公司給的股票（成本 0）':''}${amt?`，市值 ${usU(r.mvC)}`:''}`).join('\n')+(T.cashC>0&&T.valC>0?`\n- 美元現金占美股帳戶 ${(T.cashC/T.valC*100).toFixed(0)}%`:'')}
-window.usAsk=(q,n)=>{if(q)USQ.q=q;if(n)USQ.n=usCode(n);asOvOpen(usAskHtml())};
+// 2026-12-24 起放在「🤖 AI 討論 → 📋 問 AI → 美股」（ai-import.js 的視窗、ai-ask.js 的 aaRender 會呼叫 usAskHtml）
+window.usAsk=(q,n)=>{if(q)USQ.q=q;if(n)USQ.n=usCode(n);aiOpen({tab:'ask',mk:'us'})};
+window.usAskSet=(k,v)=>{if(k=='n')v=usCode(v);USQ[k]=v;aaRender()};
+const US_AQ={eval:'評估新股票',earn:'財報後檢查',week:'每週美股與總經'};
 function usAskHtml(){const q=USQ,R0=usCalc(S.us,usAu()).rows;if(q.q=='earn'&&!R0.some(r=>r.n==q.n)&&R0[0])q.n=R0[0].n;const t=usAskText();
- return`<div class=ovh><button onclick="asClose()">✕</button><b>🤖 問 AI（美股）</b></div>
- <div class="seg"><button class="${q.q=='week'?'on':''}" onclick="usAsk('week')">每週美股與總經</button><button class="${q.q=='earn'?'on':''}" onclick="usAsk('earn')">財報後檢查</button></div>
- ${q.q=='earn'?`<label>哪一檔<select onchange="USQ.n=this.value;usAsk()">${R0.map(r=>`<option value="${esc(r.n)}" ${r.n==q.n?'selected':''}>${esc(r.n)} ${esc(r.name||'')}</option>`).join('')}</select></label>`:''}
- <label class=asl><input type=checkbox ${q.amt?'checked':''} onchange="USQ.amt=this.checked?1:0;usAsk()"> 附上股數、市值與均價（預設只附占比）</label>
+ return`<div class=sub>要問什麼</div><div class=aiseg>${Object.entries(US_AQ).map(([k,l])=>`<button class="${q.q==k?'on':''}" onclick="usAskSet('q','${k}')">${l}</button>`).join('')}</div>
+ ${q.q=='eval'?`<label>美股代號<input value="${esc(q.n)}" autocapitalize=characters autocomplete=off placeholder="例如 AAPL" onchange="usAskSet('n',this.value)"></label><div class=h>App 沒有美股的策略規則，不會判斷可以買或不買；這裡把你的部位和要查的事整理成問題給 AI。</div>`:''}
+ ${q.q=='earn'?`<label>哪一檔<select onchange="usAskSet('n',this.value)">${R0.map(r=>`<option value="${esc(r.n)}" ${r.n==q.n?'selected':''}>${esc(r.n)} ${esc(r.name||'')}</option>`).join('')}</select></label>`:''}
+ <label class=ck><input type=checkbox ${q.amt?'checked':''} onchange="usAskSet('amt',this.checked?1:0)"> 附上股數、市值與均價（預設只附占比）</label>
  <div class=h>App 整理你的部位、日曆與集中度；請貼給<b>能上網搜尋</b>的 AI（Claude、Gemini、ChatGPT 的聊天版），它才查得到最新的財報和新聞。回覆只是給你看，不用貼回來。</div>
  <div class=asbtn><button class=pri onclick="usCopy(usAskText(),'已複製，貼到 AI 對話')">📋 複製</button>${navigator.share?'<button onclick="usAskShare()">📤 分享到 AI App</button>':''}</div>
  <details class=aapv><summary class=h>預覽（${t.length.toLocaleString()} 字）</summary><pre>${esc(t)}</pre></details>`}
