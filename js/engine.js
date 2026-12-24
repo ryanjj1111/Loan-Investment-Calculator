@@ -284,9 +284,10 @@ function cashLast(S){const F=cashOf(S.cur),lim=F&&!F.old&&sDate(S.cur)||'9',sn=(
   if(v!=null){o[k]=v;o['d'+k]=cashDt(S,k)||base;o['h'+k]=1;o.xo[k]=(S.cur.xo||{})[k]}else if(g!=null){o[k]=g;o['d'+k]=G['d'+k];o['h'+k]=2;o.xo[k]=G.xo[k]}else{o[k]=0;o['h'+k]=0}}
  for(const[k,j]of[['a','p'],['p','a']])if(!o['h'+k]){o['d'+k]=o['d'+j]||base;o.xo[k]=o.xo[j]}
  o.t=o.a+o.p;o.d=o.da<o.dp?o.da:o.dp;return o}
-// 填餘額同一天的帳戶間轉帳，預設已經含在填的數字裡；填的是轉帳前的，轉帳的 id 記在那次填的數字旁邊（S.cur.xo＝{a:[id], p:[id]}，存結算時一起存），推算時另外加減
+// 填餘額同一天的帳戶間轉帳、轉進轉出期貨帳戶的錢，預設已經含在填的數字裡；填的是轉帳前的，它的 id 記在那次填的數字旁邊（S.cur.xo＝{a:[id], p:[id]}，存結算時一起存；期貨的 id 前面加 F:），推算時另外加減
 const cashXo=(L,k,f)=>f.dt==L['d'+k]&&((L.xo||{})[k]||[]).includes(f.id);
-const cashX=(S,L,k)=>xfers(S).reduce((s,f)=>s+(cashXo(L,k,f)?(f.from==k?-1:1)*num(f.amt):0),0);
+const cashXoF=(L,f)=>cashXo(L,f.src,{dt:f.dt,id:'F:'+f.id});
+const cashX=(S,L,k)=>xfers(S).reduce((s,f)=>s+(cashXo(L,k,f)?(f.from==k?-1:1)*num(f.amt):0),0)-futFlows(S).reduce((s,f)=>s+(f.src==k&&cashXoF(L,f)?num(f.amt):0),0);
 // 推算到 asOf 的現金（元）：那一格最近一次填的現金 ＋ 之後每筆買賣的交割款 ＋ 已入帳的配息（填現金那天的交易視為已經算進去）；兩格各從自己的日期算起
 // 用「交易日」記帳：填的是交割帳戶餘額，填的那天還沒交割的買賣（T+2）、已除息還沒入帳的配息先補進去；之後依交易日、除息日加減
 // 匯到追蹤範圍以外的配息（out）不進交割帳戶，只有除息到發放之間算應收（和 pendAt 相同）
@@ -297,7 +298,7 @@ function cashAt(S,asOf){asOf=asOf||TODAY;const L=cashLast(S);if(!L)return null;c
   const pend=x.k=='div'?(x.dt<=d&&d<(x.pdt||x.dt)):(x.dt<=d&&d<addBD(x.dt,2));if(pend){const m=tradeAmt(S,x);o[k]+=m.cash||0}
   if(!in_(k,x.dt))continue;const m=tradeAmt(S,x);if(!m.cash)continue;o[k]+=sg(k)*m.cash;o.est=1}
  // 交割戶和期貨帳戶之間的資金移轉（轉進期貨帳戶＝交割戶現金減少）
- for(const f of futFlows(S)){if(f.src!='p'&&f.src!='a')continue;if(!in_(f.src,f.dt))continue;o[f.src]-=sg(f.src)*num(f.amt);o.est=1}
+ for(const f of futFlows(S)){if(f.src!='p'&&f.src!='a')continue;if(cashXoF(L,f)){if(asOf>=f.dt)o[f.src]-=num(f.amt);continue}if(!in_(f.src,f.dt))continue;o[f.src]-=sg(f.src)*num(f.amt);o.est=1}
  // 主動、被動帳戶之間轉帳（2026-12-24）
  for(const f of xfers(S))for(const k of['a','p']){const v=(f.from==k?-1:1)*num(f.amt);
   if(cashXo(L,k,f)){if(asOf>=f.dt)o[k]+=v}else if(in_(k,f.dt)){o[k]+=sg(k)*v;o.est=1}}
@@ -330,11 +331,18 @@ function cashDone(S,st){const L=cashLast(S);if(!L||L.src!='cur'||S.cashW)return 
 // 記帳戶間轉帳。x＝{dt, from, amt（元）, inc}；那天剛好填過餘額才要問：inc＝true 填的是轉帳後、false 轉帳前。回傳錯誤文字或 null
 const xferSame=(S,dt)=>{const L=cashLast(S);return L&&!L.old?['a','p'].filter(k=>L['h'+k]&&L['d'+k]==dt):[]};
 const xoPut=(o,k,id)=>{o.xo=Object.assign({},o.xo);o.xo[k]=(o.xo[k]||[]).concat(id)};
+// 記一筆移動（帳戶間轉帳、期貨轉錢）之後，把「填的餘額還沒含它」記在填的數字旁邊。ks 影響的帳戶；b4＝那天填的是移動前的餘額；est 哪個帳戶是推算的就一定還沒含（預設＝ks）
+// 那天存的結算也還沒含這筆（填的是移動前，或那格是推算的）：一起記，存過的合計才不會變；原本填的數字（cr）只記那天填的那格
+function cashXoAdd(S,ks,dt,id,b4,est){const L=cashLast(S);if(b4&&L&&!L.old)for(const k of ks)if(L['h'+k]==1&&L['d'+k]==dt)xoPut(S.cur,k,id);
+ for(const s of S.snaps||[]){const R=s.cr;if(sDate(s)==dt&&(b4||(R&&(est||ks).some(k=>R['d'+k]<dt))))for(const k of ks)xoPut(s,k,id);if(R&&b4)for(const k of ks)if(R['d'+k]==dt)xoPut(R,k,id)}}
+// 期貨和交割戶之間轉錢：那天剛好填過這個帳戶的餘額（沒填過的那格看另一格）才要問轉錢前還是轉錢後。回傳填過的帳戶或 ''
+const futCashSame=(S,dt,src)=>{const L=cashLast(S);if(!L||L.old||(src!='a'&&src!='p'))return'';const k=L['h'+src]?src:src=='a'?'p':'a';return L['h'+k]&&L['d'+k]==dt?k:''};
+const futCashXo=(S,f,b4)=>{if(f.src=='a'||f.src=='p')cashXoAdd(S,['a','p'],f.dt,'F:'+f.id,b4,[f.src])};
+// 刪掉期貨轉錢紀錄時，把記號一起拿掉（id 之後可能重複使用）
+function futCashXoDel(S,id){const z='F:'+id,f=o=>{if(!o||!o.xo)return;const n={};for(const k in o.xo){const L=o.xo[k].filter(x=>x!=z);if(L.length)n[k]=L}if(Object.keys(n).length)o.xo=n;else delete o.xo};f(S.cur);for(const s of S.snaps||[]){f(s);f(s.cr)}}
 function xferAdd(S,x){const v=num(x.amt),L=cashLast(S);if(!x.dt||!(v>0)||(x.from!='a'&&x.from!='p'))return'請填日期和金額';if(x.dt>TODAY)return'日期不能是未來';if(L&&L.old)return'先把主動、被動的現金分開填一次，再記轉帳';
- const r={id:newTid(),dt:x.dt,from:x.from,amt:v},same=xferSame(S,x.dt);if(same.length){if(x.inc==null)return'請選填的餘額是轉帳前還是轉帳後';if(!x.inc)for(const k of same)if(L['h'+k]==1)xoPut(S.cur,k,r.id)}
- // 那天存的結算也還沒含這筆（填的是轉帳前，或有一格是推算的）：兩格都記，合計才不會變；原本填的數字（cr）只記那天填的那格
- for(const s of S.snaps||[]){const R=s.cr,b4=same.length&&!x.inc;if(sDate(s)==x.dt&&(b4||(R&&(R.da<x.dt||R.dp<x.dt))))for(const k of['a','p'])xoPut(s,k,r.id);if(R&&b4)for(const k of['a','p'])if(R['d'+k]==x.dt)xoPut(R,k,r.id)}
- (S.xfer=S.xfer||[]).push(r);return null}
+ const r={id:newTid(),dt:x.dt,from:x.from,amt:v},same=xferSame(S,x.dt);if(same.length){if(x.inc==null)return'請選填的餘額是轉帳前還是轉帳後';}
+ cashXoAdd(S,['a','p'],x.dt,r.id,same.length>0&&!x.inc);(S.xfer=S.xfer||[]).push(r);return null}
 // 刪掉轉帳。回傳 true＝舊版記的、當時直接改過餘額（adj），要請使用者重填
 function xferDel(S,id){const i=(S.xfer||[]).findIndex(f=>f.id==id);if(i<0)return false;return!!S.xfer.splice(i,1)[0].adj}
 

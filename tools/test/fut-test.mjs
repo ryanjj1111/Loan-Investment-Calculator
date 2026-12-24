@@ -9,7 +9,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/fut-e
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futCall,futExp,futCost,futResv,futPl,futMgOf,futTd,futTodo,futYmAdd,snapInit,futLiqOut,futDrop,futTierNow,futPerf,futRecCmp,futAiPlan,futAiApplyTo,futAiUndo,setS:v=>{S=v},getS:()=>S};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,netBuy,cashAt,twr,futDef,futAcctDef,futOn,futBook,futMark,futAt,futLevs,futCalcN,futPlan,futMonths,futBack,futMonDef,futHas,futCall,futExp,futCost,futResv,futPl,futMgOf,futTd,futTodo,futYmAdd,snapInit,futLiqOut,futDrop,futTierNow,futPerf,futRecCmp,futAiPlan,futAiApplyTo,futAiUndo,setS:v=>{S=v},getS:()=>S};',ctx);const E=ctx.__E;
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
 const near=(a,b,m,e=1e-6)=>ok(Math.abs(a-b)<e,m+(Math.abs(a-b)<e?'':`：得到 ${a}，預期 ${b}`));
@@ -149,8 +149,26 @@ eq([E.futExp('202701'),E.futExp('202702'),E.futExp('202612')],['2027-01-20','202
  eq([S1.fut.trades.length,S1.fut.flows.length,S1.fut.rec.length],[2,2,1],'寫入：勾選的交易、移轉、對帳');ok(S1.fut.trades[1].batch=='b1'&&S1.fut.trades[1].src=='ai','寫入：標來源與批次');
  E.futAiUndo(B);eq([S1.fut.trades.length,S1.fut.flows.length,S1.fut.rec.length,S1.fut.on],[1,0,0,true],'整批復原：只拿掉這批');
  const S2={};E.setS(S2);const L2=E.futAiPlan({transfers:[{date:'2027-01-05',amount:100000}]});ok(L2[0].info.some(s=>/建一個/.test(s)),'沒有期貨帳戶：提醒會建一個');
- const B2={id:'b2'};E.futAiApplyTo({fu:L2},B2);eq([!!S2.fut,S2.fut.accts.length,S2.fut.flows[0].acct,B2.fuNew],[true,1,'f1',1],'沒有期貨資料：建立期貨與帳戶');
+ const B2={id:'b2'};E.futAiApplyTo({fu:L2},B2);eq([!!S2.fut,S2.fut.accts.length,S2.fut.flows[0].acct,B2.fuNew],[true,1,'f1',1],'沒有期貨資料：建立期貨與帳戶');eq([S2.fut.flows[0].src,S2.fut.flows[0].by],['p','ai'],'匯入的轉錢：保留錢從哪個帳戶來（不會被批次標記蓋掉，交割戶才會扣）');
  E.futAiUndo(B2);eq(S2.fut,undefined,'整批復原：連期貨資料一起拿掉');
  E.setS({fut:mk({accts:[Object.assign(E.futAcctDef('f1','A'),{mode:'snap'})]})});ok(E.futAiPlan({trades:[{date:'2027-01-04',type:'open',month:'202703',qty:1,price:1}]})[0].err.some(s=>/快照/.test(s)),'只有快照帳戶：交易擋下')}
+
+// ---- 試算（2026-12-24）：幾口、幾倍 → 要放多少錢
+{const im=70100,mm=53800,b={ex:740000,eqT:0.5,im,mm,eq:0,cash:800000,t2:0};
+ let P=E.futPlan({...b,x:1});eq([P.need,P.acct,P.rest,P.move,P.short],[740000,370000,370000,370000,0],'2 口、1 倍：曝險 74 萬，一半放期貨帳戶、一半備用');near(P.call,(370000-mm)/740000,'追繳跌幅只看期貨帳戶的錢');near(P.callAll,(740000-mm)/740000,'備用的錢都補進去可以撐到');
+ near(P.call,E.futCall(P.acct,b.ex,im,mm).call,'和期貨區塊的離追繳同一個算法');
+ P=E.futPlan({...b,x:2});eq([P.acct,P.rest],[370000,0],'2 倍：剛好全部放期貨帳戶');P=E.futPlan({...b,x:4});eq([P.acct,P.rest,P.low],[185000,0,false],'4 倍：不到曝險的一半，全部放期貨帳戶');
+ ok(E.futPlan({...b,x:15}).low,'低於原始保證金：標記下不了單');P=E.futPlan({...b,x:1,cash:500000});near(P.short,240000,'現金不夠：差多少');ok(E.futPlan({...b,x:1,cash:null}).short==null,'沒填現金：不說夠不夠');
+ P=E.futPlan({...b,x:1,t2:100000});eq([P.t2,P.rest],[100000,270000],'已經標記成備用的代號先抵');P=E.futPlan({...b,x:1,t2:900000});eq([P.t2,P.rest],[370000,0],'代號比需要的多：不用留現金');
+ P=E.futPlan({...b,x:1,eq:450000,cash:400000});eq([P.move,P.rest,P.short],[-80000,370000,0],'期貨帳戶的錢比需要的多：可以轉回');
+ P=E.futPlan({...b,x:1.2,eq:350000,cash:400000,keep:1});eq([P.acct,P.move],[350000,0],'比例還在範圍內：期貨帳戶先不動');near(P.rest,740000/1.2-350000,'只改備用的錢');
+ P=E.futPlan({...b,ex:0,x:1,eq:100000});eq([P.need,P.move,P.call],[0,-100000,null],'全部平倉：錢都可以轉回');ok(E.futPlan({...b,im:null,mm:null,x:1}).call==null,'沒有保證金資料：不算追繳');
+ // 記下來之後，期貨組合倍數＝選的倍數
+ for(const x of[1,1.2,1.5,2,3]){const Q=E.futPlan({...b,x});near(E.futLevs({pMv:0,aMv:0,cashP:800000-Q.acct,cashA:0,rem:0,eq:Q.acct,ex:b.ex,resv:Q.rest}).fut,x,`照試算放錢：倍數就是 ${x} 倍`,1e-9)}
+ eq(E.futMonths('2026-12-24'),['202701','202702','202703','202706','202709','202712'],'可以交易的月份：最近 3 個月份＋3 個季月，過了結算日的不列');eq(E.futMonths('2026-12-16')[0],'202612','結算日當天還算');eq(E.futMonths('2026-11-05'),['202611','202612','202701','202703','202706','202709'],'季月不重複');
+ eq([E.futBack('2027-01-20',5,[]),E.futBack('2027-02-17',5,['2027-02-10','2027-02-11'])],['2027-01-13','2027-02-08'],'提醒轉倉的日子：往前數交易日，跳過休市日');
+ const S={fut:Object.assign(E.futDef(),{accts:[E.futAcctDef('f1','測試')]})};eq([E.futMonDef(S,'2026-12-24',[]),E.futMonDef(S,'2027-01-14',[])],['202701','202702'],'新部位的月份：快結算時預設下一個月');
+ ok(!E.futHas(S),'只打開過試算：不算有期貨');S.fut.flows.push({id:'f1',dt:'2026-12-01',acct:'f1',amt:1,src:'p'});ok(E.futHas(S),'有轉錢紀錄：算有期貨');S.fut.on=false;ok(!E.futHas(S),'關掉功能：不算');
+ const Z={fut:Object.assign(E.futDef(),{accts:[Object.assign(E.futAcctDef('f1','快照'),{mode:'snap'})]})};ok(!E.futHas(Z),'快照帳戶還沒填：不算');Z.fut.accts[0].eq=100000;ok(E.futHas(Z),'快照帳戶填過權益：算')}
 
 console.log(`\n${n-bad}／${n} 通過`);if(bad)process.exit(1);

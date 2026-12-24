@@ -489,7 +489,16 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>備份</b>（2026-11-15）：每天第一次開啟會自動存一份還原點；匯出選單多了「📤 分享到雲端硬碟」（手機可以直接存到雲端硬碟）；儲存結算後會直接跳出匯出選單。</li>
 <li><b>交易紀錄</b>（2026-11-15）：填好的交易每筆收成一行，點一下才展開編輯。</li>
 <li><b>資產頁分成四格</b>（2026-11-14）：<b>今日</b>（明天要做的事、待補資料）｜<b>總覽</b>（台股＋美股的新台幣全資產、配置、幣別曝險）｜<b>台股</b>（趨勢、損益總覽、配置、風險、持股、交易紀錄、持股明細，內容和以前相同）｜<b>美股</b>。沒有美股資料時只有「今日｜台股」。上次停在哪一格會記在這台裝置。手機上在資產頁左右滑動也能切換：左滑看下一格、右滑看上一格（2026-12-09；從可以左右捲的表格、資產趨勢圖、輸入框，或螢幕最左右邊緣開始滑的不算）。</li>
-<li><b>📈 期貨</b>（2026-12-16）：在「📊 資產 → 台股」的「🛡️ 風險」下面按「＋新增期貨帳戶」，那裡就變成「📈 期貨」區塊（大台、小台、微台；多單、空單都可以）。<b>金額用期貨帳戶權益、風險用曝險</b>：權益是期貨帳戶裡實際有的錢，算在被動部位，也算進信貸的帳戶總值；曝險＝口數 × 價格 × 每點金額。帳戶可以選「逐筆」（記開倉、平倉、轉倉，轉倉只要填價差單成交價）或「快照」（照券商畫面填部位和權益）。<b>資金移轉一定要記</b>：和交割戶之間的移轉是帳戶內移動（交割戶現金減少、期貨權益增加，真實淨資產不變）；和銀行等追蹤範圍以外的移轉算入金／出金。四種曝險倍數：期貨組合＝期貨曝險 ÷（期貨權益＋準備金）、被動部位、台股全部、全帳戶（含信貸）；選一種主要顯示，其他收合。準備金在設定裡標記（被動現金保留的金額、當準備金的代號），不另外記帳。「槓桿試算」選算法、輸入目標倍數，列出加減幾口後的倍數、曝險、壓力虧損和離追繳的跌幅；設為目標時要寫原因，記在「詳情」的槓桿目標紀錄。價格用每個交易日抓的期交所各月份結算價（微台、小台和大台同月份相同），沒有資料的月份暫用加權指數收盤，也可以手填（畫面會標出用哪一種）；快照帳戶的權益會用填了之後的價格變動估算。保證金沒填時用期交所公告的數字。「📅 明天要做的事」：結算日前幾個交易日（預設 5，設定裡改）在「開盤要下的單」出現轉倉卡（附前一天的結算價差，按「記轉倉」帶好月份和口數）；權益占曝險超出你設的範圍、超出目標範圍、到了提醒線、期交所 7 天內調整保證金、過了結算日還有部位，列在「要注意」；平常只在最下面顯示一行期貨狀態。<b>App 只計算和提醒，不擋任何操作</b>；目標範圍、提醒線、權益比例範圍都是自己設、可以不設。<b>風險怎麼算期貨</b>（F3）：壓力虧損、信貸虧損上限的被動部位、信貸頁的預測線與壓力情境都用曝險（持股＋期貨曝險；現金扣掉曝險超過權益的部分）；可撐月數、月付金保留預設不算期貨帳戶權益和準備金（大跌時要拿去補保證金，期貨設定裡可以改成計入）；配置多一條「曝險配置」，總覽的主題集中度多一列「加權指數期貨（曝險）」；虧損上限用到 50%、75%、100%、150% 時期貨要做什麼在期貨設定裡選（預設 50% 不加口數、150% 全部平倉），到了會列在「明天要做的事」。期貨區塊的「大跌時要補多少」列出大盤跌 10%～40% 後的權益、要補到維持保證金和目標比例的金額。<b>績效與對帳</b>（F4）：「詳情」的績效和「同曝險 0050」比：每次開倉、平倉那天假設改用現金持有同金額的 0050（之後股數不動、領現金股利），效率差＝期貨損益 − 同曝險 0050 損益，拆成手續費與期交稅、對帳調整、其他（價差收斂、0050 內扣與追蹤差異）；只算逐筆帳戶。「月結對帳」照期貨商 App 的權益數填：逐筆帳戶和 App 估算比，對不上可以記一筆調整；快照帳戶直接更新權益。有期貨帳戶時，月結精靈在結算前多一步「期貨對帳」。期貨交易、資金移轉、對帳可以請 AI 整理後貼回來（「詳情 → 📋 複製 AI 匯入格式」）；月底復盤、自由提問、盤前檢查的「📋 問 AI」會附一行期貨摘要（口數與倍數，不附金額）；私人 repo 的自動上傳打開時，持股清單多一行期貨（口數、期貨組合倍數、離追繳 %）。</li>
+<li><b>📈 期貨</b>（2026-12-16；2026-12-24 簡化）：在「📊 資產 → 台股」的「🛡️ 風險」下面。大台、小台、微台都可以。<ul>
+<li><b>第一次建倉</b>：按「🧮 試算要放多少錢」，選總共幾口、這筆錢開幾倍，就會算出要放多少進期貨帳戶、另外留多少現金備用、現金夠不夠、大盤跌多少會被追繳、整個被動部位和含信貸各變成幾倍、信貸壓力虧損有沒有超過剩下的額度。照著轉錢、下單後按「做完了，記下來」，填成交價，轉錢、開倉、備用的錢、倍數一次記好。</li>
+<li><b>要準備的錢</b>＝曝險 ÷ 倍數；曝險＝口數 × 價格 × 每點金額，也就是等於買了多少大盤。放進期貨帳戶的錢最多是曝險的一半（設定裡「期貨帳戶放多少」範圍的中間），其他留在交割戶備用。</li>
+<li><b>平常</b>只看三行：部位、離追繳多遠、哪天轉倉。「＋記一筆」有開倉、平倉、轉倉（只填價差單的成交價）、轉錢。已經有部位時按「🧮 試算」改口數或倍數，會說要轉進或轉回多少。</li>
+<li><b>轉錢一定要記</b>：和交割戶之間轉錢是帳戶內移動，真實淨資產不變；和銀行等追蹤範圍以外的轉錢算入金／出金。</li>
+<li><b>提醒</b>在「📅 明天要做的事」：結算日前幾個交易日（預設 5）出現轉倉卡，按「記轉倉」帶好月份和口數；期貨帳戶的錢占曝險超出範圍（預設 35～65%）、期交所 7 天內調整保證金、過了結算日還有部位，列在「要注意」。App 只計算和提醒，不擋任何操作。</li>
+<li><b>進階</b>：四種曝險倍數與提醒線（期貨組合＝期貨曝險 ÷（期貨權益＋備用的錢）、被動部位、台股全部、全帳戶）、從目標倍數反推口數、大跌時要補多少、快照帳戶（照券商畫面填部位和權益）、自己填保證金、手填結算價、虧損上限用到 50%、75%、100%、150% 時期貨要做什麼。都有預設值，不看也能用。</li>
+<li><b>金額用期貨帳戶權益、風險用曝險</b>：權益算在被動部位，也算進信貸的帳戶總值；壓力虧損、信貸虧損上限、預測線與壓力情境都用曝險。可撐月數、月付金保留預設不算期貨帳戶和備用的錢（設定可以改）。</li>
+<li><b>價格</b>用每個交易日抓的期交所各月份結算價（微台、小台和大台同月份相同），沒有資料的月份暫用加權指數收盤；保證金沒填時用期交所公告。</li>
+<li><b>績效與對帳</b>（「進階 → 詳情與對帳」）：和「同曝險 0050」比，效率差＝期貨損益 − 同曝險 0050 損益，拆成手續費與期交稅、對帳調整、其他（價差收斂、0050 內扣與追蹤差異），只算逐筆帳戶。月結時照期貨商 App 的權益數填一次，對不上可以記一筆調整。期貨交易也可以請 AI 整理後貼回來（「📋 複製 AI 匯入格式」）；問 AI 會附一行期貨摘要（口數與倍數，不附金額）；私人 repo 的自動上傳打開時，持股清單多一行期貨。</li></ul></li>
 <li><b>🇺🇸 美股</b>（2026-11-14）：到頁面最下方按「＋新增美股帳戶」，每個帳戶（例如海外券商、複委託）各建一個，照券商 App 顯示的數字填代號、股數、成本（總額或均價擇一，沒有就留空）和美元現金。之後有買賣用最下面的「＋記交易」；和券商對帳、認股入帳時，用「🏦 帳戶」最上面的「＋更新部位」直接改股數；每次儲存會自動記下變動。同一檔在不同帳戶會自動合併。現價目前要手填（點那一檔或在更新部位時填）。帳面損益＝市值 − 券商成本，不含已賣出的部分和現金股利。<b>美股的任何數字都不進信貸計算</b>。</li>
 <li><b>⚙ 損益總覽的卡片</b>（2026-12-19）：台股、美股「💼 損益總覽」標題旁的 ⚙ 可以勾選要顯示哪些卡片，兩邊各自設定，存在設定檔裡。預設是持股市值、未實現損益、已實現與股利、今日漲跌。台股另外可選總損益、總資產、撥款後損益、和基準比、今年報酬（時間加權）、今年配息；美股可選總損益、帳戶總值、現金、今年已實現＋股利（新台幣，報海外所得參考）、公司給的股票、最大一檔占比。今日漲跌是現價和前一個交易日收盤比、用目前股數算，台股除息日用平盤價，美股手填價的不算；台股收盤價還沒更新到最新一天的股票先不算，會寫「N 檔還沒更新」；手填的現價也不算（全部手填時才算）。</li>
 <li><b>🧾 美股記買賣</b>（2026-12-19）：最下面「＋記交易」選「美股」、「🏦 帳戶」的「🧾 記買賣」，或點一檔按「➖ 賣出」「➕ 買進」；可以打一句話帶入（見「✍️ 記交易」）。填股數、成交價、手續費、成交日（預設美東日期），會自動改那個帳戶的股數、成本和美元現金。賣出部分的成本預設照均價扣，想和券商的已實現損益一致就填券商顯示的成本。損益總覽和台股一樣是四張卡：持股市值、未實現損益、已實現與股利、總損益；現金和帳戶總值在卡片下面一行。每檔的已實現損益在個股頁。記錯了到最下面「🕘 交易與部位變動紀錄」點那一筆，可以「刪除並還原部位」或「只刪紀錄」。資產趨勢的黃點照成交日畫。</li>
@@ -596,42 +605,42 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div class="asfab asw" id="asFab"><button class="pri" onclick="asNew()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261224g"></script>
-<script src="data/stocks.js?v=20261224g"></script>
-<script src="js/theme.js?v=20261224g"></script>
-<script src="js/icons.js?v=20261224g"></script>
-<script src="js/tip.js?v=20261224g"></script>
-<script src="js/engine.js?v=20261224g"></script>
-<script src="js/ui.js?v=20261224g"></script>
-<script src="js/strategy-engine.js?v=20261224g"></script>
-<script src="js/thlog.js?v=20261224g"></script>
-<script src="js/asset-engine.js?v=20261224g"></script>
-<script src="js/us-engine.js?v=20261224g"></script>
-<script src="js/fut-engine.js?v=20261224g"></script>
-<script src="js/prices.js?v=20261224g"></script>
-<script src="js/check.js?v=20261224g"></script>
-<script src="js/outlook.js?v=20261224g"></script>
-<script src="js/strategy-ui.js?v=20261224g"></script>
-<script src="js/order.js?v=20261224g"></script>
-<script src="js/trend-ui.js?v=20261224g"></script>
-<script src="js/asset-ui.js?v=20261224g"></script>
-<script src="js/us-ui.js?v=20261224g"></script>
-<script src="js/fut-ui.js?v=20261224g"></script>
-<script src="js/fut-ai.js?v=20261224g"></script>
-<script src="js/eval.js?v=20261224g"></script>
-<script src="js/quick.js?v=20261224g"></script>
-<script src="js/ai-import.js?v=20261224g"></script>
-<script src="js/ai-ask.js?v=20261224g"></script>
-<script src="js/back.js?v=20261224g"></script>
-<script src="js/watch.js?v=20261224g"></script>
-<script src="js/season.js?v=20261224g"></script>
-<script src="js/month.js?v=20261224g"></script>
-<script src="js/brief-sync.js?v=20261224g"></script>
-<script src="js/cloud.js?v=20261224g"></script>
-<script src="js/wk-cand.js?v=20261224g"></script>
-<script src="js/shadow-view.js?v=20261224g"></script>
-<script src="js/scen.js?v=20261224g"></script>
-<script src="js/pie.js?v=20261224g"></script>
-<script src="js/setup.js?v=20261224g"></script>
-<script src="js/main.js?v=20261224g"></script>
+<script src="data/etf-ref.js?v=20261224h"></script>
+<script src="data/stocks.js?v=20261224h"></script>
+<script src="js/theme.js?v=20261224h"></script>
+<script src="js/icons.js?v=20261224h"></script>
+<script src="js/tip.js?v=20261224h"></script>
+<script src="js/engine.js?v=20261224h"></script>
+<script src="js/ui.js?v=20261224h"></script>
+<script src="js/strategy-engine.js?v=20261224h"></script>
+<script src="js/thlog.js?v=20261224h"></script>
+<script src="js/asset-engine.js?v=20261224h"></script>
+<script src="js/us-engine.js?v=20261224h"></script>
+<script src="js/fut-engine.js?v=20261224h"></script>
+<script src="js/prices.js?v=20261224h"></script>
+<script src="js/check.js?v=20261224h"></script>
+<script src="js/outlook.js?v=20261224h"></script>
+<script src="js/strategy-ui.js?v=20261224h"></script>
+<script src="js/order.js?v=20261224h"></script>
+<script src="js/trend-ui.js?v=20261224h"></script>
+<script src="js/asset-ui.js?v=20261224h"></script>
+<script src="js/us-ui.js?v=20261224h"></script>
+<script src="js/fut-ui.js?v=20261224h"></script>
+<script src="js/fut-ai.js?v=20261224h"></script>
+<script src="js/eval.js?v=20261224h"></script>
+<script src="js/quick.js?v=20261224h"></script>
+<script src="js/ai-import.js?v=20261224h"></script>
+<script src="js/ai-ask.js?v=20261224h"></script>
+<script src="js/back.js?v=20261224h"></script>
+<script src="js/watch.js?v=20261224h"></script>
+<script src="js/season.js?v=20261224h"></script>
+<script src="js/month.js?v=20261224h"></script>
+<script src="js/brief-sync.js?v=20261224h"></script>
+<script src="js/cloud.js?v=20261224h"></script>
+<script src="js/wk-cand.js?v=20261224h"></script>
+<script src="js/shadow-view.js?v=20261224h"></script>
+<script src="js/scen.js?v=20261224h"></script>
+<script src="js/pie.js?v=20261224h"></script>
+<script src="js/setup.js?v=20261224h"></script>
+<script src="js/main.js?v=20261224h"></script>
 </body></html>
