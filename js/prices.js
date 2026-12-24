@@ -4,7 +4,9 @@
 
 const PX_BASE=['https://raw.githubusercontent.com/ryanjj1111/Loan-Investment-Calculator/main/data/','data/'];
 const PX_TWSE='https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json';
-let PXL={},PXU='',pxBusy=0,pxErr='',IND={},HOL=null,GRPP=null;
+let PXL={},PXU='',pxBusy=0,pxErr='',IND={},HOL=null,HOLF=0,GRPP=null;
+// 休市日曆存在這台裝置：交割日（T+2）一打開就算得對，離線也一樣；網站上的比較新就換掉
+try{const h=JSON.parse(ls('lchol')||'null');if(h&&Array.isArray(h.tw))HOL=h}catch(e){}
 // 產業別（證交所、櫃買中心月營收公開資料裡的「產業別」），新論點沒有族群標籤時自動帶入
 const indOf=c=>IND[cU(c)]||'';
 // 族群分類的主要主題（data/groups.json，週報同一套，2026-11-30）：沒填所屬主題的持股用它，不再直接退回產業別
@@ -63,7 +65,7 @@ async function pxTwse(){try{const r=await fetch(PX_TWSE,{cache:'no-cache'});if(!
 async function pxLoad(force){if(pxBusy)return;pxBusy=1;pxErr='';try{
  if(!Object.keys(IND).length){const ind=await pxGet('industry.json');if(ind)IND=ind.ind||{}}
  if(!GRPP&&grpNeed()){const g=await pxGet('groups.json');if(g&&g.prim&&g.themes){const th={};for(const k in g.themes)th[k]=g.themes[k].n;GRPP={prim:g.prim,th}}}
- if(!HOL){HOL=await pxGet('mkt/holidays.json')||{}}
+ if(!HOLF){const h=await pxGet('mkt/holidays.json');if(h&&Array.isArray(h.tw)){HOLF=1;const t=JSON.stringify(h);if(t!=JSON.stringify(HOL)){HOL=h;ls('lchol',t);calc()}}else if(!HOL)HOL={}}
  const j=await pxGet('prices.json');if(j){PXU=j.upd||'';for(const k of['tse','otc'])if(j[k]&&j[k].date)pxPut(j[k].px||{},j[k].date,k=='tse'?'證交所':'櫃買中心')}else pxErr='讀不到自動價格（離線，或網站還沒有價格資料）';
  // 收盤後（台灣時間 14:00 起的平日）如果還沒有今天的上市收盤價，直接向證交所抓一次（30 分鐘內不重複）
  const tw=pxTw(),today=tw.toISOString().slice(0,10),wd=tw.getUTCDay(),late=tw.getUTCHours()>=14,o=PXL[bmC(S)];
