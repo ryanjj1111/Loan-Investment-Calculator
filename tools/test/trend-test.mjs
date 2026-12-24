@@ -67,4 +67,12 @@ E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]],'0050':[['2026-11-05',0.98,1,'x',
  E.setAdj({'9999':[['2026-11-09',0.98,1,'x',2]]},'2025-10-01');const D2=E.asDayChg(setup(false));
  near(D2.amt,120*(112-103),'除息日：和平盤價（105 − 2）比，不把除息當成下跌');
  E.setAdj({},'2025-10-01');const S3=setup(false);S3.pxd['9999']='2026-11-02';ok(E.asDayChg(S3)==null,'現價那天之前沒有收盤：不算（回傳 null）')}
+// ---------- 5) 歷史收盤：匯入設定檔、補記新股票之後會補讀，不用重新整理網頁（2026-12-24）
+{let get=0,calc=0;const file={codes:['0050','1111','2222'],d:{'2026-11-02':[100,10,20],'2026-11-03':[101,11,21]}};
+ const c2=vm.createContext({console,TODAY,setTimeout,Date,location:{protocol:'https:'},document:{addEventListener(){}},fetch:async()=>{get++;return{ok:true,json:async()=>file}},calc:()=>{calc++}});c2.window=c2;
+ vm.runInContext(`var S={trades:[],theses:[]};const cU=x=>String(x||'').toUpperCase(),num=v=>v==null||v===''?null:+v,bmC=()=>'0050',hasInit=()=>false,holdings=S=>S.trades.map(x=>({n:x.n,q:x.q,ac:'a'}));\n`+rd('js/prices.js')+'\n;globalThis.__P={pxHist,pxHistNew,PXH,set:v=>{S=v},reset:()=>pxMon.clear()}',c2);const P=c2.__P,cs=()=>Object.keys(P.PXH['2026-11-02']||{}).sort().join();
+ P.set({dd:'2026-11-02',trades:[],theses:[]});ok(!P.pxHistNew(),'還沒讀過任何歷史：不當成有新代號');await P.pxHist();ok(cs()=='0050'&&get==1,'全新瀏覽器：只讀基準 ETF');
+ P.set({dd:'2026-11-02',trades:[{k:'buy',dt:'2026-11-02',n:'1111',q:1}],theses:[]});ok(P.pxHistNew(),'匯入後有沒讀過的代號');await Promise.all([P.pxHist(),P.pxHist()]);ok(cs()=='0050,1111'&&get==2,'補讀一次，同時叫兩次也不重複下載');
+ ok(!P.pxHistNew(),'補讀完就不再重讀');await P.pxHist();ok(get==2,'沒有新代號：不下載');
+ P.set({dd:'2026-11-02',trades:[{k:'buy',dt:'2026-11-02',n:'3333',q:1}],theses:[]});await P.pxHist();ok(!P.pxHistNew()&&cs()=='0050,1111','檔案裡沒有的代號：讀一次就好，已經讀到的留著')}
 console.log(`${n-bad}／${n} 通過`);if(bad)process.exit(1);

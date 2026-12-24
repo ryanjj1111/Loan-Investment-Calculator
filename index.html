@@ -479,7 +479,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
  <li>「<b>淨資產</b>」：扣掉信貸後的錢，只有台股、有用信貸時才出現。</li>
  <li><b>同金流大盤</b>：同一天、同金額改買賣大盤 ETF，現在會是多少。台股用設定的基準 ETF（預設 0050），美股預設 VTI，可以在圖例旁換成 VOO 或 QQQ。</li>
  <li>圖下面是這段期間持股的時間加權報酬（扣掉買賣金額）、最大回撤、目前離高點。</li>
- <li>美股每天的股數是用「記買賣」「記現金」「更新部位」的紀錄推算的，再乘上當天正常盤收盤價。用「更新部位」改的股數沒有成交價，用當天收盤估；美股的持股和大盤線都不含現金股利。</li></ul></li>
+ <li>美股每天的股數是用「記買賣」「記現金」「更新部位」的紀錄推算的，再乘上當天正常盤收盤價。用「更新部位」改的股數沒有成交價，用當天收盤估（圖下面會列出是哪幾筆）；同一檔從一個帳戶移到另一個，在同一天改好就不算買賣；美股的持股和大盤線都不含現金股利。</li></ul></li>
 <li><b>↕ 調整順序</b>：台股持股、美股持股的「排序」選「自訂」，再按「↕ 調整順序」，每一列會出現 ↑↓，調完按「✓ 完成」。美股的帳戶也可以這樣排。只影響畫面排列。</li>
 <li><b>🤖 財報季檢查</b>（2026-11-15）：財報或月營收公布後，「🧭 策略」的提醒最上面有「🤖 財報季檢查」。它把所有待檢查的論點（買進理由、什麼情況代表錯了、出場條件今天的判斷）一次整理給 AI；把回覆貼回來後，每一檔旁邊會顯示「🤖 仍成立／有疑慮／查不到」和來源。<b>AI 不會替你按</b>：你看過再按「仍成立」或「有疑慮」。出場規則沒有觸發、AI 也沒有疑慮的會收成一行，可以整批標「仍成立」；有 🔴 或 AI 有疑慮的排在最上面。已經過期的財報日期提醒另外收成一行。</li>
 <li><b>👀 觀察名單</b>（2026-11-15）：在「🔍 評估」評估一檔股票，或用「從策略找股票」找到想追蹤的，按「👀 加入觀察」。名單在「🔍 評估」最上面，每天用同一套策略規則重新判斷，依「可以買 → 還差幾項 → 不買」排序，並顯示加入後的漲跌。條件都符合時「今日」會提醒。它只是追蹤清單：不是論點、不算策略績效、最多 30 檔。「從策略找股票」超過 40 檔時可以「顯示全部」。</li>
@@ -595,42 +595,42 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div class="asfab asw" id="asFab"><button class="pri" onclick="asNew()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261224c"></script>
-<script src="data/stocks.js?v=20261224c"></script>
-<script src="js/theme.js?v=20261224c"></script>
-<script src="js/icons.js?v=20261224c"></script>
-<script src="js/tip.js?v=20261224c"></script>
-<script src="js/engine.js?v=20261224c"></script>
-<script src="js/ui.js?v=20261224c"></script>
-<script src="js/strategy-engine.js?v=20261224c"></script>
-<script src="js/thlog.js?v=20261224c"></script>
-<script src="js/asset-engine.js?v=20261224c"></script>
-<script src="js/us-engine.js?v=20261224c"></script>
-<script src="js/fut-engine.js?v=20261224c"></script>
-<script src="js/prices.js?v=20261224c"></script>
-<script src="js/check.js?v=20261224c"></script>
-<script src="js/outlook.js?v=20261224c"></script>
-<script src="js/strategy-ui.js?v=20261224c"></script>
-<script src="js/order.js?v=20261224c"></script>
-<script src="js/trend-ui.js?v=20261224c"></script>
-<script src="js/asset-ui.js?v=20261224c"></script>
-<script src="js/us-ui.js?v=20261224c"></script>
-<script src="js/fut-ui.js?v=20261224c"></script>
-<script src="js/fut-ai.js?v=20261224c"></script>
-<script src="js/eval.js?v=20261224c"></script>
-<script src="js/quick.js?v=20261224c"></script>
-<script src="js/ai-import.js?v=20261224c"></script>
-<script src="js/ai-ask.js?v=20261224c"></script>
-<script src="js/back.js?v=20261224c"></script>
-<script src="js/watch.js?v=20261224c"></script>
-<script src="js/season.js?v=20261224c"></script>
-<script src="js/month.js?v=20261224c"></script>
-<script src="js/brief-sync.js?v=20261224c"></script>
-<script src="js/cloud.js?v=20261224c"></script>
-<script src="js/wk-cand.js?v=20261224c"></script>
-<script src="js/shadow-view.js?v=20261224c"></script>
-<script src="js/scen.js?v=20261224c"></script>
-<script src="js/pie.js?v=20261224c"></script>
-<script src="js/setup.js?v=20261224c"></script>
-<script src="js/main.js?v=20261224c"></script>
+<script src="data/etf-ref.js?v=20261224d"></script>
+<script src="data/stocks.js?v=20261224d"></script>
+<script src="js/theme.js?v=20261224d"></script>
+<script src="js/icons.js?v=20261224d"></script>
+<script src="js/tip.js?v=20261224d"></script>
+<script src="js/engine.js?v=20261224d"></script>
+<script src="js/ui.js?v=20261224d"></script>
+<script src="js/strategy-engine.js?v=20261224d"></script>
+<script src="js/thlog.js?v=20261224d"></script>
+<script src="js/asset-engine.js?v=20261224d"></script>
+<script src="js/us-engine.js?v=20261224d"></script>
+<script src="js/fut-engine.js?v=20261224d"></script>
+<script src="js/prices.js?v=20261224d"></script>
+<script src="js/check.js?v=20261224d"></script>
+<script src="js/outlook.js?v=20261224d"></script>
+<script src="js/strategy-ui.js?v=20261224d"></script>
+<script src="js/order.js?v=20261224d"></script>
+<script src="js/trend-ui.js?v=20261224d"></script>
+<script src="js/asset-ui.js?v=20261224d"></script>
+<script src="js/us-ui.js?v=20261224d"></script>
+<script src="js/fut-ui.js?v=20261224d"></script>
+<script src="js/fut-ai.js?v=20261224d"></script>
+<script src="js/eval.js?v=20261224d"></script>
+<script src="js/quick.js?v=20261224d"></script>
+<script src="js/ai-import.js?v=20261224d"></script>
+<script src="js/ai-ask.js?v=20261224d"></script>
+<script src="js/back.js?v=20261224d"></script>
+<script src="js/watch.js?v=20261224d"></script>
+<script src="js/season.js?v=20261224d"></script>
+<script src="js/month.js?v=20261224d"></script>
+<script src="js/brief-sync.js?v=20261224d"></script>
+<script src="js/cloud.js?v=20261224d"></script>
+<script src="js/wk-cand.js?v=20261224d"></script>
+<script src="js/shadow-view.js?v=20261224d"></script>
+<script src="js/scen.js?v=20261224d"></script>
+<script src="js/pie.js?v=20261224d"></script>
+<script src="js/setup.js?v=20261224d"></script>
+<script src="js/main.js?v=20261224d"></script>
 </body></html>

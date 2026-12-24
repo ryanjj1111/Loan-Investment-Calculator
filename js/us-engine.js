@@ -146,27 +146,40 @@ function usLogDelta(t){t=String(t||'').replace(/^貼上：/,'');let m;const v=s=
  if(m=/^([A-Z0-9.\-]{1,10}) ([\d.]+) → ([\d.]+) 股$/.exec(t))return{n:m[1],dq:usQ(+m[3]-+m[2])};
  if(m=/^([A-Z0-9.\-]{1,10}) 新增 ([\d.]+) 股$/.exec(t))return{n:m[1],dq:+m[2]};
  if(m=/^([A-Z0-9.\-]{1,10}) 移除（原 ([\d.]+) 股）$/.exec(t))return{n:m[1],dq:-m[2]};return null}
+// 圖下面那行說明：哪幾筆「更新部位」沒有成交價（usTrend 的 est；最多列 3 筆）
+function usEstTxt(L){if(!L||!L.length)return'';const f=x=>`${x.d.slice(5).replace('-','/')} ${x.n} ${x.q>0?'+':'−'}${usQ(Math.abs(x.q))} 股`;return`${L.slice(0,3).map(f).join('、')}${L.length>3?`，等 ${L.length} 筆`:''}：用「更新部位」改的，沒有成交價，用當天收盤估`}
 // 每個美股交易日一點的資產趨勢（2026-12-24，和台股 asTrend 同一套算法）：從現在的部位往回推每天的股數與現金，乘上那天的收盤
 //  PX＝{日期:{代號:收盤}}（data/us/px）；T＝usCalc 的結果、auto＝自動價格檔（最後一點一律用畫面上的數字）；start＝第一點；bench＝大盤 ETF
-//  買賣照成交日與金額（含手續費）；「更新部位」改的股數沒有成交價，用記錄當時的收盤估（est 筆）；新增帳戶不當成買進（本來就有的部位）
+//  買賣照成交日與金額（含手續費）；「更新部位」改的股數沒有成交價，用記錄當時的收盤估（est＝[{d,n,q}]，新的在前）；新增帳戶、同一檔換帳戶都不當成買賣（本來就有的部位）
 //  同金流大盤：第一天把持股換成同金額的 bench，之後每筆買賣也在同一天、同金額買賣 bench；和持股一樣不含現金股利。twr＝持股的累積淨值（扣掉買賣金額）
 //  man＝沒有收盤歷史、用現在的價格代替的代號；bad＝往回推變成負的股數（紀錄不完整）
 function usTrend(us,T,PX,auto,start,bench){const A=(us&&us.accts)||[];if(!A.length||!T||!start)return null;const all=Object.keys(PX||{}).sort(),live=auto&&auto.d||'';
  if(live&&live>=start&&!all.includes(live)){all.push(live);all.sort()}const D=all.filter(d=>d>=start&&(!live||d<=live));if(D.length<2)return null;
- const N=D.length,E=D.map(()=>[]),iAt=(d,lt)=>{let k=-1;for(let i=0;i<N;i++){if(lt?D[i]<d:D[i]<=d)k=i;else break}return k},ids=new Set(A.map(a=>a.id)),tx=(us.tx||[]).filter(x=>x&&ids.has(x.acct));let est=0;
+ const N=D.length,E=D.map(()=>[]),iAt=(d,lt)=>{let k=-1;for(let i=0;i<N;i++){if(lt?D[i]<d:D[i]<=d)k=i;else break}return k},ids=new Set(A.map(a=>a.id)),tx=(us.tx||[]).filter(x=>x&&ids.has(x.acct)),est=[];
  const put=(i,e)=>{if(i>0)E[i].push(e)};
  for(const x of tx){const i=iAt(x.d||'');if(x.k=='b')put(i,{a:x.acct,n:x.n,dq:x.q,fl:x.procC/100,dc:x.cash?-x.procC/100:0});else if(x.k=='s')put(i,{a:x.acct,n:x.n,dq:-x.q,fl:-x.procC/100,dc:x.cash?x.procC/100:0});
   else if(x.k=='div'&&x.drip)put(i,{a:x.acct,n:x.n,dq:x.q,fl:0,dc:0});else if(US_CK[x.k])put(i,{a:x.acct,dc:usCashD(x)/100})}
  const drip=tx.filter(x=>x.k=='div'&&x.drip);
- for(const l of us.log||[]){if(!l||l.tx||!ids.has(l.acct)||US_TXRE.test(l.t||''))continue;const o=usLogDelta(l.t);if(!o)continue;const i=iAt(l.dt||'',1);
-  if(o.cash!=null){put(i,{a:l.acct,dc:o.cash});continue}if(drip.some(x=>x.acct==l.acct&&x.n==o.n&&(x.at||x.d)==l.dt&&Math.abs(x.q-o.dq)<1e-5))continue;if(i>0)est++;put(i,{a:l.acct,n:o.n,dq:o.dq,fl:null,dc:0})}
+ // 部位變動紀錄：落在同一個交易日、同一檔的先合起來看。改過去又改回來＝沒有變；從一個帳戶移到另一個（含那時新增的帳戶）＝只是換位置，不是買賣
+ const G={},lg=(us.log||[]).filter(l=>l&&!l.tx&&ids.has(l.acct)&&!US_TXRE.test(l.t||''));
+ for(const l of lg){const o=usLogDelta(l.t);if(!o)continue;const i=iAt(l.dt||'',1);
+  if(o.cash!=null){put(i,{a:l.acct,dc:o.cash});continue}if(drip.some(x=>x.acct==l.acct&&x.n==o.n&&(x.at||x.d)==l.dt&&Math.abs(x.q-o.dq)<1e-5))continue;
+  const g=G[i+'|'+o.n]||(G[i+'|'+o.n]={i,n:o.n,by:{}});g.by[l.acct]=usQ((g.by[l.acct]||0)+o.dq)}
+ // 新增的帳戶沒有記當時有哪幾檔：現在的股數扣掉之後的變動，就是新增當時的股數
+ const born=(id,n)=>{let q=(usClean(A.find(a=>a.id==id).items).find(x=>x.n==n)||{}).q||0;for(const x of tx)if(x.acct==id&&x.n==n)q-=x.k=='s'?-x.q:x.k=='b'||x.drip?x.q:0;for(const k in G)if(G[k].n==n)q-=G[k].by[id]||0;return usQ(q)};
+ const NA=lg.filter(l=>/^(貼上)?新增帳戶/.test(l.t||'')).map(l=>({a:l.acct,i:iAt(l.dt||'',1)}));
+ for(const k in G){const g=G[k];if(!(g.i>0))continue;let net=Object.values(g.by).reduce((t,v)=>usQ(t+v),0);
+  for(const x of NA)if(x.i==g.i&&net<-1e-6){const m=Math.min(-net,born(x.a,g.n));if(m>1e-6){put(g.i,{a:x.a,n:g.n,dq:m,fl:0,dc:0});net=usQ(net+m)}}
+  for(const id in g.by)if(Math.abs(g.by[id])>1e-6)put(g.i,{a:id,n:g.n,dq:g.by[id],fl:0,dc:0});
+  if(Math.abs(net)>1e-6){est.push({d:D[g.i],n:g.n,q:net});put(g.i,{a:Object.keys(g.by)[0],n:g.n,dq:0,net,dc:0})}}
+ est.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
  // 每檔每天的收盤：缺的沿用前一天；整段都沒有就用現在的價格
  const cs=new Set([bench]);for(const a of A)for(const x of usClean(a.items))cs.add(x.n);for(const L of E)for(const e of L)if(e.n)cs.add(e.n);const pr={},man=[];let bOk=false;const now=Object.fromEntries((T.rows||[]).map(r=>[r.n,r.px]));
  for(const n of cs){const k2=n.replace(/-/g,'.'),R=[];let last=null;for(const d of all){const o=PX[d]||{},v=usNum(o[n]??o[k2]??(d==live&&auto.px?auto.px[n]??auto.px[k2]:null));if(v>0)last=v;if(d>=start&&(!live||d<=live))R.push(last)}
   const f=R.find(v=>v!=null);if(n==bench)bOk=f!=null;if(f==null){const c=usNum(now[n]);pr[n]=R.map(()=>c);if(n!=bench)man.push(n)}else pr[n]=R.map(v=>v??f)}
  const st={};for(const a of A)st[a.id]={q:Object.fromEntries(usClean(a.items).map(x=>[x.n,x.q])),c:usNum(a.cash)||0};const pts=Array(N);let bad=0;
  for(let i=N-1;i>=0;i--){let mv=0,cash=0,fl=0;const by={};for(const id in st){let v=0;for(const n in st[id].q){const q=st[id].q[n];if(q<-1e-4)bad=1;if(q>1e-9&&pr[n]&&pr[n][i]!=null)v+=q*pr[n][i]}mv+=v;cash+=st[id].c;by[id]=v+st[id].c}
-  for(const e of E[i]){const s=st[e.a];if(e.n){s.q[e.n]=usQ((s.q[e.n]||0)-e.dq);fl+=e.fl!=null?e.fl:e.dq*(pr[e.n][i]||0)}s.c-=e.dc}
+  for(const e of E[i]){const s=st[e.a];if(e.n){s.q[e.n]=usQ((s.q[e.n]||0)-e.dq);fl+=e.net!=null?e.net*(pr[e.n][i]||0):e.fl}s.c-=e.dc}
   pts[i]={d:D[i],mv,cash,usd:mv+cash,a:by,fl}}
  // 最後一點和畫面上的卡片一致（手填價、還沒進收盤歷史的都算在內）
  if(!live||D[N-1]==live){const p=pts[N-1];p.mv=T.mvC/100;p.cash=T.cashC/100;p.usd=T.valC/100;for(const a of T.accts||[])p.a[a.id]=a.valC/100}
