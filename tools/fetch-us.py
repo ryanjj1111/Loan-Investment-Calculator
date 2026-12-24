@@ -124,7 +124,7 @@ def post_window(day, cal=None):
     hh, mm = map(int, ((cal.get('usEarly') or {}).get(day) or '16:00').split(':'))
     return hh * 60 + mm, 20 * 60
 
-# ---------- 價格來源轉接層：每個來源回傳 {代號: (日期, 收盤, 前一日收盤)}
+# ---------- 價格來源轉接層：每個來源回傳 {代號: (日期, 收盤)}；前一日收盤另外用 prev_closes 對日期
 def _col(df, y, field='Close'):
     # 從 yf.download 的結果取一檔的欄位。新版 yfinance 用 group_by='ticker' 時，只抓一檔也會是兩層欄位（代號, 欄位），
     # 舊程式只抓一檔時直接 df['Close'] 會出錯（2026-11-18 NVDA 盤後價格、單檔重抓都因此失敗）
@@ -166,7 +166,7 @@ def src_yahoo(symbols, upto=None, batch=150, threads=True, period='10d'):
                 if len(c) == 0:
                     continue
                 d = c.index[-1].strftime('%Y-%m-%d')
-                out[ymap[y]] = (d, float(c.iloc[-1]), float(c.iloc[-2]) if len(c) > 1 else None)
+                out[ymap[y]] = (d, float(c.iloc[-1]))
                 H = HIST.setdefault(ymap[y], {})
                 for i, v in zip(c.index, c.values):
                     if v == v and float(v) > 0:  # 跳過 NaN
@@ -189,13 +189,49 @@ def _merge(got, new):
             got[s] = v
     return got
 
+# 前一日收盤（2026-12-24）：Yahoo 的日線偶爾整天漏掉前一個交易日，拿「倒數第二筆」會變成前兩天，漲跌就算成兩天的合計。
+# 現在先用休市日曆算出前一個交易日是哪一天，再找那一天的收盤：這次下載的日線 → 我們自己存的歷史（data/us/px/）；都沒有就留空，不拿別天的頂替。
+def prev_trading(d, cal=None):
+    cal = cal if cal is not None else _cal(); day = dt.date.fromisoformat(d) - dt.timedelta(days=1)
+    for _ in range(15):
+        if us_trading(day, cal):
+            return day.isoformat()
+        day -= dt.timedelta(days=1)
+    return None
+
+def _saved(months):
+    # 存過的歷史：{日期: {代號: 收盤}}
+    out = {}
+    for m in sorted(set(months)):
+        f = load(os.path.join('px', m + '.json')) or {}
+        for d, a in (f.get('d') or {}).items():
+            out[d] = {c: a[i] for i, c in enumerate(f.get('codes') or []) if i < len(a) and a[i]}
+    return out
+
+def prev_closes(d, symbols, cal=None):
+    # 回傳 (前一個交易日, {代號: 那天收盤})
+    p = prev_trading(d, cal)
+    if not p:
+        return None, {}
+    old = _saved([p[:7], (dt.date.fromisoformat(p) - dt.timedelta(days=20)).isoformat()[:7]]); out = {}
+    for s in symbols:
+        H = HIST.get(s) or {}; v = H.get(p)
+        if not v:
+            v = (old.get(p) or {}).get(s)
+            # 用存過的收盤時，先看別的共同日期和這次下載的一不一樣：不一樣代表中間有分割，舊價格不能比
+            same = [k for k in H if k < p and (old.get(k) or {}).get(s)]
+            if v and same and abs(H[max(same)] / old[max(same)][s] - 1) > 0.005:
+                v = None
+        if v and v > 0:
+            out[s] = round(float(v), 4)
+    return p, out
+
 def _judge(got, symbols):
     if not got:
-        return None, {}, {}, 0.0
+        return None, {}, 0.0
     d = Counter(v[0] for v in got.values()).most_common(1)[0][0]
     px = {s: round(v[1], 4) for s, v in got.items() if v[0] == d and v[1] > 0}
-    pv = {s: round(v[2], 4) for s, v in got.items() if v[0] == d and v[2] and v[2] > 0}
-    return d, px, pv, len(px) / max(1, len(symbols))
+    return d, px, len(px) / max(1, len(symbols))
 
 def fetch_prices(symbols, exp='auto', first=None, retry=None, pause=None, wait=300):
     # 回傳狀態 {ok, d, exp, n, why}；ok＝價格檔是預期交易日、涵蓋率 ≥ 90%
@@ -210,7 +246,7 @@ def fetch_prices(symbols, exp='auto', first=None, retry=None, pause=None, wait=3
         got = first(symbols, exp) or {}
     except Exception as e:
         print(f'{SRC_NAME} 失敗：{e}'); got = {}
-    d, px, pv, cov = _judge(got, symbols)
+    d, px, cov = _judge(got, symbols)
     print(f'{SRC_NAME}：{d or "—"} 收盤，{len(px)}／{len(symbols)} 檔（{cov:.1%}）')
     tries = 0
     for w in (0, wait):
@@ -229,28 +265,34 @@ def fetch_prices(symbols, exp='auto', first=None, retry=None, pause=None, wait=3
             print(f'重抓失敗：{e}'); new = {}
         up = sum(1 for s, v in new.items() if s not in got or v[0] > got[s][0])
         _merge(got, new)
-        d, px, pv, cov = _judge(got, symbols)
+        d, px, cov = _judge(got, symbols)
         print(f'第 {tries} 次重抓 {len(lag)} 檔（一次 50 檔、不多線）：更新 {up} 檔 → {d or "—"} 收盤，{len(px)}／{len(symbols)} 檔（{cov:.1%}）')
     st = {'ok': False, 'd': d, 'exp': exp, 'n': len(px), 'total': len(symbols), 'tries': tries, 'why': ''}
     if not got:
         st['why'] = f'{SRC_NAME} 沒有回傳資料'; return st
+    old = load('prices.json')
+    if old and exp and old.get('d') == exp and old.get('ok') and (d < exp or cov < 0.9):
+        # 現有的檔案已經是預期交易日的收盤（之前的排程抓到了），這次 Yahoo 給舊的或只給一部分是暫時現象：不覆蓋、不算失敗（2026-12-03、12-24）。
+        # 例：台灣 10:00 左右（美東 21:00）Yahoo 的個股日線一度只到前一天，指數卻正常。前一日收盤如果當時對錯日期，用這次的歷史改正
+        print(f'這次抓到 {d}（{cov:.0%}），但現有的價格檔已經是 {exp} 的收盤，保留現有的')
+        pvd, pv = prev_closes(exp, old.get('px') or {})
+        if len(pv) >= 0.9 * len(old.get('px') or {}) and pv != (old.get('pv') or {}):
+            save('prices.json', dict(old, upd=now_tw(), pvd=pvd, pv=pv)); print(f'前一日收盤改正成 {pvd} 的')
+        st.update(ok=True, d=exp, n=old.get('n', len(old.get('px') or {})), why='')
+        return st
     if cov < 0.9:
         st['why'] = f'只抓到 {cov:.0%}（不到 90%），這次不採用'; return st
     fresh = not exp or d == exp
-    old = load('prices.json')
-    if old and exp and old.get('d') == exp and old.get('ok') and d < exp:
-        # 現有的檔案已經是預期交易日的收盤（之前的排程抓到了），這次 Yahoo 給舊的只是暫時現象：不覆蓋、不算失敗（2026-12-03）。
-        # 例：台灣 10:00 左右（美東 21:00）Yahoo 的個股日線一度只到前一天，指數卻正常
-        print(f'這次抓到 {d}，但現有的價格檔已經是 {exp} 的收盤，保留現有的')
-        st.update(ok=True, d=exp, n=old.get('n', len(old.get('px') or {})), why='')
-        return st
+    pvd, pv = prev_closes(d, px)
+    if len(pv) < len(px):
+        print(f'前一個交易日 {pvd}：{len(px) - len(pv)} 檔沒有收盤價，漲跌留空')
     if old and old.get('d', '') > d:
         st['why'] = f'抓到的日期 {d} 比現有的 {old.get("d")} 舊，不覆蓋'
-    elif old and old.get('d') == d and old.get('px') == px:
+    elif old and old.get('d') == d and old.get('px') == px and (old.get('pv') or {}) == pv:
         print('價格沒有變動')
     else:
         # 比現有的新就先存（就算還不是預期日期，也比更舊的好），檔案裡 ok 標示是不是最新
-        save('prices.json', {'d': d, 'tradeDate': d, 'session': 'regular', 'exp': exp, 'ok': fresh, 'upd': now_tw(), 'src': SRC_NAME, 'n': len(px), 'px': px, 'pv': pv})
+        save('prices.json', {'d': d, 'tradeDate': d, 'session': 'regular', 'exp': exp, 'ok': fresh, 'upd': now_tw(), 'src': SRC_NAME, 'n': len(px), 'px': px, 'pvd': pvd, 'pv': pv})
         print('已寫入 prices.json')
     if not fresh and not st['why']:
         st['why'] = f'{SRC_NAME} 還沒給 {exp} 的收盤（重抓 {tries} 次後還是 {d}）'
@@ -354,21 +396,42 @@ def fetch_events(symbols):
 # ---------- 美股指數（S&P 500、那斯達克、費半、VIX）與財報後的盤後價格 → data/mkt/us.json
 IDX = {'SPX': '^GSPC', 'IXIC': '^IXIC', 'SOX': '^SOX', 'VIX': '^VIX'}
 
+def _load_mkt():
+    try:
+        with open(os.path.join(ROOT, 'data', 'mkt', 'us.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+def idx_row(k, days, old, cal=None):
+    # 一個指數的一列；前一日收盤要是前一個交易日的：這次的日線 → 上次存的檔案（當時的收盤，或同一天已經算好的）→ 沒有就回傳 None
+    d = max(days); p = prev_trading(d, cal); c = days[d]; pc = days.get(p); o = ((old or {}).get('idx') or {}).get(k) or {}
+    if not pc and o.get('tradeDate') == p:
+        pc = o.get('c')
+    if not pc and o.get('tradeDate') == d and o.get('pcDate') == p:
+        pc = o.get('pc')
+    if not pc:
+        return None
+    return {'tradeDate': d, 'c': round(c, 2), 'pc': round(float(pc), 2), 'pcDate': p, 'pct': round((c / float(pc) - 1) * 100, 2)}
+
 def fetch_mkt_us():
     import yfinance as yf
     exp = last_closed_us(); cal = _cal()
     out = {'upd': now_tw(), 'exp': exp, 'session': 'regular', 'src': 'Yahoo Finance（yfinance）日線', 'idx': {}}
     df = yf.download(list(IDX.values()), period='15d', interval='1d', auto_adjust=False, group_by='ticker', progress=False)
-    days = set()
+    days = set(); old = _load_mkt()
     for k, y in IDX.items():
         try:
             c = _col(df, y).dropna()
             c = c[[i.strftime('%Y-%m-%d') <= (exp or '9999') for i in c.index]]
-            if len(c) < 2:
+            if len(c) < 1:
                 continue
             d = c.index[-1].strftime('%Y-%m-%d'); days.add(d)
-            out['idx'][k] = {'tradeDate': d, 'c': round(float(c.iloc[-1]), 2), 'pc': round(float(c.iloc[-2]), 2), 'pcDate': c.index[-2].strftime('%Y-%m-%d'),
-                             'pct': round((float(c.iloc[-1]) / float(c.iloc[-2]) - 1) * 100, 2)}
+            r = idx_row(k, {i.strftime('%Y-%m-%d'): float(v) for i, v in zip(c.index, c.values)}, old, cal)
+            if r:
+                out['idx'][k] = r
+            else:
+                print(f'{k}：找不到 {prev_trading(d, cal)} 的收盤，這次不寫（不拿別天的頂替）')
         except Exception as e:
             print(f'{k} 失敗：{e}')
     out['tradeDate'] = max(days) if days else None
