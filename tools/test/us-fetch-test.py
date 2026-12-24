@@ -143,6 +143,13 @@ eq([st['ok'], cur()['pv'], cur().get('pvd'), cur().get('upd') != 'x'], [True, {'
 up = cur()['upd']; M.save('prices.json', dict(cur(), upd='y'))
 st = M.fetch_prices(SY, '2026-11-11', src(R), src({}), pause)
 eq(cur()['upd'], 'y', '兩個都沒變 → 不重寫')
+# 早上存的前一日收盤是錯的，之後重抓只拿到一部分（不到 90%）→ 收盤價保留，前一日收盤用這次的歷史改正，不算失敗
+M.save_hist({s: {'2026-11-10': 21.0} for s in SY}, '2026-11-10')
+reset({'d': '2026-11-11', 'ok': True, 'n': 100, 'px': {s: 22.0 for s in SY}, 'pv': {s: 20.0 for s in SY}})
+part = src({s: R[s] for s in SY[:80]})
+M.HIST.clear()
+st = M.fetch_prices(SY, '2026-11-11', part, src({}), pause)
+eq([st['ok'], len(cur()['px']), cur()['px']['S99'], set(cur()['pv'].values()), cur()['pvd']], [True, 100, 22.0, {21.0}, '2026-11-10'], '重抓只拿到 80% → 保留收盤價、改正前一日收盤、不算失敗')
 M.HIST.clear()
 # 指數同樣要對日期
 days = {'2026-11-09': 100.0, '2026-11-11': 110.0}
