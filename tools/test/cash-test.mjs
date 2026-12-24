@@ -12,7 +12,7 @@ let bad=0,n=0;const ok=(c,m,x)=>{n++;if(!c){bad++;console.log('✗ '+m+(x?'：'+
 // 取出 ui.js 的 curCash、cashLoad、cashSync（結算用的現金）一起測
 const uiFn=n=>{const s=rd('js/ui.js'),i=s.indexOf('function '+n+'(');if(i<0)throw new Error('ui.js 找不到 '+n);let d=0,j=s.indexOf('{',i);for(;j<s.length;j++){if(s[j]=='{')d++;else if(s[j]=='}'&&!--d)break}return s.slice(i,j+1)};
 function eng(TODAY,HOL){const src=rd('js/engine.js').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`const TODAY='${TODAY}';`);if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
- const c=vm.createContext({console,HOL});vm.runInContext(src+`\n;let S=null;${uiFn('curCash')}\n${uiFn('cashLoad')}\n${uiFn('cashSync')}\n;globalThis.__E={migrate,settle,addBD,cashLast,cashAt,cashBal,pendAt,pendList,cashFill,cashWarnFix,cashDone,cashFillD,xferAdd,xferDel,xferSame,use:x=>{S=x},curCash,cashLoad,cashSync};`,c);return c.__E}
+ const c=vm.createContext({console,HOL});vm.runInContext(src+`\n;let S=null;${uiFn('curCash')}\n${uiFn('cashLoad')}\n${uiFn('cashSync')}\n;globalThis.__E={migrate,settle,addBD,cashLast,cashAt,cashBal,pendAt,pendList,cashFill,cashWarnFix,cashDone,cashFillD,xferAdd,xferDel,xferSame,futCashSame,futCashXo,futCashXoDel,use:x=>{S=x},curCash,cashLoad,cashSync};`,c);return c.__E}
 // ---- 1) 交割日
 {const E=eng('2027-06-10',CAL),W=eng('2027-06-10',null);
  eq(['2026-12-29','2026-12-30','2026-12-31','2027-06-07','2027-06-08','2027-09-13','2027-09-14'].map(d=>E.addBD(d,2)),['2026-12-31','2027-01-04','2027-01-05','2027-06-10','2027-06-11','2027-09-16','2027-09-17'],'元旦、端午、中秋休市：交割往後延');
@@ -97,5 +97,15 @@ const loadIt=(E,S,i)=>{const s=JSON.parse(JSON.stringify(S.snaps[i]));s.dtFix=1;
 {const[E,S]=mk(D0,{cur:{dt:D0,ca:50,cp:'',c:50}});const s=snapIt(E,S);fresh(S,D0);E.cashFill(S,'cp',50);eq([E.cashLast(S).ha,...both(E,S)],[2,65,50],'一格從沒填過也能存結算，之後補填那格')}
 // 期貨資金移轉：主動、被動各照自己的日期
 {const fut={v:1,on:true,accts:[{id:'f1',name:'期貨'}],trades:[],flows:[{id:'x',dt:'2027-05-28',acct:'f1',amt:100000,src:'p'}]},[E,S]=mk(D0,{fut});eq(both(E,S),[65,40],'轉進期貨帳戶：被動少 10 萬');E.cashFill(S,'ca',40);eq(both(E,S),[65,40],'只填主動：被動的期貨移轉還是有扣');E.cashFill(S,'cp',40);eq(both(E,S),[65,40],'填被動：已含移轉，不再扣一次')}
+// 轉錢和填餘額同一天（2026-12-24）：填的是轉錢前，要另外扣；不然錢會同時算在現金和期貨帳戶
+{const F=()=>({v:1,on:true,accts:[{id:'f1',name:'期貨'}],trades:[],flows:[]}),go=(E,S,b4,src='p',amt=200000)=>{const f={id:'f1',dt:D0,acct:'f1',amt,src};E.futCashXo(S,f,b4);S.fut.flows.push(f)};
+ {const[E,S]=mk(D0,{fut:F()});E.cashFill(S,'ca',40);E.cashFill(S,'cp',50);eq(E.futCashSame(S,D0,'p'),'p','今天填過被動：要問轉錢前還是轉錢後');eq([E.futCashSame(S,'2027-06-07','p'),E.futCashSame(S,D0,'ext')],['',''],'別天、範圍以外的錢：不用問');
+  go(E,S,true);eq([...both(E,S),stl(E,S),S.cur.cp],[65,30,95,50],'轉錢前：推算和結算的現金都扣 20 萬，填的數字不改');E.cashFill(S,'cp',30);eq([...both(E,S),stl(E,S)],[65,30,95],'重填成轉錢後的餘額：不會再扣一次')}
+ {const[E,S]=mk(D0,{fut:F()});E.cashFill(S,'cp',30);go(E,S,false);eq(both(E,S),[65,30],'轉錢後：填的已經扣掉了')}
+ {const[E,S]=mk(D0,{fut:F()});E.cashFill(S,'cp',50);go(E,S,true,'p',-100000);eq(both(E,S),[65,60],'從期貨帳戶轉回：加回來')}
+ {const[E,S]=mk(D0,{fut:F()});E.cashFill(S,'cp',50);go(E,S,true);E.futCashXoDel(S,'f1');S.fut.flows=[];eq([both(E,S),S.cur.xo],[[65,50],undefined],'刪掉轉錢：記號一起拿掉');go(E,S,false);eq(both(E,S),[65,50],'同一個 id 再用：不會套到舊的記號')}
+ {const[E,S]=mk(D0,{fut:F(),trades:TR().filter(x=>x.ac=='a'),cur:{dt:D0,ca:50,cp:'',c:50}});E.cashFill(S,'ca',40);eq(E.futCashSame(S,D0,'p'),'a','被動沒填過：看主動那格');go(E,S,true);const N=both(E,S);eq(r2(N[0]+N[1]),45,'只用一格的人：合計一樣少 20 萬')}
+ {const[E,S]=mk(D0,{fut:F()});E.cashFill(S,'ca',40);E.cashFill(S,'cp',50);const s=snapIt(E,S);go(E,S,true);eq(s.c,90,'先存結算再轉錢：存過的數字不變');loadIt(E,S,0);eq([...both(E,S),stl(E,S)],[65,30,95],'載入那次結算：現金有扣到（錢在期貨帳戶）')}
+ {const[E,S]=mk(D0,{fut:F()});const s=snapIt(E,S);go(E,S,false);loadIt(E,S,0);eq(both(E,S),[65,30],'結算是推算的、之後才轉錢：載入也有扣到')}}
 {const[E,S]=mk(D0);E.xferAdd(S,{dt:'2027-06-04',from:'a',amt:50000});E.cashFill(S,'ca',35);const S2=E.migrate(JSON.parse(JSON.stringify(S))).o;eq([S2.xfer,S2.cashDa,S2.cashDp,...both(E,S2)],[S.xfer,D0,'2027-05-03',...both(E,S)],'匯出再匯入：轉帳、各自的日期都在')}
 console.log(`${n-bad}／${n} 通過`);if(bad)process.exit(1);

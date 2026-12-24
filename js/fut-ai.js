@@ -51,7 +51,7 @@ function futAiPlan(jf){const out=[];if(jf==null)return out;if(typeof jf!='object
   it.x={dt,acct:ac.a?ac.a.id:'',amt:v,src,note:String(o.note||'').slice(0,80)};if(it.err.length)return;
   if(Math.abs(v)<1000)it.warn.push('金額小於 1,000 元：單位是元，不是萬');
   if(hasF.some(z=>z.dt==dt&&+z.amt==v&&(z.acct||'')==it.x.acct)){it.dup=1;it.on=0;it.warn.push('可能重複：同一天已經有同金額的移轉，預設不匯入')}
-  if(src=='ext')it.info.push('追蹤範圍以外：算入金／出金')});
+  if(src=='ext')it.info.push('追蹤範圍以外：算入金／出金');else if(typeof futCashSame=='function'&&futCashSame(S,dt,src))it.warn.push('和填交割戶餘額同一天：當成填的是轉錢前，會另外扣掉；填的如果是轉錢後，匯入後重填一次餘額')});
  const CK=jf.check==null?[]:Array.isArray(jf.check)?jf.check:[jf.check];
  CK.forEach((o,i)=>{const it={kind:'ck',err:[],warn:[],info:[],on:1,tg:3},lb=`期貨對帳第 ${i+1} 筆`;out.push(it);
   const dt=faiD(o.date??o.dt)||TODAY,eq=faiN(o.equity??o.eq),ac=faiAcct(o.account??o.acct,0);
@@ -78,7 +78,7 @@ function futAiApplyTo(P,B,dry){const L=(P.fu||[]).filter(it=>it.on&&!it.err.leng
  if(!(S.fut.accts||[]).length&&L.some(it=>it.kind!='ck')){S.fut.accts=[futAcctDef('f1','期貨帳戶')];if(B)B.fuAcct='f1'}
  const def=()=>{const A=S.fut.accts.filter(a=>a.mode!='snap');return(A[0]||S.fut.accts[0]).id},bid=B?B.id:'dry';
  for(const it of L){if(it.kind=='tr'){const x=Object.assign({id:futNewId(S.fut.trades,'x')},it.x,{acct:it.x.acct||def(),src:'ai',batch:bid});S.fut.trades.push(x);if(B)(B.fu=B.fu||[]).push('x:'+x.id)}
-  else if(it.kind=='fl'){const x=Object.assign({id:futNewId(S.fut.flows,'f')},it.x,{acct:it.x.acct||def(),src:'ai',batch:bid});S.fut.flows.push(x);if(B)(B.fu=B.fu||[]).push('f:'+x.id)}}
+  else if(it.kind=='fl'){const x=Object.assign({id:futNewId(S.fut.flows,'f')},it.x,{acct:it.x.acct||def(),by:'ai',batch:bid});S.fut.flows.push(x);futCashXo(S,x,!!futCashSame(S,x.dt,x.src));if(B)(B.fu=B.fu||[]).push('f:'+x.id)}}
  if(dry)return;
  const M=futMk(S);S.fut.rec=S.fut.rec||[];
  for(const it of L){if(it.kind!='ck')continue;const a=S.fut.accts.find(z=>z.id==it.x.acct);if(!a)continue;const c=futRecCmp(S,a.id,it.x.dt,it.x.eq,M);
@@ -86,7 +86,7 @@ function futAiApplyTo(P,B,dry){const L=(P.fu||[]).filter(it=>it.on&&!it.err.leng
   const r={id:futNewId(S.fut.rec,'r'),dt:it.x.dt,acct:a.id,eq:it.x.eq,est:c?c.est:null,mode:a.mode=='snap'?'snap':'ledger',src:'ai',batch:bid};S.fut.rec.push(r);if(B)(B.fu=B.fu||[]).push('r:'+r.id)}}
 // 整批復原
 function futAiUndo(B){if(!S.fut)return;const ids=new Set(B.fu||[]);
- S.fut.trades=(S.fut.trades||[]).filter(x=>!ids.has('x:'+x.id));S.fut.flows=(S.fut.flows||[]).filter(x=>!ids.has('f:'+x.id));S.fut.rec=(S.fut.rec||[]).filter(x=>!ids.has('r:'+x.id));
+ S.fut.trades=(S.fut.trades||[]).filter(x=>!ids.has('x:'+x.id));for(const x of S.fut.flows||[])if(ids.has('f:'+x.id))futCashXoDel(S,x.id);S.fut.flows=(S.fut.flows||[]).filter(x=>!ids.has('f:'+x.id));S.fut.rec=(S.fut.rec||[]).filter(x=>!ids.has('r:'+x.id));
  for(const z of (B.fuSnap||[]).slice().reverse()){const a=S.fut.accts.find(x=>x.id==z.id);if(a)Object.assign(a,JSON.parse(z.o))}
  if(B.fuNew&&!S.fut.trades.length&&!S.fut.flows.length&&!(S.fut.rec||[]).length)delete S.fut;else{if(B.fuAcct&&!S.fut.trades.some(x=>x.acct==B.fuAcct)&&!S.fut.flows.some(x=>x.acct==B.fuAcct)){const i=S.fut.accts.findIndex(a=>a.id==B.fuAcct);if(i>=0)S.fut.accts.splice(i,1)}if(B.fuOn)S.fut.on=false}}
 

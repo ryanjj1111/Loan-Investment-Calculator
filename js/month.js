@@ -38,7 +38,7 @@ function msSteps(){const m=msCur()||{done:{},start:TODAY},st=m.start,on=typeof u
  if(!ns)L.push({k:'data',t:'營收、財報與前瞻資料',auto:null});
  if(on&&(S.us.accts||[]).length)L.push({k:'us',t:'美股核對',auto:(S.us.accts||[]).length>0&&S.us.accts.every(a=>a.upd&&a.upd>=st)});
  // 期貨對帳（F4）：每個期貨帳戶這個月都存過一次對帳才算完成
- if(typeof futOn=='function'&&futOn(S)&&(S.fut.accts||[]).length)L.push({k:'fut',t:'期貨對帳',auto:S.fut.accts.every(a=>(S.fut.rec||[]).some(r=>r.acct==a.id&&r.dt>=st))});
+ if(typeof futHas=='function'&&futHas(S))L.push({k:'fut',t:'期貨對帳',auto:S.fut.accts.every(a=>(S.fut.rec||[]).some(r=>r.acct==a.id&&r.dt>=st))});
  if(!nl)L.push({k:'settle',t:'結算',auto:lastSnap>=st,lastSnap});
  if(!ns)L.push({k:'review',t:msQtr()?'月底復盤＋季復盤':'月底復盤（問 AI，可略過）',auto:null});
  L.push({k:'backup',t:'匯出備份',auto:!!(ls('lcx')&&new Date(ls('lcx')).toLocaleDateString('sv-SE')>=st&&ls('lch')==sig())});

@@ -91,6 +91,20 @@ function futCalcN(X,sc,L,per,side,nMin){const now=futLevs(X)[sc];if(!(per>0))ret
  const at=n=>{const Y=Object.assign({},X,{ex:base+side*n*per});return futLevs(Y)[sc]};let best=0,bd=Infinity;
  for(let n=nMin;n<=200;n++){const v=at(n);if(v==null)continue;const g=Math.abs(v-L);if(g<bd){bd=g;best=n}if(v>L&&n>best+1&&n>0)break}
  for(let n=Math.max(nMin,best-1);n<=best+1;n++){const v=at(n);if(v!=null)rows.push({n,v,ex:base+side*n*per})}return{now,best,rows}}
+// 建倉試算（2026-12-24）：這些曝險要開 x 倍 → 期貨帳戶要放多少、另外留多少備用
+// o＝{ex 曝險（元）, x 倍數, eqT 期貨帳戶放曝險的幾成, im／mm 全部部位的原始／維持保證金（元，沒有資料＝null）, eq 期貨帳戶現在的權益, cash 被動交割戶現金（null＝沒填）, t2 已經標記成備用的代號市值, keep＝1：期貨帳戶的錢先不動（口數不變、比例還在提醒範圍內）}
+// need 要準備的錢＝曝險 ÷ 倍數；acct 放期貨帳戶（最多曝險的 eqT）；rest 其餘留在被動現金備用；move 要轉進（負＝可以轉回）；short 還差多少
+// call 大盤跌幾成會被追繳；callAll 把備用的錢都補進去可以撐到幾成；low 期貨帳戶的錢低於原始保證金（下不了單）
+function futPlan(o){const ex=Math.max(0,o.ex||0),need=o.x>0?ex/o.x:0,eq=o.eq||0,acct=o.keep?eq:Math.min(need,ex*(o.eqT>0?o.eqT:0.5)),spare=Math.max(0,need-acct),t2=Math.min(spare,o.t2||0),rest=spare-t2,move=acct-eq,r=v=>ex>0&&o.mm!=null?(v-o.mm)/ex:null;
+ return{ex,need,acct,spare,rest,t2,move,short:o.cash==null?null:Math.max(0,move+rest-o.cash),call:r(acct),callAll:r(Math.max(need,acct)),low:o.im!=null&&ex>0&&acct<o.im}}
+// 可以交易的契約月份：最近 3 個月份＋之後 3 個季月；已經過結算日的不列
+function futMonths(asOf){const L=[];let ym=String(asOf).slice(0,7).replace('-','');if(futExp(ym)<asOf)ym=futYmAdd(ym,1);for(let i=0;i<3;i++)L.push(futYmAdd(ym,i));for(let y=futYmAdd(ym,3);L.length<6;y=futYmAdd(y,1))if(+y.slice(4)%3==0)L.push(y);return L}
+// 結算日前 k 個交易日是哪一天（開始提醒轉倉的日子）
+function futBack(exp,k,hol){const t=new Date(exp+'T00:00:00Z');for(let i=0;i<60;i++){const d=t.toISOString().slice(0,10);if(futTd(d,exp,hol)>=k)return d;t.setUTCDate(t.getUTCDate()-1)}return exp}
+// 新部位預設的月份：離結算日還超過提醒天數的最近一個月份
+function futMonDef(S,asOf,hol){const k=Math.max(1,futN((S.fut&&S.fut.set||{}).roll)??5),L=futMonths(asOf);return L.find(ym=>futTd(asOf,futExp(ym),hol)>k)||L[0]}
+// 真的有期貨資料（部位、交易、資金移轉或填過權益）；只是打開試算不算
+const futHas=S=>futOn(S)&&(!!(S.fut.trades||[]).length||!!(S.fut.flows||[]).length||S.fut.accts.some(a=>a.mode=='snap'&&((a.pos||[]).length||futN(a.eq)!=null)));
 // 期貨帳戶權益占曝險 → 大盤跌多少會被追繳、強制平倉（保證金占曝險：原始 im、維持 mm，強制平倉＝權益低於原始保證金的 25%）
 function futCall(eq,ex,im,mm){if(!(ex>0)||eq==null)return null;const call=mm>0?(eq-mm)/ex:null,liq=im>0?(eq-im*0.25)/ex:null;return{r:eq/ex,call,liq}}
 // 期貨損益合計（權益 − 淨轉入）
