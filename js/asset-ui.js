@@ -364,43 +364,24 @@ function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
  return`<div>${(nl?'':r1)+(ns?'':r2)+(nl?'':r3+r4+r5)+(ns?'':r6)}</div>`}
 
 // ---------- 📈 資產趨勢（每天收盤畫一個點）
-let TRD=null;
 function asTrendDraw(){const el=$('asTrend');if(!el)return;const T=asTrend(S),F=b=>fold('trend','📈 資產趨勢',TRS,b);let TRS='';
  if(!T){el.innerHTML=F(`<div class=h>${asNL()?'收盤價資料讀取中，或開始記錄後還不到 2 個交易日（明天收盤後開始畫）。':S.dd?'收盤價資料讀取中，或撥款後還不到 2 個交易日。':'在信貸頁填撥款日後顯示。'}</div>`);return}
- const rg=S.trR||'all',vw=S.trV||'as',d0={'1m':addMon(TODAY,-1),'3m':addMon(TODAY,-3),'ytd':TODAY.slice(0,4)+'-01-01','all':''}[rg]||'';
- const P=T.pts.filter(p=>p.d>=d0);if(P.length<2){el.innerHTML=F('<div class=h>這段期間的資料不足 2 天。</div>');return}
- const a0=P[0],b0=P[P.length-1];let pk=0,mdd=0;for(const p of P){pk=Math.max(pk,p.twr);mdd=Math.min(mdd,p.twr/pk-1)}const tw=(b0.twr/a0.twr-1)*100;
- TRS=`${asPct(tw)}｜回撤 ${(mdd*100).toFixed(1)}%｜總資產 ${W2(b0.tot)} 萬`;if(asFolded('trend')){el.innerHTML=F('');return}
- const ALL=vw=='nw'?[{k:'real',n:'真實淨資產',c:'var(--c1)'},{k:'base0',n:'撥款前淨資產',c:'var(--c2)',dash:'2 3'}]
-  :[...(T.hasCash?[{k:'tot',n:'總資產（持股＋現金）',c:'var(--c1)'}]:[]),{k:'mv',n:'持股市值',c:'var(--c2)'},{k:'bm',n:'同金流 '+bmC(S),c:'var(--c8)',dash:'5 3'}];
- const hid=new Set(String(S.trHide||'').split(',').filter(Boolean)),SER=ALL.filter(x=>!hid.has(x.k));
- const val=(p,k)=>k=='base0'?T.base0:p[k];let lo=Infinity,hi=-Infinity;for(const x of SER)for(const p of P){const v=val(p,x.k);if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
- const chip=(k,v,l)=>`<button class="${(k=='trR'?rg:vw)==v?'on':''}" onclick="S.${k}='${v}';save();asTrendDraw()">${l}</button>`;
- const head=`<div class=chips style="margin:4px 0">${chip('trV','as','資產')}${chip('trV','nw','淨資產')}<span style="width:8px"></span>${chip('trR','1m','1 個月')}${chip('trR','3m','3 個月')}${chip('trR','ytd','今年')}${chip('trR','all','全部')}</div>`;
- const lg=`<div class=trlg>${ALL.map(x=>`<span onclick="asTrTog('${x.k}')" style="cursor:pointer;${hid.has(x.k)?'opacity:.35;text-decoration:line-through':''}"><i style="border-color:${x.c}${x.dash?';border-top-style:dashed':''}"></i>${esc(x.n)}</span>`).join('')}${vw=='as'?'<span><b style="color:var(--c3)">●</b> 有買賣</span>':''}<span class=h>單位：萬 ${tipI('點下面的圖例可以開關線條；手指在圖上拖動，看每天的數字與當天的交易。\n\n每天收盤價來自網站的收盤價檔。'+(T.hasCash?'現金用你最近一次填的金額，依之後的買賣與配息推算。':'還沒填現金，所以只有持股市值。')+(vw=='nw'?'\n真實淨資產＝持股＋現金－剩餘本金－累計已繳月付金－開辦費－淨入金－外部費用（和結算相同）。':''),'資產趨勢')}</span></div>`;
- if(!isFinite(lo)){el.innerHTML=F(head+`<div class=h>${vw=='nw'?'真實淨資產要先在結算填現金。':'線條都關掉了，點下面的圖例打開。'}</div>`+lg);return}
- const pad=(hi-lo)*0.08||hi*0.02||1;lo-=pad;hi+=pad;const W=340,H=180,L=32,Rr=40,Tp=8,B=18,x=i=>L+(W-L-Rr)*i/(P.length-1),y=v=>Tp+(H-Tp-B)*(1-(v-lo)/(hi-lo));
- const path=k=>{let d='',on=0;P.forEach((p,i)=>{const v=val(p,k);if(v==null){on=0;return}d+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);on=1});return d};
- const yt=[0,0.5,1].map(f=>lo+(hi-lo)*f),xt=[0,Math.floor((P.length-1)/2),P.length-1];
- const mk=vw=='as'&&!hid.has('mv')?P.map((p,i)=>p.tr?`<circle cx="${x(i).toFixed(1)}" cy="${y(p.mv).toFixed(1)}" r="2.6" fill="var(--c3)"/>`:'').join(''):'';
- // 線尾數值：照高低排，太近的往上下推開
- const ends=SER.map(z=>{const v=val(b0,z.k);return v==null?null:{z,v,yy:y(v)}}).filter(Boolean).sort((p,q)=>p.yy-q.yy);for(let i=1;i<ends.length;i++)if(ends[i].yy-ends[i-1].yy<10)ends[i].yy=ends[i-1].yy+10;
- TRD={P,SER,T,x,y,W,L,Rr,val};
- el.innerHTML=F(head+`<svg class=trc viewBox="0 0 ${W} ${H}" onpointermove="asTrHov(evt)" onpointerdown="asTrHov(evt)">
-   ${yt.map(v=>`<line x1="${L}" x2="${W-Rr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)" stroke-width=".6"/><text x="${L-3}" y="${(y(v)+3).toFixed(1)}" text-anchor=end>${Math.round(v/1e4)}</text>`).join('')}
-   ${xt.map(i=>`<text x="${x(i).toFixed(1)}" y="${H-5}" text-anchor="${i==0?'start':i==P.length-1?'end':'middle'}">${P[i].d.slice(5).replace('-','/')}</text>`).join('')}
-   ${SER.map(z=>`<path d="${path(z.k)}" fill=none stroke="${z.c}" stroke-width="${z.k=='base0'?1.2:1.8}"${z.dash?` stroke-dasharray="${z.dash}"`:''}/>`).join('')}${mk}
-   ${ends.map(e=>`<text x="${W-Rr+3}" y="${(e.yy+3).toFixed(1)}" style="fill:${e.z.c};font-weight:600">${(e.v/1e4).toFixed(1)}</text>`).join('')}
-   <line id=trCur x1=0 x2=0 y1="${Tp}" y2="${H-B}" stroke="var(--mut)" stroke-width=".7" visibility=hidden />
-  </svg>${lg}
-  <div class=trrd id=trRd><span class=h>手指在圖上拖動，看每天的數字與交易</span></div>
-  <div class=asl>這段期間（持股、時間加權，扣掉買賣金額）：報酬 <b class="${asC(tw)}">${asPct(tw)}</b>｜最大回撤 <b>${(mdd*100).toFixed(1)}%</b>｜目前離高點 <b>${((b0.twr/pk-1)*100).toFixed(1)}%</b></div>${T.miss?`
-  <div class=h>有 ${T.miss} 天缺部分收盤價，沒有畫。</div>`:''}`)}
-window.asTrTog=k=>{const h=new Set(String(S.trHide||'').split(',').filter(Boolean));h.has(k)?h.delete(k):h.add(k);S.trHide=[...h].join(',');save();asTrendDraw()};
-window.asTrHov=e=>{if(!TRD)return;const sv=e.currentTarget,r=sv.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*TRD.W,{P,L,Rr,W}=TRD;let i=Math.round((X-L)/(W-L-Rr)*(P.length-1));i=Math.max(0,Math.min(P.length-1,i));const p=P[i];
- const ln=sv.querySelector('#trCur');if(ln){ln.setAttribute('x1',TRD.x(i));ln.setAttribute('x2',TRD.x(i));ln.setAttribute('visibility','visible')}
- const tx=(S.trades||[]).filter(x=>x.dt==p.d&&(x.k=='buy'||x.k=='sell')).map(x=>`${x.k=='buy'?'買':'賣'} ${esc(cU(x.n))} ${esc(nameOf(cU(x.n))||'')} ${x.q} 股`).join('、');
- $('trRd').innerHTML=`<b>${esc(asD(p.d))}</b>　${TRD.SER.map(s=>{const v=TRD.val(p,s.k);return v==null?'':`${esc(s.n)} ${W2(v)} 萬`}).filter(Boolean).join('｜')}${tx?`<div class=h>${tx}</div>`:''}`};
+ // 分頁：資產｜帳戶（和美股一樣）；淨資產是扣掉信貸後的錢，沒用信貸就不顯示
+ const V=[['as','資產'],['ac','帳戶']].concat(asNL()?[]:[['nw','淨資產']]),rg=S.trR||'all',vw=V.some(x=>x[0]==S.trV)?S.trV:'as',head=trHead(V,vw,rg,'asTrSet');
+ const P=T.pts.filter(p=>p.d>=trFrom(rg));if(P.length<2){el.innerHTML=F(head+'<div class=h>這段期間的資料不足 2 天。</div>');return}
+ const b0=P[P.length-1],st=trStat(P);TRS=`${trStatSum(st)}總資產 ${W2(b0.tot)} 萬`;if(asFolded('trend')){el.innerHTML=F('');return}
+ const SER=vw=='nw'?[{k:'real',n:'真實淨資產',c:'var(--c1)',g:p=>p.real},{k:'base0',n:'撥款前淨資產',c:'var(--c2)',dash:'2 3',w:1.2,g:()=>T.base0}]
+  :vw=='ac'?[{k:'vp',n:asAcL('p'),c:'var(--c1)',g:p=>p.p+(p.cp||0)},{k:'va',n:asAcL('a'),c:'var(--c3)',g:p=>p.a+(p.ca||0)}].concat(P.some(p=>p.fe!=null)?[{k:'vf',n:'期貨',c:'var(--c4)',g:p=>p.fe??null}]:[])
+  :[...(T.hasCash?[{k:'tot',n:'總資產（持股＋現金）',c:'var(--c1)',g:p=>p.tot}]:[]),{k:'mv',n:'持股市值',c:'var(--c2)',g:p=>p.mv},{k:'bm',n:'同金流 '+bmC(S),c:'var(--c8)',dash:'5 3',g:p=>p.bm}].concat(T.hasCash?[{k:'cash',n:'現金',c:'var(--c5)',dash:'2 3',g:p=>p.cash}]:[]);
+ const mk={};if(vw=='as')P.forEach((p,i)=>{if(p.tr)mk[i]=1});
+ el.innerHTML=F(head+trDraw({id:'tw',P,SER,hid:trHid(S.trHide),mk:vw=='as'?mk:null,ax:v=>(v/1e4).toFixed(1),at:v=>Math.round(v/1e4),full:v=>W2(v)+' 萬',unit:'萬',tog:'asTrTog',
+  tip:'點圖例可以開關線條；手指在圖上拖動，看每天的數字與當天的交易。\n\n每天收盤價來自網站的收盤價檔。'+(T.hasCash?'現金用你最近一次填的金額，依之後的買賣與配息推算。':'還沒填現金，所以只有持股市值。')
+   +(vw=='nw'?'\n真實淨資產＝持股＋現金－剩餘本金－累計已繳月付金－開辦費－淨入金－外部費用（和結算相同）。':vw=='ac'?'\n每條線＝那個部位的持股＋現金。':`\n同金流 ${bmC(S)}＝同一天、同金額改買賣 ${bmC(S)}，現在會是多少。`),
+  extra:i=>(S.trades||[]).filter(x=>x.dt==P[i].d&&(x.k=='buy'||x.k=='sell')).map(x=>`${x.k=='buy'?'買':'賣'} ${esc(cU(x.n))} ${esc(nameOf(cU(x.n))||'')} ${x.q} 股`).join('、'),
+  none:vw=='nw'?'真實淨資產要先在結算填現金。':''})+trStatHtml(st)+(T.miss?`
+  <div class=h>有 ${T.miss} 天缺部分收盤價，沒有畫。</div>`:''))}
+window.asTrSet=(k,v)=>{S[k=='v'?'trV':'trR']=v;save();asTrendDraw()};
+window.asTrTog=k=>{S.trHide=trTog(S.trHide,k);save();asTrendDraw()};
 
 // ================= 📅 明天要做的事（2026-11-12）=================
 // 取代資產頁的「⚠️ 提醒」：同樣的資料，改成「明天做什麼」排列。用資料日期檢查，不用固定時間（網頁只能在打開時計算）。

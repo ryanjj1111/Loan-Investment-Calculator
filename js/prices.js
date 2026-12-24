@@ -38,10 +38,11 @@ function pxOldM(){return new Date(Date.parse(TODAY)-7*864e5).toISOString().slice
 function pxcDB(){return new Promise((ok,no)=>{try{const r=indexedDB.open('lc-px',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}})}
 async function pxcGet(m){try{const db=await pxcDB();return await new Promise(ok=>{const q=db.transaction('m').objectStore('m').get(m);q.onsuccess=()=>{const o=q.result;ok(o&&o.v==PXC_V&&o.j&&o.j.codes?o.j:null)};q.onerror=()=>ok(null)})}catch(e){return null}}
 async function pxcPut(m,j){try{const db=await pxcDB();db.transaction('m','readwrite').objectStore('m').put({v:PXC_V,at:new Date().toISOString(),j},m)}catch(e){}}
-async function pxcN(){try{const db=await pxcDB();return await new Promise(ok=>{const q=db.transaction('m').objectStore('m').count();q.onsuccess=()=>ok(q.result||0);q.onerror=()=>ok(0)})}catch(e){return 0}}
+async function pxcN(){try{const db=await pxcDB();return await new Promise(ok=>{const q=db.transaction('m').objectStore('m').getAllKeys();q.onsuccess=()=>ok((q.result||[]).filter(k=>!String(k).startsWith('us')).length);   // us 開頭的是美股
+  q.onerror=()=>ok(0)})}catch(e){return 0}}
 // 手動重新下載：清掉這台存的舊月份，馬上重抓（資料來源修正過舊資料時用）
 async function pxcClear(){try{const db=await pxcDB();await new Promise(ok=>{const tx=db.transaction('m','readwrite');tx.objectStore('m').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>ok()})}catch(e){}
- pxMon.clear();for(const d in PXH)delete PXH[d];await pxHist();return pxcN()}
+ pxMon.clear();for(const d in PXH)delete PXH[d];if(typeof usPxReset=='function')usPxReset();await pxHist();return pxcN()}
 // 歷史收盤價（每月一個檔案），用來自動帶入每筆交易當天的基準 ETF 價格
 async function pxHist(){const need=new Set();const add=d=>{if(d&&/^\d{4}-\d{2}/.test(d))need.add(d.slice(0,7))};add(S.dd);for(const x of S.trades||[])if(x.k=='buy'||x.k=='sell')add(x.dt);for(const T of S.theses||[])if(+T.useInit&&num(T.basePx)==null)add(T.baseD||T.created);
  // 資產趨勢、出場條件（持有期間最高收盤）：撥款日到這個月的每個月都讀，包含曾經持有、已出清的股票
