@@ -19,9 +19,9 @@ const msPro=()=>typeof isS=='function'&&!isS()&&S&&S.ui;
 
 // ---------- 配息：用除權息事件表找「持有期間有除息、但沒有記配息」的
 async function msAdjLoad(){if(MSADJ&&Date.now()-MSADJT<36e5)return;try{const j=await pxGet('ck/adj.json');if(j&&j.ev){MSADJ=j.ev;MSADJT=Date.now();if($('msBody'))msRender()}}catch(e){}}
-function msDivTodo(){if(!MSADJ)return null;const out=[],from=new Date(Date.parse(TODAY)-100*864e5).toISOString().slice(0,10),codes=new Set();
+function msDivTodo(){const AE=MSADJ||(typeof ADJ!='undefined'?ADJ:null);if(!AE)return null;const out=[],from=new Date(Date.parse(TODAY)-100*864e5).toISOString().slice(0,10),codes=new Set();
  for(const k in sharesAt(S,TODAY))codes.add(k.split('|')[1]);for(const x of S.trades||[])if(x.dt>=from)codes.add(cU(x.n));
- for(const c of codes)for(const e of MSADJ[c]||[]){const d=e[0];if(e[3]!='x'||d<from||d>TODAY)continue;const before=new Date(Date.parse(d)-864e5).toISOString().slice(0,10),Q=sharesAt(S,before);
+ for(const c of codes)for(const e of AE[c]||[]){const d=e[0];if(e[3]!='x'||d<from||d>TODAY)continue;const before=new Date(Date.parse(d)-864e5).toISOString().slice(0,10),Q=sharesAt(S,before);
   for(const ac of ['p','a']){const q=Q[ac+'|'+c]||0;if(q<=0)continue;const near=k=>(S.trades||[]).some(x=>x.k==k&&cU(x.n)==c&&(x.ac=='a'?'a':'p')==ac&&x.dt&&Math.abs(msDays(x.dt,d))<=5);
    const cash=+e[1]<0.9999,stk=+e[2]&&Math.abs(+e[2]-1)>1e-6;
    const dps=+e[4]>0?+e[4]:null;  // 每股現金股利（證交所、櫃買中心公告；2026-11-30 起資料才有）

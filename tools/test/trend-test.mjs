@@ -2,6 +2,9 @@
 // 1) 買的股票和 0050 每天漲跌完全相同時，同金流 0050 線要和持股市值每天一樣（買進、賣出、配息都不能讓兩條線分開）
 // 2) 最後一天的同金流 0050 要等於總覽「改買 0050 會是 Y 萬」（asVsBm）減掉自己領到的配息（趨勢線的持股市值不含配息）
 // 3) 配息用公開除權息資料（2026-12-11）：除息日入帳、不看配息紀錄、除息日當天買的不領、公開資料涵蓋以前用紀錄、主動／全部分開
+// 4) 今日漲跌；6) 收盤價還沒更新的股票不算進今日漲跌，現價狀態分日期寫
+// 5) 歷史收盤補讀
+// 7) 期間報酬的分母是平均投入
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),TODAY='2026-11-09';
 const rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
@@ -70,9 +73,25 @@ E.setAdj({'9999':[['2026-11-05',0.98,1,'x',2]],'0050':[['2026-11-05',0.98,1,'x',
 // ---------- 5) 歷史收盤：匯入設定檔、補記新股票之後會補讀，不用重新整理網頁（2026-12-24）
 {let get=0,calc=0;const file={codes:['0050','1111','2222'],d:{'2026-11-02':[100,10,20],'2026-11-03':[101,11,21]}};
  const c2=vm.createContext({console,TODAY,setTimeout,Date,location:{protocol:'https:'},document:{addEventListener(){}},fetch:async()=>{get++;return{ok:true,json:async()=>file}},calc:()=>{calc++}});c2.window=c2;
- vm.runInContext(`var S={trades:[],theses:[]};const cU=x=>String(x||'').toUpperCase(),num=v=>v==null||v===''?null:+v,bmC=()=>'0050',hasInit=()=>false,holdings=S=>S.trades.map(x=>({n:x.n,q:x.q,ac:'a'}));\n`+rd('js/prices.js')+'\n;globalThis.__P={pxHist,pxHistNew,PXH,set:v=>{S=v},reset:()=>pxMon.clear()}',c2);const P=c2.__P,cs=()=>Object.keys(P.PXH['2026-11-02']||{}).sort().join();
+ vm.runInContext(`var S={trades:[],theses:[]};const cU=x=>String(x||'').toUpperCase(),num=v=>v==null||v===''?null:+v,bmC=()=>'0050',hasInit=()=>false,holdings=S=>S.trades.map(x=>({n:x.n,q:x.q,ac:'a'}));\n`+rd('js/prices.js')+'\n;globalThis.__P={pxHist,pxHistNew,pxStatus,PXH,set:v=>{S=v},reset:()=>pxMon.clear()}',c2);const P=c2.__P,cs=()=>Object.keys(P.PXH['2026-11-02']||{}).sort().join();
  P.set({dd:'2026-11-02',trades:[],theses:[]});ok(!P.pxHistNew(),'還沒讀過任何歷史：不當成有新代號');await P.pxHist();ok(cs()=='0050'&&get==1,'全新瀏覽器：只讀基準 ETF');
  P.set({dd:'2026-11-02',trades:[{k:'buy',dt:'2026-11-02',n:'1111',q:1}],theses:[]});ok(P.pxHistNew(),'匯入後有沒讀過的代號');await Promise.all([P.pxHist(),P.pxHist()]);ok(cs()=='0050,1111'&&get==2,'補讀一次，同時叫兩次也不重複下載');
  ok(!P.pxHistNew(),'補讀完就不再重讀');await P.pxHist();ok(get==2,'沒有新代號：不下載');
- P.set({dd:'2026-11-02',trades:[{k:'buy',dt:'2026-11-02',n:'3333',q:1}],theses:[]});await P.pxHist();ok(!P.pxHistNew()&&cs()=='0050,1111','檔案裡沒有的代號：讀一次就好，已經讀到的留著')}
+ P.set({dd:'2026-11-02',trades:[{k:'buy',dt:'2026-11-02',n:'3333',q:1}],theses:[]});await P.pxHist();ok(!P.pxHistNew()&&cs()=='0050,1111','檔案裡沒有的代號：讀一次就好，已經讀到的留著')
+ P.set({trades:['1111','2222','3333'].map(n=>({k:'buy',n,q:1})),theses:[],px:{1111:1,2222:2,3333:3},pxd:{1111:'2026-11-09',2222:'2026-11-09',3333:'2026-11-06'},pxa:{1111:1,2222:1,3333:1}});ok(P.pxStatus()=='自動 11/09 收盤 2 檔、11/06 收盤 1 檔','現價狀態：日期不同的分開寫',P.pxStatus())}
+// ---------- 6) 今日漲跌：只算收盤價已經更新到最新一天的（上櫃通常比上市晚）
+{E.setAdj({},'2025-10-01');const S=setup(false);S.trades.push({dt:'2026-11-03',k:'buy',n:'8888',q:10,px:50,ac:'p',fee:0,tax:0});S.px['8888']=40;S.pxd['8888']='2026-11-06';ctx.PXH['2026-11-05']['8888']=50;ctx.PXH['2026-11-06']['8888']=40;
+ const D=E.asDayChg(S);near(D.amt,120*(112-105),'還沒更新的 8888：前一天的漲跌不會算成今天的');ok(D.d=='2026-11-09'&&D.n==1&&D.late.join()=='8888','列在 late，日期是最新一天');near(D.pct,(112/105-1)*100,'百分比只用有更新的');
+ S.px['8888']=44;S.pxd['8888']='2026-11-09';const D2=E.asDayChg(S);near(D2.amt,840+40,'更新之後就算進來');ok(!D2.late.length&&D2.n==2&&D2.man==0,'late 清空');
+ S.pxa={'9999':'證交所','0050':'證交所'};S.px['8888']=60;S.pxd['8888']='2026-11-10';const D3=E.asDayChg(S);near(D3.amt,840,'手填一檔現價（日期是今天）：不會讓其他股票變成還沒更新，手填的不算');ok(D3.d=='2026-11-09'&&!D3.late.length&&D3.man==1,'日期看自動收盤價，手填的記檔數')}
+// ---------- 7) 期間報酬＝損益 ÷ 平均投入；基準 ETF 用同一個分母
+{E.setAdj({},'2025-10-01');const S=setup(false),V=E.asVsBm(S),avg=10000+5500*6/8-3150*4/8,tot=120*112-10000-5500+3150;
+ near(V.avg,avg,'平均投入：每筆錢照放了幾天加權，賣出的錢從那天起不算');near(V.ret,tot/avg*100,'期間報酬＝損益 ÷ 平均投入',1e-6);near(V.inv,15500,'累計買進金額照舊');
+ near(V.bmTot,tot,'走勢相同：0050 的損益也相同');near(V.bmRet,V.ret,'走勢相同：0050 的期間報酬也相同',1e-6);near(V.tot-V.bmTot,V.bmDiff,'你的損益 − 0050 的損益＝和 0050 比的差');
+ // 賣掉再買：同一筆錢不會重複算進分母
+ S.trades.push({dt:'2026-11-06',k:'sell',n:'9999',q:120,px:105,ac:'a',fee:0,tax:0},{dt:'2026-11-06',k:'buy',n:'9999',q:120,px:105,ac:'a',fee:0,tax:0});const W=E.asVsBm(S);near(W.ret,V.ret,'同一天賣掉又買回：期間報酬不變',1e-6);ok(W.inv>V.inv,'（累計買進金額會變大，所以不能當分母）');
+ // 大部分的錢最近才投入：先不算報酬率，損益照算
+ const Z=setup(false);Z.trades.push({dt:'2026-11-09',k:'buy',n:'9999',q:1000,px:112,ac:'a',fee:0,tax:0});const Y=E.asVsBm(Z);ok(Y.few==1&&Y.ret==null&&Y.bmRet==null,'大部分的錢今天才投入：不顯示被放大的報酬率');near(Y.bmDiff,0,'損益比較照算');
+ const X=setup(false);X.trades.push({dt:'2026-11-04',k:'sell',n:'9999',q:120,px:110,ac:'a',fee:0,tax:0});X.trades=X.trades.filter(t=>t.dt!='2026-11-06');const U=E.asVsBm(X);ok(U.few==2&&U.ret==null&&U.tot!=0,'大部分已經賣出：另外標，損益照算');
+ const O=setup(false);O.trades=[{dt:'2026-11-09',k:'buy',n:'9999',q:10,px:110,ac:'a',fee:0,tax:0}];O.px['0050']=112;const P=E.asVsBm(O);near(P.ret,20/1100*100,'第一天買進：分母就是買進金額',1e-6)}
 console.log(`${n-bad}／${n} 通過`);if(bad)process.exit(1);
