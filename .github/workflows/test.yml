@@ -2,10 +2,10 @@
 name: 計算、條件判斷與 AI 文字測試
 on:
   pull_request:
-    paths: ['js/**', 'tools/test/**', 'tools/fetch-conf.mjs', '.github/workflows/test.yml']
+    paths: ['js/**', 'tools/test/**', 'tools/fetch-conf.mjs', 'data/mkt/holidays.json', '.github/workflows/test.yml']
   push:
     branches: [main]
-    paths: ['js/**', 'tools/test/**', 'tools/fetch-conf.mjs', '.github/workflows/test.yml']
+    paths: ['js/**', 'tools/test/**', 'tools/fetch-conf.mjs', 'data/mkt/holidays.json', '.github/workflows/test.yml']
 jobs:
   test:
     runs-on: ubuntu-latest

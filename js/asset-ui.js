@@ -82,8 +82,8 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
  $('asAlloc').innerHTML=tot>0?fold('alloc','🧩 配置',`${asAcL('p')} ${(z.p.mv/tot*100).toFixed(0)}%｜${asAcL('a')} ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?'｜現金 '+(cash/tot*100).toFixed(0)+'%':''}`,`${typeof pieHtml=='function'?pieHtml('tw',pieTwTabs()):''}${asNL()?'':'<div class=sub>和目標比</div>'}<div class=asbar>${seg(z.p.mv,'var(--c2)',asAcL('p'))}${seg(z.a.mv,'var(--c3)',asAcL('a'))}${seg(cash,'var(--c8)','現金')}</div>
   <div class=asl><span class=dot style="background:var(--c2)"></span>${asAcL('p')} ${(z.p.mv/tot*100).toFixed(0)}%　<span class=dot style="background:var(--c3)"></span>${asAcL('a')} ${(z.a.mv/tot*100).toFixed(0)}%${cash!=null?`　<span class=dot style="background:var(--c8)"></span>現金 ${(cash/tot*100).toFixed(0)}%`:''}${W>0&&!asNL()?`<br><span class=h>目標：被動 ${((+S.Wp||0)/W*100).toFixed(0)}%｜主動 ${((+S.Wa||0)/W*100).toFixed(0)}%｜現金 ${((+S.Wc||0)/W*100).toFixed(0)}%</span>`:''}</div>
   ${typeof futAllocHtml=='function'?futAllocHtml(z,cash):''}
-  <div class=asl>現金 ${CS.v==null?'<span class=h>還沒填</span>':`現在約 <b>${asAcL('a')} ${CS.a.toFixed(1)} 萬｜${asAcL('p')} ${CS.p.toFixed(1)} 萬</b> <span class="${CS.old?'wn':'h'}">（上次填 ${esc(asD(CS.d))}：主動 ${(+CS.L.a).toFixed(1)}、被動 ${(+CS.L.p).toFixed(1)} 萬${CS.est?'；之後的買賣、配息已自動加減，買進在交易當天就先扣':''}${CS.old?'；超過 30 天沒更新':''}）</span>`}
-   <div class="h cashln">更新交割帳戶餘額：${asAcL('a')} <input type=number step=any value="${S.cur&&S.cur.ca!=null?S.cur.ca:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.a:''}" onchange="asCashSet('ca',this.value)"> 萬<span style="width:6px"></span>${asAcL('p')} <input type=number step=any value="${S.cur&&S.cur.cp!=null?S.cur.cp:''}" placeholder="${CS.L&&CS.L.src=='snap'?CS.L.p:''}" onchange="asCashSet('cp',this.value)"> 萬${tipI('照交割帳戶今天的餘額填。\n還沒入帳的賣股款、配息不用自己加，App 會照買賣紀錄算進去。\n只填一格時，另一格會換成 App 推算的今天餘額。\n信貸結算用的就是這兩格；兩格合計就是信貸頁的「追蹤帳戶現金合計」。','帳戶現金')}</div>${cashNote()}<div><button class=lk onclick="asXfer()">⇄ 帳戶間轉帳</button></div>
+  <div class=asl>現金 ${CS.v==null?'<span class=h>還沒填</span>':`現在約 <b>${asAcL('a')} ${CS.a.toFixed(1)} 萬｜${asAcL('p')} ${CS.p.toFixed(1)} 萬</b> <span class="${CS.old?'wn':'h'}">（上次填 ${esc(cashDTxt(CS.L))}${CS.est?'；之後的買賣、配息已自動加減，買進在交易當天就先扣':''}${CS.old?'；超過 30 天沒更新':''}）</span>`}
+   <div class="h cashln">更新交割帳戶餘額：${asAcL('a')} <input type=number step=any value="${S.cur&&S.cur.ca!=null?S.cur.ca:''}" data-cash=ca placeholder="${CS.L&&CS.L.ha==2?CS.L.a:''}" onchange="asCashSet('ca',this.value)"> 萬<span style="width:6px"></span>${asAcL('p')} <input type=number step=any value="${S.cur&&S.cur.cp!=null?S.cur.cp:''}" data-cash=cp placeholder="${CS.L&&CS.L.hp==2?CS.L.p:''}" onchange="asCashSet('cp',this.value)"> 萬${tipI('照交割帳戶今天的餘額填。\n還沒入帳的賣股款、配息不用自己加，App 會照買賣紀錄算進去。\n兩格各記自己的填寫日期：只填一格也可以，另一格會從上次填的那天推算到今天。\n信貸結算用的就是這兩格；兩格合計就是信貸頁的「追蹤帳戶現金合計」。','帳戶現金')}</div>${cashNote()}<div><button class=lk onclick="asXfer()">⇄ 帳戶間轉帳</button></div>
    ${CS.legacy?`<div class=wn>舊資料只有現金合計 ${CS.L.t} 萬，先全部算在主動帳戶；請分成主動、被動兩格各填一次。</div>`:''}</div>
   ${G.length&&!asNS()?`<div class=asl>族群（占主動）：${G.map(g=>`<span class="${g.p>g.cap?'wn':''}">${esc(g.g)} ${g.p.toFixed(0)}%${g.p>g.cap?'（上限 '+g.cap+'%）':''}</span>`).join('、')}</div>`:''}`):'';
  if($('asRisk')){const H=asHeatCap(S);$('asRisk').innerHTML=asNL()&&asNS()?'':fold('risk','🛡️ 風險',H.tot!=null&&!asNL()?`壓力虧損 ${W2(H.tot)}／剩 ${W2(H.cap)} 萬${H.over?' ⚠️':''}`:`主動停損合計 ${W2(H.R.tot)} 萬`,asRiskHtml())}
@@ -114,35 +114,41 @@ function asCalc(){asCardsSum();if(!$('pgA'))return;const sp=$('sPxNote');if(sp)s
 // 帳戶現金（萬）：這一期結算填的；還沒填就沿用最近一次儲存的結算
 function asCash(){const L=typeof cashLast=='function'?cashLast(S):null,N=cashAt(S);if(!L)return{v:null,cur:null,d:'',old:false};
  return{v:N.t/1e4,a:N.a/1e4,p:N.p/1e4,est:N.est,legacy:L.old,cur:L.src=='cur'?L.t:null,d:L.d,old:dDays(L.d,TODAY)>30,L}}
-// 填交割帳戶餘額：只填一格時另一格換成推算的（cashFill）；CASHW＝填的數字看起來已經含了還沒入帳的錢
-let CASHW=null;
-window.asCashSet=(k,v)=>{CASHW=cashFill(S,k,v);cashSync();for(const x of['ca','cp'])document.querySelectorAll('[data-p="cur.'+x+'"]').forEach(e=>e.value=S.cur[x]??'');upd()};
-window.asCashWarn=ok=>{const w=CASHW;CASHW=null;if(!ok&&w)asCashSet(w.ac=='a'?'ca':'cp',+(w.v-w.w).toFixed(4));else upd();if($('msBody'))msRender()};
-// 餘額下面的說明（資產頁、月結共用）：還沒入帳的錢哪天會進來、填的＋未入帳＝多少、哪一格是推算的
+// 填交割帳戶餘額：主動、被動各記自己的日期，沒填的那格從上次填的那天推算（engine.js 的 cashFill）
+window.asCashSet=(k,v)=>{cashFill(S,k,v);cashSync();document.querySelectorAll('[data-cash='+k+']').forEach(e=>e.value=S.cur[k]??'');upd();if($('msBody'))msRender()};
+window.asCashWarn=(ac,ok)=>{cashWarnFix(S,ac,!ok);cashSync();document.querySelectorAll('[data-cash=c'+ac+']').forEach(e=>e.value=S.cur['c'+ac]??'');upd();if($('msBody'))msRender()};
+const cashDTxt=L=>L.old||(L.da==L.dp&&L.ha&&L.hp)?`${asD(L.d)}：${asAcL('a')} ${L.a.toFixed(1)}、${asAcL('p')} ${L.p.toFixed(1)} 萬`:['a','p'].map(k=>L['h'+k]?`${asAcL(k)} ${asD(L['d'+k])} ${L[k].toFixed(1)} 萬`:`${asAcL(k)}還沒填`).join('、');
+// 餘額下面的說明（資產頁、月結共用；ms＝月結）：填的數字有沒有多算、哪一格還是舊的、還沒入帳的錢哪天會進來
 const cashW2=v=>W2(Math.abs(v)),cashPend=()=>pendList(S,TODAY).L.map(o=>`${asD(o.d)} ${asAcL(o.ac)}${o.v>0?'收':'付'} <b>${cashW2(o.v)}</b> 萬${o.div?'（配息）':''}`).join('、');
-function cashNote(){const P=pendList(S,TODAY),L=cashLast(S),h=[];if(!L||L.old)return'';
- if(CASHW)h.push(`<div class=wn>⚠️ ${asAcL(CASHW.ac)}填的 ${(+CASHW.v).toFixed(2)} 萬，看起來已經${CASHW.w>0?'含了還沒入帳的':'扣掉還沒扣款的'} ${Math.abs(CASHW.w).toFixed(2)} 萬。這裡填交割帳戶現在的餘額就好，未入帳的 App 會自己算；照這個數字會算兩次。<br><button onclick="asCashWarn(0)">改成 ${(CASHW.v-CASHW.w).toFixed(2)} 萬</button> <button onclick="asCashWarn(1)">沒有含，不用改</button></div>`);
- if(P.L.length){h.push(`<div>⏳ 還沒入帳：${cashPend()}。已自動算進去，不用自己加。</div>`);
-  if(L.d==TODAY){const N=cashAt(S),t=['a','p'].filter(c=>P[c]).map(c=>`${asAcL(c)} ${L[c].toFixed(2)} ${P[c]>0?'＋':'−'} ${cashW2(P[c])} ＝ <b>${W2(N[c])}</b> 萬`);if(t.length)h.push(`<div class=h>填的餘額${P.L.some(o=>o.v<0)?'加減未交割':'＋未入帳'}：${t.join('；')}</div>`)}}
- if(L.src=='cur'&&(S.cashE=='a'||S.cashE=='p'))h.push(`<div class=h>${asAcL(S.cashE)}這次沒填，用 App 推算的 ${L[S.cashE].toFixed(2)} 萬。</div>`);
+function cashNote(ms){const P=pendList(S,TODAY),L=cashLast(S),h=[],AC=['a','p'],fd=cashFillD(S);
+ if(L&&!L.old){
+  if(fd<TODAY)h.push(`<div class=wn>⚠️ 結算日固定在 ${esc(asD(fd))}，這裡填的會當成 ${esc(asD(fd))} 的餘額。要填今天的，先按 <button onclick="curToday();if($('msBody'))msRender()">回到今天</button></div>`);
+  for(const k of AC){const w=(S.cashW||{})[k];if(w!=null&&L['h'+k]==1)h.push(`<div class=wn>⚠️ ${asAcL(k)}填的 ${L[k].toFixed(2)} 萬，看起來已經${w>0?'含了還沒入帳的':'扣掉還沒扣款的'} ${Math.abs(w).toFixed(2)} 萬。這裡填交割帳戶現在的餘額就好，未入帳的 App 會自己算；照這個數字會算兩次。<br><button onclick="asCashWarn('${k}',0)">改成 ${(L[k]-w).toFixed(2)} 萬</button> <button onclick="asCashWarn('${k}',1)">沒有含，不用改</button></div>`)}
+  for(const k of AC)if(L['h'+k]==0&&cashUsed(S,k)&&L.src=='cur')h.push(`<div class=wn>⚠️ ${asAcL(k)}還沒填，先當成 0 萬算。</div>`);
+  const mix=AC.some(k=>L['d'+k]>=fd);
+  for(const k of AC)if(L['h'+k]&&L['d'+k]<fd&&(ms||mix)){const e=cashBal(S,k,fd);h.push(`<div class=h>${asAcL(k)}是 ${esc(asD(L['d'+k]))} 填的 ${L[k].toFixed(2)} 萬，推算現在的餘額約 <b>${e.toFixed(2)}</b> 萬。<button onclick="asCashSet('c${k}',${e})">和券商一樣，用這個</button></div>`)}}
+ if(P.L.length){h.push(`<div>⏳ 還沒入帳：${cashPend()}。已自動算進去，不用自己加。</div>`)}
+ if(L&&!L.old){const pm=(v,l)=>v?` ${v>0?'＋':'−'} ${l}${cashW2(v)}`:'',X={a:cashX(S,L,'a'),p:cashX(S,L,'p')},t=AC.filter(c=>(P[c]||X[c])&&L['h'+c]&&L['d'+c]==TODAY).map(c=>`${asAcL(c)} ${L[c].toFixed(2)}${pm(P[c],'')}${pm(X[c],'轉帳 ')} ＝ <b>${W2(L[c]*1e4+P[c]+X[c])}</b> 萬`);if(t.length)h.push(`<div class=h>填的餘額${P.L.length?P.L.some(o=>o.v<0)?'加減未交割':'＋未入帳':'加減轉帳'}：${t.join('；')}</div>`)}
  return h.length?`<div class=cashn>${h.join('')}</div>`:''}
 // ---------- 帳戶間轉帳（主動 ↔ 被動）：兩邊一起加減，趨勢圖過去的線不會跟著平移
 let XFB=0;   // 從月結打開的，關掉後回到月結
 window.asXferEnd=()=>{asClose();if(XFB){XFB=0;msOpen()}};
-window.asXfer=b=>{XFB=b?1:0;const L=cashLast(S),X=(S.xfer||[]).slice().sort((a,b)=>a.dt<b.dt?1:a.dt>b.dt?-1:0);
+window.asXfer=b=>{XFB=b?1:0;const X=(S.xfer||[]).slice().sort((a,b)=>a.dt<b.dt?1:a.dt>b.dt?-1:0);
  asOvOpen(`<div class=ovh><button onclick="asXferEnd()">✕</button><b>⇄ 帳戶間轉帳</b></div>
- <div class=g><label style="grid-column:span 2">方向<select id=xfF><option value=p>${asAcL('p')} → ${asAcL('a')}</option><option value=a>${asAcL('a')} → ${asAcL('p')}</option></select></label>
+ <div class=g><label style="grid-column:span 2">方向<select id=xfF onchange="asXferTip()"><option value=p>${asAcL('p')} → ${asAcL('a')}</option><option value=a>${asAcL('a')} → ${asAcL('p')}</option></select></label>
  <label>日期<input id=xfD type=date value="${TODAY}" max="${TODAY}" onchange="asXferTip()"></label><label>金額（萬）<input id=xfV type=number step=any inputmode=decimal></label>
- <label id=xfI style="grid-column:span 2;display:none">今天填的餘額是轉帳前還是轉帳後？<select id=xfN><option value="">請選</option><option value=0>轉帳前（幫我兩邊加減）</option><option value=1>轉帳後（餘額不用動）</option></select></label></div>
+ <label id=xfI style="grid-column:span 2;display:none"><span id=xfQ></span><select id=xfN><option value="">請選</option><option value=0>轉帳前（App 幫我加減）</option><option value=1>轉帳後（已經含這筆）</option></select></label></div>
  <div class=h id=xfT style="margin-top:6px"></div>
  <div class=asbtn><button class=pri onclick="asXferSave()">儲存</button></div>
  ${X.length?`<div class=sub>轉帳紀錄</div>${X.map(f=>`<div class=asr><div class=a1><b>${esc(asD(f.dt))}　${asAcL(f.from)} → ${asAcL(f.from=='a'?'p':'a')}</b><span>${W2(num(f.amt))} 萬 <button class=lk onclick="asXferDel('${esc(f.id)}')">刪除</button></span></div></div>`).join('')}`:''}
  <div class=h style="margin-top:8px">只記兩個交割帳戶之間的轉帳。從銀行轉進來或提走的錢，記在信貸頁「結算紀錄」的「出入金紀錄」。</div>`);asXferTip()};
-window.asXferTip=()=>{const d=$('xfD')&&$('xfD').value,L=cashLast(S),same=!!(L&&!L.old&&d&&d==L.d);if(!$('xfT'))return;$('xfI').style.display=same?'':'none';$('xfT').innerHTML=!d||same?'':L&&d<L.d?`上次填餘額是 ${esc(asD(L.d))}，已經含這筆轉帳：餘額不會變，只會修正趨勢圖在這天以前的${asAcL('a')}、${asAcL('p')}線。`:'儲存後兩邊的現金會自動加減，不用再更新餘額。'};
+window.asXferTip=()=>{const d=$('xfD')&&$('xfD').value,L=cashLast(S);if(!$('xfT'))return;const same=d?xferSame(S,d):[];$('xfI').style.display=same.length?'':'none';$('xfQ').innerText=same.length?`${asD(d)} 填的${same.map(asAcL).join('、')}餘額，是轉帳前還是轉帳後？`:'';
+ if(!d||!L||L.old||!(L.ha||L.hp)){$('xfT').innerText=!d?'':'還沒填過現金：先記下來，之後填餘額時會一起算。';return}
+ $('xfT').innerText=['a','p'].filter(k=>!same.includes(k)).map(k=>!L['h'+k]?`${asAcL(k)}：還沒填過餘額。`:L['d'+k]<d?`${asAcL(k)}：自動${$('xfF').value==k?'扣掉':'加上'}這筆。`:`${asAcL(k)}：${asD(L['d'+k])} 填的餘額已經含這筆，不會變。`).join('')};
 window.asXferSave=()=>{const v=num($('xfV').value),d=$('xfD').value,from=$('xfF').value,n=$('xfN').value,L=cashLast(S);
- if(v>0&&L&&!L.old&&d>=L.d&&n!=='1'){const N=cashAt(S),P=pendList(S,TODAY),b=(N[from]-P[from])/1e4;if(v>b+0.005&&!confirm(`${asAcL(from)}帳戶現在的餘額大約 ${b.toFixed(2)} 萬，不夠轉 ${v} 萬。還是要記嗎？`))return}
- const e=xferAdd(S,{dt:d,from,amt:v==null?null:Math.round(v*1e4),inc:n===''?null:n==='1'});if(e){toast(e);return}CASHW=null;cashSync();save();upd();asXferEnd();toast('已記下轉帳')};
-window.asXferDel=id=>{if(!confirm('刪除這筆轉帳？兩邊的現金會改回來。'))return;xferDel(S,id);cashSync();save();upd();asXfer(XFB)};
+ if(v>0&&d&&L&&!L.old&&L['h'+from]&&(L['d'+from]<d||(L['d'+from]==d&&n==='0'))){const b=cashBal(S,from,TODAY);if(v>b+0.005&&!confirm(`${asAcL(from)}帳戶現在的餘額大約 ${b.toFixed(2)} 萬，不夠轉 ${v} 萬。還是要記嗎？`))return}
+ const e=xferAdd(S,{dt:d,from,amt:v==null?null:Math.round(v*1e4),inc:n===''?null:n==='1'});if(e){toast(e);return}save();upd();asXferEnd();toast('已記下轉帳')};
+window.asXferDel=id=>{if(!confirm('刪除這筆轉帳？推算的現金會改回沒有這筆的樣子。'))return;const old=xferDel(S,id);save();upd();asXfer(XFB);if(old)toast('這筆是舊版記的，請重新填一次兩個帳戶的餘額')};
 // 在結算頁改現金時，也記下填的日期
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.p=='cur.c')S.cashD=TODAY});
 function asAlRow(a){let b='';if(a.k=='dup'){b=` <button onclick="asMergeOpen('${a.c}')">合併…</button>`}else if(a.k=='adj'){b=` <button onclick="stAdjApply('${a.th}')">換算</button><button onclick="stAdjSkip('${a.th}')">不用</button>`}else if(a.k=='ev'){b=(a.et=='除息'?` <button onclick="evDiv('${a.ev}')">記配息</button>`:'')+` <button onclick="evDone('${(a.evs||[a.ev]).join(',')}')">✓ 完成</button>`}else if(a.k=='exit'){b=` <button onclick="asStockTh('${a.th}')">查看</button><button onclick="exDecide('${a.th}','${a.key}','sell')">照規則賣出</button><button onclick="exDecide('${a.th}','${a.key}','na')">不適用</button><button onclick="exDecide('${a.th}','${a.key}','skip')">不照做</button><button onclick="aiOpen({q:'exit',th:'${a.th}',rule:'${a.key}'})" title="問 AI">🤖</button>`}else if(a.k=='pend'){b=` <button onclick="asClose();setWs('st');stOpenTh('${a.th}')">確認</button>`}else if(a.k=='exr'){b=` <button onclick="asClose();setWs('st');stOpenTh('${a.th}')">補填</button>`}else if(a.th&&(a.k=='rev'||a.k=='fin')){const kd=a.k=='rev'?'營收':'財報';b=` <button onclick="asRev('${a.th}','${kd}',1)">✅ 仍成立</button><button onclick="asRev('${a.th}','${kd}',0)">⚠️ 有疑慮</button>`}else if(a.th)b=` <button onclick="asStockTh('${a.th}')">查看</button>`;return`<div class="${a.lv||''}">· ${esc(a.t)}${b}</div>`}
