@@ -62,7 +62,9 @@ function payDay(S,t){const o=tm(S,t),last=new Date(o.y,o.m,0).getDate();return M
 function paidD(S,dt){const t=ym2t(S,String(dt).slice(0,7));if(isNaN(t))return 0;const day=+String(dt).slice(8,10)||15;return Math.max(0,Math.min(S.Y*12,t-1+(t>=1&&day>=payDay(S,t)?1:0)))}
 // 交易：成交金額、手續費、證交稅、現金增減（元）
 // 營業日（只跳過週末，不含國定假日）
-function addBD(d,n){const t=new Date(d+'T00:00:00Z');if(isNaN(t))return d;let k=0;while(k<n){t.setUTCDate(t.getUTCDate()+1);const w=t.getUTCDay();if(w!=0&&w!=6)k++}return t.toISOString().slice(0,10)}
+// 交割日（T+2，2026-12-24 起）：跳過週末和休市日（data/mkt/holidays.json 的 tw）；春節前「不交易、只辦交割」的日子（twSettle）照算。還沒讀到休市日曆時只跳過週末
+const noStl=d=>typeof HOL!='undefined'&&!!HOL&&Array.isArray(HOL.tw)&&HOL.tw.includes(d)&&!(HOL.twSettle||[]).includes(d);
+function addBD(d,n){const t=new Date(d+'T00:00:00Z');if(isNaN(t))return d;let k=0;while(k<n){t.setUTCDate(t.getUTCDate()+1);const w=t.getUTCDay();if(w!=0&&w!=6&&!noStl(t.toISOString().slice(0,10)))k++}return t.toISOString().slice(0,10)}
 // 某筆之前（不含當天）同帳戶同代號的持股數
 function shBefore(S,x){const c=String(x.n||'').trim().toUpperCase(),ac=x.ac=='a'?'a':'p';let q=0;if(hasInit(S))for(const r of S.init)if((r.ac=='a'?'a':'p')==ac&&cU(r.n)==c)q+=+r.q||0;for(const y of S.trades||[]){if(!y.dt||!x.dt||y.dt>=x.dt||(y.ac=='a'?'a':'p')!=ac||String(y.n||'').trim().toUpperCase()!=c)continue;const s=num(y.q)||0;if(y.k=='buy'||y.k=='sdiv')q+=s;else if(y.k=='sell')q-=s}return Math.max(0,q)}
 function tradeAmt(S,x){const q=num(x.q)||0,px=num(x.px)||0,g=q*px;
@@ -279,6 +281,26 @@ function cashAt(S,asOf){asOf=asOf||TODAY;const L=cashLast(S);if(!L)return null;c
   if(!(x.dt>lo&&x.dt<=hi))continue;if(x.k=='div'&&+x.out)continue;const m=tradeAmt(S,x);if(!m.cash)continue;o[k]+=sg*m.cash;o.est=1}
  // 交割戶和期貨帳戶之間的資金移轉（轉進期貨帳戶＝交割戶現金減少）
  for(const f of futFlows(S)){if(f.src!='p'&&f.src!='a')continue;if(!(f.dt>lo&&f.dt<=hi))continue;o[f.src]-=sg*num(f.amt);o.est=1}
+ // 主動、被動帳戶之間轉帳（2026-12-24）：合計不變
+ for(const f of xfers(S)){if(!(f.dt>lo&&f.dt<=hi))continue;const v=sg*num(f.amt);o[f.from]-=v;o[f.from=='a'?'p':'a']+=v;o.est=1}
  o.t=o.a+o.p;return o}
+// 帳戶間轉帳紀錄 S.xfer＝[{id, dt, from:'a'|'p', amt（元）, adj}]；adj＝記的時候直接改了填的餘額（轉帳和填餘額同一天、填的是轉帳前的數字）
+const xfers=S=>Array.isArray(S&&S.xfer)?S.xfer.filter(f=>f&&f.dt&&num(f.amt)>0&&(f.from=='a'||f.from=='p')):[];
+// 還沒入帳（或還沒扣款）的買賣和配息，照日期、帳戶加總；和 cashAt、pendAt 同一套判斷。v＞0 收、＜0 付（元）；a、p＝兩個帳戶各自合計
+function pendList(S,dt){const M={};for(const x of S.trades||[]){if(!x.dt||x.dt>dt||!cU(x.n)||(x.k=='div'&&+x.out))continue;const tr=x.k=='buy'||x.k=='sell',d=tr?addBD(x.dt,2):x.k=='div'?(x.pdt||x.dt):'';if(!d||dt>=d)continue;
+  const v=tradeAmt(S,x).cash;if(!v)continue;const ac=x.ac=='a'?'a':'p',k=d+'|'+ac+'|'+(tr?0:1),o=M[k]||(M[k]={d,ac,div:tr?0:1,v:0,n:0});o.v+=v;o.n++}
+ const L=Object.keys(M).sort().map(k=>M[k]),t=ac=>L.reduce((s,o)=>s+(o.ac==ac?o.v:0),0);return{L,a:t('a'),p:t('p')}}
+// 填交割帳戶餘額（k＝ca／cp，單位萬）。只填一格時，另一格換成今天推算的餘額：兩格共用一個日期，不換的話舊餘額會被當成今天的，中間的買賣就漏掉了
+// 回傳提醒 {ac, v, w}：填的數字看起來已經含了還沒入帳的 w 萬（App 會再加一次）；沒有就回傳 null
+function cashFill(S,k,v){const ac=k=='ca'?'a':'p',oc=ac=='a'?'p':'a',o='c'+oc,L=cashLast(S),N=L&&!L.old?cashAt(S):null,P=pendList(S,TODAY),est=c=>+((N[c]-P[c])/1e4).toFixed(4),nv=String(v??'').trim()===''?null:num(v);let W=null;S.cur=S.cur||{};
+ if(N&&nv!=null){const w=P[ac]/1e4;if(Math.abs(w)>=0.1&&Math.abs(nv-est(ac)-w)<=Math.abs(w)*0.2)W={ac,v:nv,w}}
+ if(N&&(L.src=='snap'?nv!=null:L.d<TODAY&&num(S.cur[o])!=null)){S.cur[o]=est(oc);S.cashE=oc}
+ S.cur[k]=nv==null?'':nv;if(S.cashE==ac)delete S.cashE;S.cashD=TODAY;return W}
+// 記帳戶間轉帳。x＝{dt, from, amt（元）, inc}；inc＝填的餘額已經是轉完之後的（只有轉帳和填餘額同一天才要問）。回傳錯誤文字或 null
+function xferAdd(S,x){const v=num(x.amt),L=cashLast(S);if(!x.dt||!(v>0)||(x.from!='a'&&x.from!='p'))return'請填日期和金額';if(x.dt>TODAY)return'日期不能是未來';if(L&&L.old)return'先把主動、被動的現金分開填一次，再記轉帳';
+ const r={id:newTid(),dt:x.dt,from:x.from,amt:v};if(L&&L.d==x.dt){if(x.inc==null)return'請選填的餘額是轉帳前還是轉帳後';if(!x.inc){r.adj=1;xferCur(S,L,x.from,v)}}(S.xfer=S.xfer||[]).push(r);return null}
+function xferCur(S,L,from,v){const d=from=='a'?-v/1e4:v/1e4;S.cur=S.cur||{};S.cur.ca=+(L.a+d).toFixed(4);S.cur.cp=+(L.p-d).toFixed(4);S.cashD=L.d}
+// 刪掉轉帳：當時直接改過餘額、之後又沒有重填的，把餘額改回來
+function xferDel(S,id){const i=(S.xfer||[]).findIndex(f=>f.id==id);if(i<0)return;const f=S.xfer[i],L=cashLast(S);S.xfer.splice(i,1);if(f.adj&&L&&L.src=='cur'&&L.d==f.dt)xferCur(S,L,f.from=='a'?'p':'a',num(f.amt))}
 
 // ================= ETF 歷史參考資料（由 Yahoo Finance 月資料計算，見 ETFREF.src）=================
