@@ -263,13 +263,16 @@ window.usCashSave=()=>{const x=USK,us=S.us,A=(us.accts||[]).find(a=>a.id==x.acct
 let USX=null;
 const usU2=c=>usU(c,2),usSg2=c=>c==null?'—':(c>0?'+':'')+usU(c,2);
 const usTxAccts=()=>{const A=S.us.accts||[];return USX.k=='s'?A.filter(a=>usClean(a.items).some(x=>x.n==USX.n)):A};
-function usTxPick(){const L=usTxAccts();if(!L.some(a=>a.id==USX.acct)){USX.acct=L[0]?L[0].id:'';USX.cash=null}const A=L.find(a=>a.id==USX.acct);if(USX.cash==null)USX.cash=USX.k=='s'?1:A&&usNum(A.cash)!=null?1:0}
-window.usTx=o=>{o=o||{};if(!S.us||!(S.us.accts||[]).length)return usAcct();USX={k:o.k=='b'?'b':'s',n:usCode(o.n),acct:o.acct||'',d:usNyDay(),q:'',px:'',fee:'',cost:'',cash:null};usTxPick();asOvOpen(usTxHtml());usTxPv()};
+function usTxPick(){const L=usTxAccts();if(!L.some(a=>a.id==USX.acct)){USX.acct=L[0]?L[0].id:'';USX.cash=null}const A=L.find(a=>a.id==USX.acct);if(USX.cash==null)USX.cash=usTxCash(USX.acct,USX.k)}
+// 錢要不要進出帳戶現金的預設：賣出一定加；買進只有填過現金的帳戶才扣
+function usTxCash(id,k){const A=(S.us.accts||[]).find(a=>a.id==id);return k=='s'?1:A&&usNum(A.cash)!=null?1:0}
+window.usTx=o=>{o=o||{};if(!S.us||!(S.us.accts||[]).length)return usAcct();if(typeof qtReset=='function')qtReset();USX={k:o.k=='b'?'b':'s',n:usCode(o.n),acct:o.acct||'',d:usNyDay(),q:'',px:'',fee:'',cost:'',cash:null};usTxPick();asOvOpen(usTxHtml());usTxPv()};
 window.usTxSet=(k,v)=>{if(!USX)return;if(k=='n')v=usCode(v);if(k=='k'||k=='acct')USX.cash=null;USX[k]=v;usTxPick();const b=$('asOvB'),h=b.scrollTop;b.innerHTML=usTxHtml();b.scrollTop=h;usTxPv()};
 function usTxHtml(){const x=USX,us=S.us,L=usTxAccts(),A=L.find(a=>a.id==x.acct),it=A?usClean(A.items).find(y=>y.n==x.n):null,codes=[...new Set((us.accts||[]).flatMap(a=>usClean(a.items).map(y=>y.n)))].sort(),s=x.k=='s';
  const inp=(k,ph)=>`<input type=number step=any inputmode=decimal value="${esc(x[k])}" placeholder="${ph}" oninput="USX.${k}=this.value;usTxPv()">`;
  const avg=it&&it.c0!=null&&it.q>0?it.c0/it.q:null;
  return`<div class=ovh><button onclick="asClose()">✕</button><b>${s?'記賣出':'記買進'}（美股）</b></div>
+ ${typeof qtBox=='function'?qtBox('us'):''}
  <div class="seg sm"><button class="${s?'on':''}" onclick="usTxSet('k','s')">賣出</button><button class="${s?'':'on'}" onclick="usTxSet('k','b')">買進</button></div>
  <div class=g style="margin-top:6px"><label>代號<input value="${esc(x.n)}" list=usTxL autocapitalize=characters autocomplete=off placeholder="例如 AAPL" onchange="usTxSet('n',this.value)"><datalist id=usTxL>${codes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
   <label>帳戶${L.length?`<select onchange="usTxSet('acct',this.value)">${L.map(a=>`<option value="${esc(a.id)}" ${a.id==x.acct?'selected':''}>${esc(a.name||a.id)}</option>`).join('')}</select>`:`<span class=wn style="display:block;margin-top:6px">${x.n?'沒有帳戶持有 '+esc(x.n):'先填代號'}</span>`}</label></div>
@@ -287,16 +290,20 @@ window.usTxPv=()=>{const el=$('usTxP');if(!el||!USX)return;const A=(S.us.accts||
  const r=usTxApply(A,usTxT());if(r.err){el.innerHTML=`<span class=wn>${esc(r.err)}</span>`;return}const c=r.rec,left=r.items.find(y=>y.n==USX.n);
  el.innerHTML=(c.dq?`<span class=h>比 App 多 ${usQt(c.dq)} 股（多半是股利再投入）：記成股利 ${usU2(c.dC)}，成本也加 ${usU2(c.dC)}，再全部賣出。</span><br>`:'')+(USX.k=='s'?`成交金額 ${usU2(c.amtC)}${c.procC!=c.amtC?'，扣手續費實拿 '+usU2(c.procC):''}<br>扣掉成本 ${c.costC==null?'—（沒填成本）':usU2(c.costC)}<br>已實現損益 <b class="${usCl(c.pnlC)}">${c.pnlC==null?'算不出來':usSg2(c.pnlC)}${c.pnlC!=null&&c.costC>0?'（'+usPc(c.pnlC/c.costC*100)+'）':''}</b><br><span class=h>記下後剩 ${left?usQt(left.q)+' 股':'0 股（這一檔會從帳戶移除）'}${USX.cash?'，現金 '+usU2(usC(r.cash)):''}</span>`
   :`總花費 ${usU2(c.procC)}${c.procC!=c.amtC?'（含手續費）':''}<br><span class=h>記下後有 ${usQt(left.q)} 股${left.c0!=null?'，成本 '+usU2(usC(left.c0)):''}${USX.cash?'，現金剩 '+usU2(usC(r.cash)):''}</span>`)};
-window.usTxSave=()=>{const x=USX,us=S.us,A=(us.accts||[]).find(a=>a.id==x.acct);if(!A){toast(x.n?'沒有帳戶持有 '+x.n:'請填代號',0);return}
- if(!/^\d{4}-\d{2}-\d{2}$/.test(x.d||'')||isNaN(Date.parse(x.d))){toast('請填成交日',0);return}if(x.d>TODAY){toast('成交日不能是未來',0);return}
- const r=usTxApply(A,usTxT());if(r.err){toast(r.err,0);return}
- try{if(typeof rpSave=='function')rpSave(`記美股${x.k=='s'?'賣出':'買進'}前`)}catch(e){}
- const f=usFxNow(),c=r.rec,rec=Object.assign({id:'t'+Date.now().toString(36),d:x.d,acct:A.id},c,{fx:f?f.v:null,at:TODAY});
+// 把一筆美股買賣寫進資料（表單和「打一句話」共用，2026-12-24 從 usTxSave 拆出）：回傳 {err} 或 {t}；x＝{k,n,acct,d,q,px,fee,cost,cash}
+function usTxDo(x){const us=S.us,A=(us.accts||[]).find(a=>a.id==x.acct);if(!A)return{err:x.n?'沒有帳戶持有 '+x.n:'請填代號'};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(x.d||'')||isNaN(Date.parse(x.d)))return{err:'請填成交日'};if(x.d>TODAY)return{err:'成交日不能是未來'};
+ const r=usTxApply(A,{k:x.k,n:x.n,q:x.q,px:x.px,fee:x.fee,cost:x.k=='s'?x.cost:'',cash:x.cash});if(r.err)return{err:r.err};
+ let id='t'+Date.now().toString(36);while((us.tx||[]).some(z=>z.id==id))id+='b';   // 一次記好幾筆時可能同一毫秒
+ const f=usFxNow(),c=r.rec,rec=Object.assign({id,d:x.d,acct:A.id},c,{fx:f?f.v:null,at:TODAY});
  const dr=c.dq?{id:rec.id+'d',d:x.d,acct:A.id,k:'div',drip:1,n:c.n,q:c.dq,amtC:c.dC,cash:0,fx:f?f.v:null,at:TODAY}:null;
  A.items=r.items;A.cash=r.cash;us.tx=(dr?[rec,dr]:[rec]).concat(us.tx||[]).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
  const t=`${c.k=='s'?'賣出':'買進'} ${c.n} ${usQt(c.q)} 股 @ ${c.px}${x.d!=TODAY?`（${usD(x.d)} 成交）`:''}${c.k=='s'?'，已實現 '+(c.pnlC==null?'算不出（沒填成本）':usSg2(c.pnlC)):''}${c.dq?`（含股利再投入 ${usQt(c.dq)} 股 ${usU2(c.dC)}）`:''}`;
- us.log=[{dt:TODAY,acct:A.id,t,tx:rec.id}].concat(us.log||[]).slice(0,100);
- usHistSync();save();USX=null;AV='us';ls('lcav','us');asClose();toast('已記下：'+t,0)};
+ us.log=[{dt:TODAY,acct:A.id,t,tx:rec.id}].concat(us.log||[]).slice(0,100);return{t}}
+window.usTxSave=()=>{const x=USX,A=(S.us.accts||[]).find(a=>a.id==x.acct),chk=A?usTxApply(A,usTxT()):null;
+ if(chk&&!chk.err&&/^\d{4}-\d{2}-\d{2}$/.test(x.d||'')&&x.d<=TODAY)try{if(typeof rpSave=='function')rpSave(`記美股${x.k=='s'?'賣出':'買進'}前`)}catch(e){}
+ const r=usTxDo(x);if(r.err){toast(r.err,0);return}
+ usHistSync();save();USX=null;AV='us';ls('lcav','us');asClose();toast('已記下：'+r.t,0)};
 // 一筆交易的明細與刪除
 window.usTxView=id=>{const r=(S.us.tx||[]).find(x=>x.id==id);if(!r)return;if(US_CK[r.k])return usCashView(r);const s=r.k=='s';
  asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>${s?'賣出':'買進'} ${esc(r.n)}</b></div>

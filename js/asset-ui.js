@@ -207,12 +207,13 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
  ${past.length?`<div class=sub>過去的論點</div>${past.map(t=>{const pp=stPerf(S,t);return`<div class=astl><span>${t.id}</span><span>${esc(t.exit.date||'')} 出場｜${esc((ST_EXIT.find(e=>e[0]==t.exit.reason)||['','未填原因'])[1])}｜報酬 ${asPct(pp.ret)}｜照規則：${t.exit.followed===''||t.exit.followed==null?'未填':+t.exit.followed?'是':'否'}</span><span></span></div>`}).join('')}`:''}`}
 
 // ---------- 快速記交易（買進點策略自動建論點；賣出顯示當初理由；股數歸零自動出場）
-window.asTradeOpen=o=>{o=o||{};if(o.i!=null){const x=S.trades[o.i];AT={i:o.i,k:x.k,dt:x.dt||TODAY,c:cU(x.n),ac:x.ac=='a'?'a':'p',q:x.q??'',px:x.px??'',dps:x.dps??'',pdt:x.pdt??'',rs:x.rs||'',note:x.note||'',sid:'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur,sig:x.sig||'',rule:x.sig?x.sig.split('|')[1]:'',ruleEd:x.sig?1:0}}
+window.asTradeOpen=o=>{o=o||{};if(typeof qtReset=='function')qtReset();if(o.i!=null){const x=S.trades[o.i];AT={i:o.i,k:x.k,dt:x.dt||TODAY,c:cU(x.n),ac:x.ac=='a'?'a':'p',q:x.q??'',px:x.px??'',dps:x.dps??'',pdt:x.pdt??'',rs:x.rs||'',note:x.note||'',sid:'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur,sig:x.sig||'',rule:x.sig?x.sig.split('|')[1]:'',ruleEd:x.sig?1:0}}
  else{const c=cU(o.c||''),h=c?holdings(S).find(z=>cU(z.n)==c&&(!o.ac||z.ac==o.ac)):null;AT={i:null,k:o.k||'buy',dt:o.dt||TODAY,c,ac:o.ac||(h?h.ac:(c?(/^00/.test(c)?'p':'a'):'a')),q:o.q!=null?String(o.q):'',px:c?String(num((S.px||{})[c])??(typeof PXL!='undefined'&&PXL[c]?PXL[c].v:'')):'',dps:o.dps!=null?String(o.dps):'',pdt:'',rs:'',note:'',sid:o.sid||'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur}}
  asOvOpen(asTradeHtml());asTh();asPrev()};
 const asAtIn=(f,t,ph,x)=>`<input ${t?'type='+t:''} ${t=='number'?'step=any':''} data-at="${f}" value="${esc(AT[f]??'')}" placeholder="${esc(ph||'')}" ${x||''}>`;
 const asSeg=(f,opts)=>`<div class="seg sm">${opts.map(([k,l])=>`<button class="${AT[f]==k?'on':''}" onclick="asAtSet('${f}','${k}',1)">${l}</button>`).join('')}</div>`;
 function asTradeHtml(){const a=AT;return`<div class=ovh><button onclick="asBack()">✕</button><b>${a.i!=null?'修改交易':'記一筆交易'}</b></div>
+ ${a.i==null&&typeof qtBox=='function'?qtBox('tw'):''}
  ${asSeg('k',[['buy','買進'],['sell','賣出'],['div','配息']])}
  <div class=g><label>${a.k=='div'?'除息日':'日期'}${asAtIn('dt','date')}</label><label>代號${asAtIn('c','','例如 2330','autocomplete=off')}<span class=h id=atNm>${asNmHtml()}</span></label></div>
  <div class=chips id=atSug></div>
@@ -283,10 +284,11 @@ function asRuleLink(x,a,isNew){const old=x.sig||'',T=!isNew&&x.thesisId?stThesis
  if(!nw){delete x.sig;return}x.sig=nw;
  const v0=(T.exAck||{})[key];if(old!=nw||!v0||v0.k!='sell'){exMark(T,key,'sell','',x.dt);const L=T.exLog[T.exLog.length-1];if(L){L.q=x.q;L.px=x.px}}
  Object.assign(T.exAck[key],{q:x.q,px:x.px,tr:x.id})}
-window.asTradeSave=()=>{const a=AT,c=cU(a.c);if(!c){toast('請填代號',0);return}
- if(a.i==null&&!asCodeOk(c)&&!a.cOk){toast(`找不到代號「${c}」：請從建議選一檔，或按「仍要使用」`,0);return}
- if(a.k!='div'&&(!(num(a.q)>0)||!(num(a.px)>0))){toast('請填股數與成交價',0);return}
- if(a.k=='div'&&num(a.dps)==null){toast('請填每股配息',0);return}
+// 把一筆交易寫進資料（表單和「打一句話」共用，2026-12-24 從 asTradeSave 拆出）：回傳 {err} 或 {x,msg}；畫面更新在 asTradeDone
+function asTradeDo(a){const c=cU(a.c);if(!c)return{err:'請填代號'};
+ if(a.i==null&&!asCodeOk(c)&&!a.cOk)return{err:`找不到代號「${c}」：請從建議選一檔，或按「仍要使用」`};
+ if(a.k!='div'&&(!(num(a.q)>0)||!(num(a.px)>0)))return{err:'請填股數與成交價'};
+ if(a.k=='div'&&num(a.dps)==null)return{err:'請填每股配息'};
  const isNew=a.i==null,x=isNew?NEW.trades():S.trades[a.i];if(isNew)S.trades.push(x);
  Object.assign(x,{dt:a.dt||TODAY,ac:a.ac,k:a.k,n:c,note:a.note||'',rs:a.rs||''});if(a.k=='div'){x.dps=a.dps;x.pdt=a.pdt||'';x.q='';x.px=''}else{x.q=a.q;x.px=a.px}
  if(a.k=='sell'&&a.ac=='a'&&typeof exMark=='function')asRuleLink(x,a,isNew);
@@ -298,7 +300,9 @@ window.asTradeSave=()=>{const a=AT,c=cU(a.c);if(!c){toast('請填代號',0);retu
   if(T){x.thesisId=T.id;if(T.status=='plan')T.status='hold';stLinkPlan(T,x);
    if(a.k=='sell'){const h=holdings(S).find(z=>z.ac=='a'&&cU(z.n)==c);if(!h||h.q<=0){T.status='exit';T.exit=Object.assign(T.exit||{},{date:x.dt,reason:AS_RS2EXIT[x.rs]||'other',followed:a.fol});msg+=`，${T.id} 已標記為已出場`}}}}
  else if(a.ac!='a')x.thesisId='';
- stBuild();renderTrades();upd();if(typeof pxApply=='function')pxApply();toast(msg,0);asStock(c,a.ac)};
+ return{x,msg}}
+function asTradeDone(){stBuild();renderTrades();upd();if(typeof pxApply=='function')pxApply()}
+window.asTradeSave=()=>{const a=AT,r=asTradeDo(a);if(r.err){toast(r.err,0);return}asTradeDone();toast(r.msg,0);asStock(cU(a.c),a.ac)};
 window.asTradeDel=()=>{if(!confirm('刪除這筆交易？'))return;const x=S.trades[AT.i];S.trades.splice(AT.i,1);
  // 這筆賣出連到出場規則的話，一起拿掉「已照規則賣出」（2026-12-10）
  if(x.sig){const[tid,k0]=x.sig.split('|'),T0=stThesis(S,tid),v=T0&&T0.exAck&&T0.exAck[k0];if(v&&v.k=='sell'&&(v.tr==null||v.tr==x.id)){delete T0.exAck[k0];const L=T0.exLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].key==k0&&L[i].k=='sell'){L.splice(i,1);break}}}if(typeof trEd!='undefined')trEd.clear();renderTrades();upd();toast('已刪除',0);asStock(cU(x.n),x.ac=='a'?'a':'p')};

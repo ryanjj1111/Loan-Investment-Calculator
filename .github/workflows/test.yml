@@ -23,4 +23,5 @@ jobs:
       - run: node tools/test/conf-test.mjs
       - run: node tools/test/thlog-test.mjs
       - run: node tools/test/setup-test.mjs
+      - run: node tools/test/quick-test.mjs
       - run: node tools/test/fut-test.mjs
