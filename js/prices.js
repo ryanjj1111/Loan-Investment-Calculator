@@ -78,7 +78,7 @@ function pxReload(){if(pxBusy){setTimeout(pxReload,500);return}pxLoad(0)}
 // 手動改了現價，就不再標示「自動」
 document.addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.px;if(c&&S.pxa)delete S.pxa[c]});
 // 現價狀態一句話（資產頁、結算頁共用）
-function pxStatus(){const L=[...pxCodes()].filter(c=>holdings(S).some(o=>o.q>0&&cU(o.n)==c));let a=0,m=0,x=0;const ds=new Set();
- for(const c of L){const v=num((S.px||{})[c]);if(v==null){x++;continue}if((S.pxa||{})[c]){a++;ds.add((S.pxd||{})[c])}else m++}
- const dd=[...ds].sort(),dt=dd.length?dd[dd.length-1].slice(5).replace('-','/'):'';
- return(a?`自動 ${dt} 收盤 ${a} 檔`:'')+(m?`${a?'｜':''}手填 ${m} 檔`:'')+(x?`${a||m?'｜':''}<span class=wn>沒有現價 ${x} 檔</span>`:'')+(pxErr&&!a?`<span class=h>（${pxErr}）</span>`:'')}
+function pxStatus(){const L=[...pxCodes()].filter(c=>holdings(S).some(o=>o.q>0&&cU(o.n)==c));let a=0,m=0,x=0;const ds={};
+ for(const c of L){const v=num((S.px||{})[c]);if(v==null){x++;continue}if((S.pxa||{})[c]){a++;const d=(S.pxd||{})[c]||'';ds[d]=(ds[d]||0)+1}else m++}
+ // 收盤價日期不一樣時分開寫（上櫃通常比上市晚更新）
+ return(a?'自動 '+Object.keys(ds).sort().reverse().map(d=>`${d.slice(5).replace('-','/')} 收盤 ${ds[d]} 檔`).join('、'):'')+(m?`${a?'｜':''}手填 ${m} 檔`:'')+(x?`${a||m?'｜':''}<span class=wn>沒有現價 ${x} 檔</span>`:'')+(pxErr&&!a?`<span class=h>（${pxErr}）</span>`:'')}

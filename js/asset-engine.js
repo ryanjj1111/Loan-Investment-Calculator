@@ -50,7 +50,9 @@ function asSum(S,ac){const z={mv:0,cost:0,un:0,real:0,div:0,fee:0,n:0,miss:[],cb
  z.tot=z.un+z.real+z.div;z.totB=z.ub+z.realB+z.div;return z}
 
 // 現金流（撥款日的期初持股、每筆買賣、配息）與「同樣的錢、同樣的時間點買基準 ETF」比較
-// 回傳：inv 累計投入、tot 總損益、ret 報酬率、xr 年化（XIRR）、bmDiff 比基準多賺的錢（null＝缺基準價格）
+// 回傳：inv 累計買進金額、avg 平均投入、tot 總損益、ret 期間報酬、xr 年化（XIRR）、bmDiff 比基準多賺的錢（null＝缺基準價格）、bmTot 改買基準 ETF 的總損益、bmRet 它的期間報酬
+// 期間報酬＝損益 ÷ 平均投入（每筆錢照放了幾天加權，賣出的錢從那天起不算；2026-12-24 起。之前除以累計買進金額，賣掉再買的錢會重複算，數字偏小）
+// 平均投入不到最高投入的一半時，報酬率會被放大，不算（ret＝null）：few＝1 大部分的錢最近才投入、few＝2 大部分已經賣出
 // 2026-12-11：配息改用公開除權息資料、除息日入帳（asDivPub）；tot＝撥款後未實現＋已實現＋配息（這裡的配息）
 // bmVal＝0050 市值＋0050 配息；bmDiff＝（持股市值＋自己的配息）− bmVal
 function asVsBm(S,ac){const ev=[],bmc=bmC(S),pxm=S.px||{};
@@ -59,15 +61,16 @@ function asVsBm(S,ac){const ev=[],bmc=bmC(S),pxm=S.px||{};
   if(x.k=='buy'||x.k=='sell'){if(m.cash)ev.push({d:x.dt,v:m.cash,bm:stBmPx(S,x.dt,x.bmPx)})}}
  const DV=asDivPub(S,ac),div=DV.reduce((a,e)=>a+e.v,0);for(const e of DV)ev.push({d:e.d,v:e.v,div:1});
  ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
- const s=asSum(S,ac),tot=s.un+s.real+div,z={inv:0,tot,div,divN:DV.length,divRec:DV.filter(e=>e.rec).length,mv:s.mv,miss:s.miss,ret:null,xr:null,days:0,bmDiff:null,bmMiss:0,bmVal:null,bmDiv:0};if(!ev.length)return z;
- z.inv=ev.filter(e=>e.v<0).reduce((a,e)=>a-e.v,0);z.ret=z.inv>0?tot/z.inv*100:null;z.days=dDays(ev[0].d,TODAY);
+ const s=asSum(S,ac),tot=s.un+s.real+div,z={inv:0,tot,div,divN:DV.length,divRec:DV.filter(e=>e.rec).length,mv:s.mv,miss:s.miss,avg:0,ret:null,few:0,xr:null,days:0,bmDiff:null,bmTot:null,bmRet:null,bmMiss:0,bmVal:null,bmDiv:0};if(!ev.length)return z;
+ z.inv=ev.filter(e=>e.v<0).reduce((a,e)=>a-e.v,0);z.days=dDays(ev[0].d,TODAY);
+ {const N=z.days+1;let on=0,pk=0;for(const e of ev){if(e.div)continue;z.avg-=e.v*(dDays(e.d,TODAY)+1)/N;on-=e.v;pk=Math.max(pk,on)}z.few=z.avg>0&&z.avg>=pk*0.5?0:on<pk*0.5?2:1;if(!z.few)z.ret=tot/z.avg*100}
  if(!s.miss.length){const fl=ev.map(e=>({d:e.d,v:e.v}));fl.push({d:TODAY,v:s.mv});z.xr=xirrD(fl)}
  // 基準：投入時買進同金額的基準 ETF、賣出時賣出同金額；配息依當時持有的基準單位數
  const bd=stBmDivs(S),bmNow=num(pxm[bmc]);let u=0,cash=0,bi=0;
  // 同一天：0050 先除息（除息日當天的買賣不領這次配息），再處理自己的配息與買賣
  for(const e of ev){while(bi<bd.length&&bd[bi].d<=e.d){cash+=u*bd[bi].dps;bi++}if(e.div)continue;if(e.bm==null){z.bmMiss++;continue}u+=-e.v/e.bm}
  while(bi<bd.length&&bd[bi].d<=TODAY){cash+=u*bd[bi].dps;bi++}
- z.bmDiv=cash;if(!z.bmMiss&&bmNow!=null&&!s.miss.length){z.bmVal=u*bmNow+cash;z.bmDiff=s.mv+div-z.bmVal}
+ z.bmDiv=cash;if(!z.bmMiss&&bmNow!=null&&!s.miss.length){z.bmVal=u*bmNow+cash;z.bmDiff=s.mv+div-z.bmVal;z.bmTot=tot-z.bmDiff;if(!z.few)z.bmRet=z.bmTot/z.avg*100}
  return z}
 
 // 族群占主動部位
@@ -94,11 +97,15 @@ function asOpenRisk(S){const E=stExposure(S),L=[];let tot=0,noStop=0,broken=0;
 // 收盤價來自網站的每月收盤價檔（撥款日起）；現金用最近一次填的現金依交易推算；真實淨資產用和結算相同的公式
 // 今日漲跌：每檔現價和前一個交易日收盤比（PXH），用目前股數算；除息日用平盤價（前一日收盤 − 現金股利），和券商 App 一樣
 // 回傳 {amt 元, pct, n 檔, miss 檔, top:{c,p} 漲跌最大的一檔, d 現價日期} 或 null
-function asDayChg(S){if(typeof PXH=='undefined')return null;const D=Object.keys(PXH).sort();let amt=0,base=0,n=0,miss=0,top=null,d='';
- for(const r of asRows(S)){if(!r.open||r.px==null||!r.pxd)continue;let pv=null;for(let i=D.length-1;i>=0;i--){const o=PXH[D[i]];if(D[i]<r.pxd&&o&&o[r.c]!=null){pv=+o[r.c];break}}
+function asDayChg(S){if(typeof PXH=='undefined')return null;const D=Object.keys(PXH).sort();let amt=0,base=0,n=0,miss=0,top=null,d='';let R=asRows(S).filter(r=>r.open&&r.px!=null&&r.pxd);const late=[];
+ // 只算收盤價已經是最新一天的；還沒更新的（例如上櫃比上市晚）列在 late，不然會把它前一天的漲跌算成今天的
+ // 有自動收盤價時，手填的不算（日期是填的那天，和收盤價混在一起會變成不同天相加），檔數記在 man；全部手填時照舊用手填的算
+ const nA=R.filter(r=>r.auto).length,man=nA?R.length-nA:0;if(nA)R=R.filter(r=>r.auto);
+ for(const r of R)if(r.pxd>d)d=r.pxd;
+ for(const r of R){if(r.pxd<d){late.push(r.c);continue}let pv=null;for(let i=D.length-1;i>=0;i--){const o=PXH[D[i]];if(D[i]<r.pxd&&o&&o[r.c]!=null){pv=+o[r.c];break}}
   if(!(pv>0)){miss++;continue}const dv=typeof adjDivs=='function'?(adjDivs(r.c).find(x=>x.d==r.pxd)||{}).dps||0:0,ref=pv-dv;if(!(ref>0)){miss++;continue}
-  amt+=r.q*(r.px-ref);base+=r.q*ref;n++;if(r.pxd>d)d=r.pxd;const p=(r.px/ref-1)*100;if(!top||Math.abs(p)>Math.abs(top.p))top={c:r.c,p}}
- return n?{amt,pct:base>0?amt/base*100:null,n,miss,top,d}:null}
+  amt+=r.q*(r.px-ref);base+=r.q*ref;n++;const p=(r.px/ref-1)*100;if(!top||Math.abs(p)>Math.abs(top.p))top={c:r.c,p}}
+ return n?{amt,pct:base>0?amt/base*100:null,n,miss,late,man,top,d}:null}
 function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const FK=typeof futOn=='function'&&futOn(S)?futMk(S):null;const D=Object.keys(PXH).filter(d=>d>=S.dd&&d<=TODAY).sort();if(D.length<2)return null;
  const bm=bmC(S),last={},out=[],hasCash=!!cashLast(S),bd=stBmDivs(S);
  // 同金流 0050（2026-11-30 改成和總覽「改買 0050 會是 Y 萬」完全相同的算法，asVsBm）：
