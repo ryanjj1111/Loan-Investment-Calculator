@@ -364,7 +364,7 @@ function asRiskHtml(){const H=asHeatCap(S),R=H.R,L=H.L;let lvX=null,lq=null;
  return`<div>${(nl?'':r1)+(ns?'':r2)+(nl?'':r3+r4+r5)+(ns?'':r6)}</div>`}
 
 // ---------- 📈 資產趨勢（每天收盤畫一個點）
-function asTrendDraw(){const el=$('asTrend');if(!el)return;const T=asTrend(S),F=b=>fold('trend','📈 資產趨勢',TRS,b);let TRS='';
+function asTrendDraw(){const el=$('asTrend');if(!el)return;if(typeof pxHistNew=='function'&&pxHistNew())pxHist();const T=asTrend(S),F=b=>fold('trend','📈 資產趨勢',TRS,b);let TRS='';
  if(!T){el.innerHTML=F(`<div class=h>${asNL()?'收盤價資料讀取中，或開始記錄後還不到 2 個交易日（明天收盤後開始畫）。':S.dd?'收盤價資料讀取中，或撥款後還不到 2 個交易日。':'在信貸頁填撥款日後顯示。'}</div>`);return}
  // 分頁：資產｜帳戶（和美股一樣）；淨資產是扣掉信貸後的錢，沒用信貸就不顯示
  const V=[['as','資產'],['ac','帳戶']].concat(asNL()?[]:[['nw','淨資產']]),rg=S.trR||'all',vw=V.some(x=>x[0]==S.trV)?S.trV:'as',head=trHead(V,vw,rg,'asTrSet');

@@ -8,7 +8,7 @@ const src=['js/engine.js','js/strategy-engine.js','js/asset-engine.js','js/us-en
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout,fetch:async()=>({ok:false})});ctx.window=ctx;
-vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usDripUndo,usDripQ,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift,usEvMarks,usDayChg,usTrend,usLogDelta};',ctx);const E=ctx.__E;
+vm.runInContext(src+'\n;globalThis.__E={migrate,settle,project,planInit,forecast,loanS,aprLoan,breakeven,cashflow,asSum,asRows,asVsBm,asGroups,asOpenRisk,asTrend,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usDays,usAuto,usExpDay,usWeekdays,usMacTw,usWOpt,usWatch,usThemes,usThemeCols,usHistAdd,usPasteApply,usPastePx,usTxApply,usDripUndo,usDripQ,usTxUndo,usRealized,usNyDay,usCashApply,usCashUndo,usHistShift,usEvMarks,usDayChg,usTrend,usEstTxt,usLogDelta};',ctx);const E=ctx.__E;
 const US=JSON.parse(rd('tools/test/us/us-block.json'));let bad=0,n=0;
 const ok=(c,m)=>{n++;if(!c){bad++;console.log('✗ '+m)}else console.log('✓ '+m)};
 const eq=(a,b,m)=>ok(JSON.stringify(a)===JSON.stringify(b),m+(JSON.stringify(a)===JSON.stringify(b)?'':`：得到 ${JSON.stringify(a)}，預期 ${JSON.stringify(b)}`));
@@ -184,12 +184,22 @@ ok(JSON.stringify(US)===before,'B 批的計算也沒有改到 us');
  eq(R.pts.map(p=>[p.d,r2(p.mv),r2(p.cash)]),[['2026-11-10',1500,611],['2026-11-11',2150,60],['2026-11-12',1975,300],['2026-11-13',r2(15*121+4.04*44),300]],'每天的持股市值、現金：買賣前後的股數都對，股利再投入不重複算');
  eq(R.pts.map(p=>r2(p.fl)),[0,551,-240,0],'買賣金額（含手續費）；股利再投入不是新的錢');
  const u1=1500/200,u2=u1+551/210,u3=u2-240/210;eq(R.pts.map(p=>r2(p.bm)),[1500,r2(u2*210),r2(u3*210),r2(u3*231)],'同金流 VTI：第一天換成同金額，之後同一天、同金額買賣');
- near(R.pts[3].twr,(2150-551)/1500*(1975+240)/2150*(15*121+4.04*44)/1975,'報酬：時間加權，扣掉買賣金額');eq([R.est,R.man,R.bad],[0,[],0],'沒有估計、沒有缺價');
+ near(R.pts[3].twr,(2150-551)/1500*(1975+240)/2150*(15*121+4.04*44)/1975,'報酬：時間加權，扣掉買賣金額');eq([R.est,R.man,R.bad],[[],[],0],'沒有估計、沒有缺價');
  ok(Math.abs(R.pts.at(-1).usd-T.valC/100)<1e-9&&Math.abs(R.pts.at(-1).a.a1-T.valC/100)<1e-9,'最後一點和畫面上的帳戶總值相同');
  // 「更新部位」改股數：沒有成交價，用記錄當時最新的收盤（11/13 台灣白天＝11/12 收盤）估；新增帳戶不當成買進
  const u5={accts:[{id:'a1',items:[{n:'AAA',q:12}],cash:null},{id:'a2',items:[{n:'ZZZ',q:2}],cash:null}],px:{ZZZ:7},pxd:{ZZZ:'2026-11-01'},attr:{},tx:[],log:[{dt:'2026-11-13',acct:'a1',t:'AAA 10 → 12 股'},{dt:'2026-11-12',acct:'a2',t:'新增帳戶，1 檔'}]},T5=E.usCalc(u5,auto),R5=E.usTrend(u5,T5,PX,auto,'2026-11-10','VTI');
- eq([R5.pts.map(p=>r2(p.mv)),R5.pts.map(p=>r2(p.fl)),R5.est,R5.man],[[1014,1114,1466,1466],[0,0,242,0],1,['ZZZ']],'更新部位改的股數用當時收盤估；沒有收盤歷史的用現在的價格');
+ eq([R5.pts.map(p=>r2(p.mv)),R5.pts.map(p=>r2(p.fl)),R5.est,R5.man],[[1014,1114,1466,1466],[0,0,242,0],[{d:'2026-11-12',n:'AAA',q:2}],['ZZZ']],'更新部位改的股數用當時收盤估；沒有收盤歷史的用現在的價格');
  eq(E.usTrend(us,T,{},auto,'2026-11-10','VTI'),null,'沒有收盤歷史 → 不算');
+ // 同一檔換帳戶、來回改股數不是買賣（2026-12-24）。紀錄新的在前
+ const tr=(accts,log,tx)=>{const u={accts,px:{},attr:{},tx:tx||[],log},X=E.usTrend(u,E.usCalc(u,auto),PX,auto,'2026-11-10','VTI');return[X.pts.map(p=>r2(p.mv)),X.pts.map(p=>r2(p.fl)),X.est,X.bad,X.pts.map(p=>r2(p.a.a2||0))]},ac=(id,q,n)=>({id,name:id,items:q?[{n:n||'AAA',q}]:[],cash:null}),lg=(a,t,d)=>({dt:d||'2026-11-13',acct:a,t}),flat=[1000,1100,1210,1210];
+ eq(tr([ac('a1',10)],[lg('a1','AAA 7 → 10 股'),lg('a1','AAA 10 → 7 股')]).slice(0,3),[flat,[0,0,0,0],[]],'改過去又改回來＝沒有變');
+ eq(tr([ac('a1',6),ac('a2',4)],[lg('a1','AAA 10 → 6 股'),lg('a1','AAA 6 → 10 股'),lg('a2','新增帳戶，1 檔'),lg('a1','AAA 10 → 6 股')]),[flat,[0,0,0,0],[],0,[0,0,484,484]],'移到同一天新增的帳戶：不算賣出，之前也不重複算');
+ eq(tr([ac('a1',6),ac('a2',4)],[lg('a1','AAA 10 → 6 股','2026-11-15'),lg('a2','貼上新增帳戶，1 檔','2026-11-14')])[2],[],'週六新增、週日才改原本的帳戶：落在同一個交易日，也算換帳戶');
+ eq(tr([ac('a1',6),ac('a2',9)],[lg('a2','AAA 5 → 9 股'),lg('a1','AAA 10 → 6 股')]),[[1500,1650,1815,1815],[0,0,0,0],[],0,[500,550,1089,1089]],'兩個原本就有的帳戶互轉：不算買賣');
+ eq(tr([ac('a1',3),ac('a2',4)],[lg('a2','新增帳戶，1 檔'),lg('a1','AAA 10 → 3 股')]).slice(0,4),[[1000,1100,847,847],[0,0,-363,0],[{d:'2026-11-12',n:'AAA',q:-3}],0],'移走 4 股、另外少 3 股：只有少的 3 股用收盤估');
+ eq(tr([ac('a1',6),ac('a2',7)],[lg('a2','AAA 4 → 7 股','2026-11-14'),lg('a2','新增帳戶，1 檔'),lg('a1','AAA 10 → 6 股')]).slice(0,4),[[1000,1100,1210,1573],[0,0,0,363],[{d:'2026-11-13',n:'AAA',q:3}],0],'新帳戶之後再改的股數，不算進換帳戶那天');
+ eq(tr([ac('a1',10),ac('a2',2,'BBB')],[lg('a2','新增帳戶，1 檔'),lg('a1','BBB 移除（原 5 股）')]).slice(1,4),[[0,0,-120,0],[{d:'2026-11-12',n:'BBB',q:-3}],0],'整檔移除、只有一部分在新帳戶');
+ eq([E.usEstTxt([]),E.usEstTxt([{d:'2026-11-12',n:'AAA',q:2}]),E.usEstTxt([4,3,2,1].map(q=>({d:'2026-11-1'+q,n:'BBB',q:-q})))],['','11/12 AAA +2 股：用「更新部位」改的，沒有成交價，用當天收盤估','11/14 BBB −4 股、11/13 BBB −3 股、11/12 BBB −2 股，等 4 筆：用「更新部位」改的，沒有成交價，用當天收盤估'],'圖下面列出日期、代號、股數');
  // 收盤歷史還沒有最新一天：用自動價格檔補最後一點
  const P3=Object.fromEntries(Object.entries(PX).slice(0,3)),R3=E.usTrend(us,T,P3,auto,'2026-11-10','VTI');eq([R3.pts.length,r2(R3.pts[3].bm)],[4,r2(u3*231)],'收盤歷史慢一天 → 用自動價格檔補')}
 // ---- 6) 今日漲跌（美股）

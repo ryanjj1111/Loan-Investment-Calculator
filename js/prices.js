@@ -44,10 +44,15 @@ async function pxcN(){try{const db=await pxcDB();return await new Promise(ok=>{c
 async function pxcClear(){try{const db=await pxcDB();await new Promise(ok=>{const tx=db.transaction('m','readwrite');tx.objectStore('m').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>ok()})}catch(e){}
  pxMon.clear();for(const d in PXH)delete PXH[d];if(typeof usPxReset=='function')usPxReset();await pxHist();return pxcN()}
 // 歷史收盤價（每月一個檔案），用來自動帶入每筆交易當天的基準 ETF 價格
-async function pxHist(){const need=new Set();const add=d=>{if(d&&/^\d{4}-\d{2}/.test(d))need.add(d.slice(0,7))};add(S.dd);for(const x of S.trades||[])if(x.k=='buy'||x.k=='sell')add(x.dt);for(const T of S.theses||[])if(+T.useInit&&num(T.basePx)==null)add(T.baseD||T.created);
+// 一次只跑一個；多了沒讀過的代號（匯入設定檔、第一次設定、補記新股票）就把各月份重讀一次，不用重新整理網頁
+let pxHQ=Promise.resolve(),pxKeep=null;
+function pxHist(){return pxHQ=pxHQ.then(pxHistRun,pxHistRun)}
+function pxHistCodes(){const keep=pxCodes();for(const x of S.trades||[])if(cU(x.n))keep.add(cU(x.n));for(const T of S.theses||[])if(T.status=='hold'){const P=grpPeers(T.code);if(P)for(const x of P.L)keep.add(x)}if(hasInit(S))for(const r of S.init)if(cU(r.n))keep.add(cU(r.n));return keep}
+const pxHistNew=K=>!!pxKeep&&[...(K||pxHistCodes())].some(c=>!pxKeep.has(c));
+async function pxHistRun(){const need=new Set();const add=d=>{if(d&&/^\d{4}-\d{2}/.test(d))need.add(d.slice(0,7))};add(S.dd);for(const x of S.trades||[])if(x.k=='buy'||x.k=='sell')add(x.dt);for(const T of S.theses||[])if(+T.useInit&&num(T.basePx)==null)add(T.baseD||T.created);
  // 資產趨勢、出場條件（持有期間最高收盤）：撥款日到這個月的每個月都讀，包含曾經持有、已出清的股票
  if(S.dd&&/^\d{4}-\d{2}/.test(S.dd)){let m=S.dd.slice(0,7);const e=TODAY.slice(0,7);for(let k=0;k<36&&m<=e;k++){need.add(m);const[y,mo]=m.split('-').map(Number);m=mo==12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0')}}
- const keep=pxCodes();for(const x of S.trades||[])if(cU(x.n))keep.add(cU(x.n));for(const T of S.theses||[])if(T.status=='hold'){const P=grpPeers(T.code);if(P)for(const x of P.L)keep.add(x)}if(hasInit(S))for(const r of S.init)if(cU(r.n))keep.add(cU(r.n));let got=0;const old=pxOldM();for(const m of need){if(pxMon.has(m))continue;pxMon.add(m);const c=m<old?await pxcGet(m):null,j=c||await pxGet('px/'+m+'.json');if(!j||!j.codes||!j.d)continue;if(!c&&m<old)pxcPut(m,j);
+ const keep=pxHistCodes();if(pxHistNew(keep))pxMon.clear();pxKeep=new Set([...(pxKeep||[]),...keep]);let got=0;const old=pxOldM();for(const m of need){if(pxMon.has(m))continue;pxMon.add(m);const c=m<old?await pxcGet(m):null,j=c||await pxGet('px/'+m+'.json');if(!j||!j.codes||!j.d)continue;if(!c&&m<old)pxcPut(m,j);
   const ix=[];j.codes.forEach((c,i)=>{if(keep.has(c))ix.push([c,i])});for(const d in j.d){const a=j.d[d],o=PXH[d]||(PXH[d]={});for(const[c,i]of ix)if(a[i]!=null)o[c]=a[i]}got++}
  if(got)calc()}
 // 直接從證交所網站抓上市收盤價（網站允許網頁直接讀取）
@@ -66,6 +71,8 @@ async function pxLoad(force){if(pxBusy)return;pxBusy=1;pxErr='';try{
  const n=pxApply();await pxHist();if(typeof ckLoad=='function'){if(force&&CK)CK._t=0;ckLoad()}if(typeof adjLoad=='function'&&(force||!ADJ))adjLoad();if(force)toast(n?`已更新 ${n} 檔現價`:(Object.keys(PXL).length?'現價已是最新':'讀不到自動價格，請手動填寫'),0);
  if(typeof asCalc=='function')asCalc()}finally{pxBusy=0}}
 window.pxRefresh=()=>pxLoad(1);
+// 整份資料換掉之後（匯入設定檔、雲端還原）：重讀現價、族群、歷史收盤；正在讀就等它讀完
+function pxReload(){if(pxBusy){setTimeout(pxReload,500);return}pxLoad(0)}
 // 手動改了現價，就不再標示「自動」
 document.addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.px;if(c&&S.pxa)delete S.pxa[c]});
 // 現價狀態一句話（資產頁、結算頁共用）
