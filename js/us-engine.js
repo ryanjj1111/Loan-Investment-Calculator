@@ -135,11 +135,43 @@ function usHistShift(hist,d,dC,acct){let n=0;const r2=v=>Math.round(v*100)/100,L
 function usDayChg(T,auto){if(!auto||!auto.pv)return null;let amt=0,base=0,n=0,miss=0,top=null;
  for(const r of (T&&T.rows)||[]){const pv=usNum(auto.pv[r.n]);if(r.src!='a'||!(pv>0)||r.px==null){if(r.q>0)miss++;continue}amt+=r.q*(r.px-pv)*100;base+=r.q*pv*100;n++;const p=(r.px/pv-1)*100;if(!top||Math.abs(p)>Math.abs(top.p))top={n:r.n,p}}
  return n?{amtC:Math.round(amt),pct:base>0?amt/base*100:null,n,miss,top,d:auto.d||''}:null}
-// 走勢上的黃點：買賣、現金照成交日，其他部位變動照記錄日，都放在「那天或之前最近的一個點」（週末記的落在週五）
+// 走勢上的黃點：買賣、現金照成交日，放在「那天或之前最近的一個點」（週末記的落在週五）；其他部位變動只有台灣的記錄日，放在記錄當時最新的收盤（記錄日之前最近的一個點）
 // 回傳 {點的索引: [事件]}；記買賣、記現金自己寫的變動紀錄（有 tx，或舊的照開頭文字認）不重複算
 const US_TXRE=/^(賣出|買進|轉入|轉出|股利／利息) /;
-function usEvMarks(P,log,tx){const ds=(P||[]).map(h=>h.d),M={},at=e=>{let k=-1;for(let i=0;i<ds.length;i++){if(ds[i]<=e)k=i;else break}return k},add=(e,x)=>{const i=e?at(e):-1;if(i>=0)(M[i]=M[i]||[]).push(x)};
- for(const x of tx||[])if(x)add(x.d,x);for(const x of log||[])if(x&&!x.tx&&!US_TXRE.test(x.t||''))add(x.dt,x);return M}
+function usEvMarks(P,log,tx){const ds=(P||[]).map(h=>h.d),M={},at=(e,lt)=>{let k=-1;for(let i=0;i<ds.length;i++){if(lt?ds[i]<e:ds[i]<=e)k=i;else break}return k},add=(e,x,lt)=>{const i=e?at(e,lt):-1;if(i>=0)(M[i]=M[i]||[]).push(x)};
+ for(const x of tx||[])if(x)add(x.d,x);for(const x of log||[])if(x&&!x.tx&&!US_TXRE.test(x.t||''))add(x.dt,x,1);return M}
+// 部位變動紀錄（usDiff 寫的字）→ 股數或現金變了多少；看不懂的（改成本、改名、新增帳戶）回傳 null
+function usLogDelta(t){t=String(t||'').replace(/^貼上：/,'');let m;const v=s=>s=='沒填'?0:usNum(s);
+ if(m=/^現金 (\S+) → (\S+)$/.exec(t)){const a=v(m[1]),b=v(m[2]);return a==null||b==null?null:{cash:b-a}}
+ if(m=/^([A-Z0-9.\-]{1,10}) ([\d.]+) → ([\d.]+) 股$/.exec(t))return{n:m[1],dq:usQ(+m[3]-+m[2])};
+ if(m=/^([A-Z0-9.\-]{1,10}) 新增 ([\d.]+) 股$/.exec(t))return{n:m[1],dq:+m[2]};
+ if(m=/^([A-Z0-9.\-]{1,10}) 移除（原 ([\d.]+) 股）$/.exec(t))return{n:m[1],dq:-m[2]};return null}
+// 每個美股交易日一點的資產趨勢（2026-12-24，和台股 asTrend 同一套算法）：從現在的部位往回推每天的股數與現金，乘上那天的收盤
+//  PX＝{日期:{代號:收盤}}（data/us/px）；T＝usCalc 的結果、auto＝自動價格檔（最後一點一律用畫面上的數字）；start＝第一點；bench＝大盤 ETF
+//  買賣照成交日與金額（含手續費）；「更新部位」改的股數沒有成交價，用記錄當時的收盤估（est 筆）；新增帳戶不當成買進（本來就有的部位）
+//  同金流大盤：第一天把持股換成同金額的 bench，之後每筆買賣也在同一天、同金額買賣 bench；和持股一樣不含現金股利。twr＝持股的累積淨值（扣掉買賣金額）
+//  man＝沒有收盤歷史、用現在的價格代替的代號；bad＝往回推變成負的股數（紀錄不完整）
+function usTrend(us,T,PX,auto,start,bench){const A=(us&&us.accts)||[];if(!A.length||!T||!start)return null;const all=Object.keys(PX||{}).sort(),live=auto&&auto.d||'';
+ if(live&&live>=start&&!all.includes(live)){all.push(live);all.sort()}const D=all.filter(d=>d>=start&&(!live||d<=live));if(D.length<2)return null;
+ const N=D.length,E=D.map(()=>[]),iAt=(d,lt)=>{let k=-1;for(let i=0;i<N;i++){if(lt?D[i]<d:D[i]<=d)k=i;else break}return k},ids=new Set(A.map(a=>a.id)),tx=(us.tx||[]).filter(x=>x&&ids.has(x.acct));let est=0;
+ const put=(i,e)=>{if(i>0)E[i].push(e)};
+ for(const x of tx){const i=iAt(x.d||'');if(x.k=='b')put(i,{a:x.acct,n:x.n,dq:x.q,fl:x.procC/100,dc:x.cash?-x.procC/100:0});else if(x.k=='s')put(i,{a:x.acct,n:x.n,dq:-x.q,fl:-x.procC/100,dc:x.cash?x.procC/100:0});
+  else if(x.k=='div'&&x.drip)put(i,{a:x.acct,n:x.n,dq:x.q,fl:0,dc:0});else if(US_CK[x.k])put(i,{a:x.acct,dc:usCashD(x)/100})}
+ const drip=tx.filter(x=>x.k=='div'&&x.drip);
+ for(const l of us.log||[]){if(!l||l.tx||!ids.has(l.acct)||US_TXRE.test(l.t||''))continue;const o=usLogDelta(l.t);if(!o)continue;const i=iAt(l.dt||'',1);
+  if(o.cash!=null){put(i,{a:l.acct,dc:o.cash});continue}if(drip.some(x=>x.acct==l.acct&&x.n==o.n&&(x.at||x.d)==l.dt&&Math.abs(x.q-o.dq)<1e-5))continue;if(i>0)est++;put(i,{a:l.acct,n:o.n,dq:o.dq,fl:null,dc:0})}
+ // 每檔每天的收盤：缺的沿用前一天；整段都沒有就用現在的價格
+ const cs=new Set([bench]);for(const a of A)for(const x of usClean(a.items))cs.add(x.n);for(const L of E)for(const e of L)if(e.n)cs.add(e.n);const pr={},man=[];let bOk=false;const now=Object.fromEntries((T.rows||[]).map(r=>[r.n,r.px]));
+ for(const n of cs){const k2=n.replace(/-/g,'.'),R=[];let last=null;for(const d of all){const o=PX[d]||{},v=usNum(o[n]??o[k2]??(d==live&&auto.px?auto.px[n]??auto.px[k2]:null));if(v>0)last=v;if(d>=start&&(!live||d<=live))R.push(last)}
+  const f=R.find(v=>v!=null);if(n==bench)bOk=f!=null;if(f==null){const c=usNum(now[n]);pr[n]=R.map(()=>c);if(n!=bench)man.push(n)}else pr[n]=R.map(v=>v??f)}
+ const st={};for(const a of A)st[a.id]={q:Object.fromEntries(usClean(a.items).map(x=>[x.n,x.q])),c:usNum(a.cash)||0};const pts=Array(N);let bad=0;
+ for(let i=N-1;i>=0;i--){let mv=0,cash=0,fl=0;const by={};for(const id in st){let v=0;for(const n in st[id].q){const q=st[id].q[n];if(q<-1e-4)bad=1;if(q>1e-9&&pr[n]&&pr[n][i]!=null)v+=q*pr[n][i]}mv+=v;cash+=st[id].c;by[id]=v+st[id].c}
+  for(const e of E[i]){const s=st[e.a];if(e.n){s.q[e.n]=usQ((s.q[e.n]||0)-e.dq);fl+=e.fl!=null?e.fl:e.dq*(pr[e.n][i]||0)}s.c-=e.dc}
+  pts[i]={d:D[i],mv,cash,usd:mv+cash,a:by,fl}}
+ // 最後一點和畫面上的卡片一致（手填價、還沒進收盤歷史的都算在內）
+ if(!live||D[N-1]==live){const p=pts[N-1];p.mv=T.mvC/100;p.cash=T.cashC/100;p.usd=T.valC/100;for(const a of T.accts||[])p.a[a.id]=a.valC/100}
+ const B=pr[bench];let u=bOk?pts[0].mv/B[0]:0,idx=1;pts.forEach((p,i)=>{if(i){const a=pts[i-1].mv;if(a>0)idx*=(p.mv-p.fl)/a;if(bOk)u+=p.fl/B[i]}p.twr=idx;p.bm=bOk?u*B[i]:null});
+ return{pts,est,man,bad,bench}}
 // 已實現損益：某一年（y 留空＝全部）的賣出合計，依代號分組；divC＝同一年記的股利／利息
 function usRealized(tx,y){const L=(tx||[]).filter(x=>x&&x.k=='s'&&(!y||String(x.d||'').slice(0,4)==y)),M={};let pnlC=0,noCost=0,procC=0,twd=0,twdN=0;
  for(const x of L){procC+=x.procC||0;if(x.pnlC==null){noCost++;continue}pnlC+=x.pnlC;if(x.fx>0){twd+=x.pnlC/100*x.fx;twdN++}const m=M[x.n]||(M[x.n]={n:x.n,pnlC:0,q:0,cnt:0});m.pnlC+=x.pnlC;m.q=usQ(m.q+x.q);m.cnt++}
@@ -207,4 +239,4 @@ function usPasteApply(A,pos,partial){const old=usClean(A?A.items:[]),O={};for(co
 // 預設只寫入沒有自動收盤價的代號（auto＝prices.json 的 px）；all＝true 才連有自動價的也用截圖價
 function usPastePx(px,auto,all){const o={};for(const n in px||{})if(all||!(auto&&auto[n]!=null))o[n]=px[n];return o}
 
-if(typeof module!='undefined'&&module.exports)module.exports={US_V,usThemeCols,usNum,usCode,usC,usQ,usDays,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usAuto,usExpDay,usWeekdays,US_MAC,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usPasteApply,usPastePx,US_NOTAG};
+if(typeof module!='undefined'&&module.exports)module.exports={US_V,usThemeCols,usNum,usCode,usC,usQ,usDays,usDef,usAcctDef,usOn,usNewId,usPx,usClean,usAcctCalc,usCalc,usAlloc,usFx,usAlerts,usAllView,usDiff,usAuto,usExpDay,usWeekdays,US_MAC,usMacTw,usWOpt,usWatch,usThemes,usHistAdd,usTrend,usLogDelta,usPasteApply,usPastePx,US_NOTAG};

@@ -121,7 +121,7 @@ function asTrend(S){if(!S.dd||typeof PXH=='undefined')return null;const FK=typeo
   // 期貨帳戶權益（2026-12-16）：算進總資產與真實淨資產；過去的日子用基準 ETF 漲跌換算期貨價格
   const FQ=FK?futAt(S,d,FK):null,fe=FQ?FQ.eq:0;
   if(C&&typeof settle=='function'){try{const pa=pendAt(S,d),nl=nleAt(S,last,d),r=settle(S,Object.assign({dt:d,p:mv.p/1e4,a:mv.a/1e4,c:(cash-pa.adj)/1e4,nleS:nl.miss.length?'':nl.v/1e4},FQ?{f:fe/1e4}:{}));if(r)real=r.real}catch(e){}}
-  out.push({d,p:mv.p,a:mv.a,mv:mv.p+mv.a,cash,tot:mv.p+mv.a+(cash??0)+fe,real,...(FQ?{fe}:{}),bm:bmOk&&last[bm]?u*last[bm]+bc:null,tr:tr.has(d)})}
+  out.push({d,p:mv.p,a:mv.a,mv:mv.p+mv.a,cash,tot:mv.p+mv.a+(cash??0)+fe,real,...(FQ?{fe}:{}),...(C?{cp:C.p,ca:C.a}:{}),bm:bmOk&&last[bm]?u*last[bm]+bc:null,tr:tr.has(d)})}
  if(out.length<2)return null;
  // 每日回撤（持股，時間加權：扣掉當天買賣的金額）
  let idx=1,pk=1,mdd=0,cur=0;const nb={};for(const x of S.trades||[]){if(!x.dt||(x.k!='buy'&&x.k!='sell')||!cU(x.n))continue;nb[x.dt]=(nb[x.dt]||0)-tradeAmt(S,x).cash}

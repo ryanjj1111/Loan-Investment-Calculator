@@ -58,7 +58,7 @@ function avAfter(){usEnsure();avApply();const v=avCur(),n=$('avNav');if(!n)retur
 // ---------- 匯率：臺銀牌告檔（GitHub Actions 每個營業日抓）→ 備援（免金鑰來源，標「非臺銀牌告」）→ 手填
 const usFxNow=()=>usFx(USFX.file,USFX.alt,S.us&&S.us.fxManual);
 async function usFxLoad(force){if(USFX.busy||(!force&&Date.now()-USFX.t<18e5))return;USFX.busy=1;USFX.t=Date.now();let ch=0;
- try{const j=typeof pxGet=='function'?await pxGet('fx/usdtwd.json'):null;if(j&&j.buy>0&&j.sell>0&&j.d&&(!USFX.file||j.d>=USFX.file.d)){if(JSON.stringify(j)!=JSON.stringify(USFX.file))ch=1;USFX.file={d:j.d,buy:+j.buy,sell:+j.sell,upd:j.upd||''}}}catch(e){}
+ try{const j=typeof pxGet=='function'?await pxGet('fx/usdtwd.json'):null;if(j&&j.buy>0&&j.sell>0&&j.d&&(!USFX.file||j.d>=USFX.file.d)){if(!USFX.file||j.d!=USFX.file.d||j.upd!=USFX.file.upd||!USFX.file.hist)ch=1;USFX.file={d:j.d,buy:+j.buy,sell:+j.sell,upd:j.upd||'',hist:Array.isArray(j.hist)?j.hist:[]}}}catch(e){}
  // 牌告檔沒有、或超過 4 天沒更新時才用備援
  if(!USFX.file||usDays(USFX.file.d,TODAY)>4){try{const r=await fetch('https://open.er-api.com/v6/latest/USD',{cache:'no-cache'});if(r.ok){const j=await r.json(),v=j&&j.rates&&+j.rates.TWD;
    if(v>0){const d=new Date((+j.time_last_update_unix||Date.now()/1e3)*1e3).toISOString().slice(0,10),a={d,v:Math.round(v*1e4)/1e4,src:'open.er-api.com'};if(JSON.stringify(a)!=JSON.stringify(USFX.alt))ch=1;USFX.alt=a}}}catch(e){}}
@@ -133,49 +133,45 @@ function usViewHtml(T,fx,AL,W){const al=usAlloc(T),om=typeof ORDM!='undefined'?O
 `);
  return h+`<div class=p>${usFoot()}</div>`}
 
-// ---------- 📈 資產趨勢（照台股的畫法；金額，不是報酬率：快照模式不知道哪一天投入多少錢）
-let USTRD=null;
-const usTrO=()=>({v:ls('lcutv')=='acct'?'acct':'tot',r:['1m','3m','ytd','all'].includes(ls('lcutr'))?ls('lcutr'):'all',hid:new Set(String(ls('lcuth')||'').split(',').filter(Boolean))});
+// ---------- 📈 資產趨勢（畫法和台股共用 trend-ui.js；每天的股數由 usTrend 從買賣與變動紀錄往回推）
+// 收盤歷史（data/us/px，每月一個檔）：只留持有過的代號和大盤 ETF；舊月份存在這台裝置（和台股同一個地方）
+const USPX={},usPxMon=new Set();let USPXT=0,USPXB=0,USPXF=0;
+const US_BM=['VTI','VOO','QQQ'],usBm=()=>US_BM.includes(S.us&&S.us.bm)?S.us.bm:'VTI';
+const usTrStart=()=>{const h=usHistGet()[0];return h?h.d:''};
+function usPxMonths(){const a=usTrStart().slice(0,7),e=((USDT.px&&USDT.px.d)||TODAY).slice(0,7),L=[];if(!a)return L;let m=a;for(let k=0;k<60&&m<=e;k++){L.push(m);const[y,mo]=m.split('-').map(Number);m=mo==12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0')}return L}
+function usPxReset(){usPxMon.clear();for(const d in USPX)delete USPX[d];USPXT=USPXF=0}
+async function usPxHist(){if(USPXB||typeof pxGet!='function')return;const M=usPxMonths(),d=(USDT.px&&USDT.px.d)||'';if(!M.length)return;const cur=M[M.length-1],keep=new Set(US_BM),k2=n=>n.replace(/-/g,'.');for(const a of S.us.accts)for(const x of usClean(a.items))keep.add(k2(x.n));
+ for(const x of S.us.tx||[])if(x.n)keep.add(k2(x.n));for(const l of S.us.log||[]){const o=usLogDelta(l.t);if(o&&o.n)keep.add(k2(o.n))}
+ // 多了沒讀過的代號（新買的）就全部重讀；這個月的檔還沒有最新收盤時，最多每 30 分鐘再抓一次
+ const key=[...keep].sort().join();if(usPxHist.key!=null&&usPxHist.key!=key)usPxReset();usPxHist.key=key;
+ const need=M.filter(m=>!usPxMon.has(m)||(m==cur&&d&&!USPX[d]&&Date.now()-USPXT>18e5));if(!need.length||Date.now()-USPXF<3e5)return;USPXB=1;let got=0;const old=typeof pxOldM=='function'?pxOldM():'';
+ try{for(const m of need){const c=m<old?await pxcGet('us'+m):null,j=c||await pxGet('us/px/'+m+'.json');if(m==cur)USPXT=Date.now();if(!j||!j.codes||!j.d){USPXF=Date.now();continue}if(!c&&m<old)pxcPut('us'+m,j);usPxMon.add(m);got++;
+   const ix=[];j.codes.forEach((n,i)=>{if(keep.has(n))ix.push([n,i])});for(const dd in j.d){const a=j.d[dd],o=USPX[dd]||(USPX[dd]={});for(const[n,i]of ix)if(a[i]!=null)o[n]=a[i]}}}finally{USPXB=0}
+ if(got&&typeof stWs=='function'&&stWs()=='as'&&avOn())asCalc()}
+// 圖表的選擇（分頁、期間、關掉的線）記在這台裝置
+const usTrO=()=>({v:ls('lcutv')=='acct'?'acct':'tot',r:TR_R.some(x=>x[0]==ls('lcutr'))?ls('lcutr'):'all',hid:trHid(ls('lcuth'))});
 window.usTrSet=(k,v)=>{ls(k=='v'?'lcutv':'lcutr',v);asCalc()};
-window.usTrTog=k=>{const h=usTrO().hid;h.has(k)?h.delete(k):h.add(k);ls('lcuth',[...h].join(','));asCalc()};
-function usTrendHtml(T,fx){const o=usTrO(),tw=USC=='TWD'&&fx,ALL0=usHistGet(),src=`<div class=h style="margin-top:4px">${usPxLine(T)} <button class=lk onclick="usDataLoad(1)">🔄</button>・匯率 ${usFxTxt(fx)}</div>`;
- const d0={'1m':addMon(TODAY,-1),'3m':addMon(TODAY,-3),'ytd':TODAY.slice(0,4)+'-01-01','all':''}[o.r]||'',P=ALL0.filter(h=>h.d>=d0);
- // 金額換算：USD 用美元、TWD 用新台幣（當天的匯率）；刻度 USD 用 $k、TWD 用萬
- const cv=(h,v)=>v==null?null:tw?v*(h.fx||fx.v):v,ax=v=>tw?(v/1e4).toFixed(Math.abs(v)<1e5?1:0):'$'+(v/1e3).toFixed(Math.abs(v)<1e4?1:0)+'k',full=v=>tw?W2(v)+' 萬':usU(Math.round(v*100)),unit=tw?'萬（新台幣）':'千美元（$k）';
- const last=P[P.length-1],first=P[0],sumF=last?`帳戶總值 ${full(cv(last,last.usd))}${P.length>1?'｜期間 '+(cv(last,last.usd)>=cv(first,first.usd)?'+':'−')+full(Math.abs(cv(last,last.usd)-cv(first,first.usd))):''}`:'還沒有資料';
- const F=b=>usSec('tr','📈 資產趨勢',sumF,b);
- const chip=(k,v,l)=>`<button class="${(k=='v'?o.v:o.r)==v?'on':''}" onclick="usTrSet('${k}','${v}')">${l}</button>`;
- const head=`<div class=chips style="margin:4px 0">${chip('v','tot','總額')}${chip('v','acct','帳戶')}<span style="width:8px"></span>${chip('r','1m','1 個月')}${chip('r','3m','3 個月')}${chip('r','ytd','今年')}${chip('r','all','全部')}</div>`;
- if(P.length<2)return F(head+`<div class=h>${ALL0.length<2?'每個有價格更新的日子記一點，至少兩個日期才畫得出來（從開始使用美股那天起累積）。':'這段期間的資料不到兩個日期，請切到「全部」。'}</div>`+src);
- const CO=['var(--c3)','var(--c1)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c2)','var(--c8)'];
- const ALL=o.v=='acct'?T.accts.map((a,i)=>({k:'a_'+a.id,n:a.name||a.id,c:CO[i%CO.length],g:h=>h.a?h.a[a.id]:null}))
-  :[{k:'v',n:'帳戶總值（持股＋現金）',c:'var(--c1)',g:h=>h.usd},{k:'m',n:'持股市值',c:'var(--c2)',g:h=>h.mv}].concat(P.some(h=>h.cash>0)?[{k:'c',n:'現金',c:'var(--c8)',dash:'4 3',g:h=>h.cash}]:[]);
- const SER=ALL.filter(x=>!o.hid.has(x.k)),val=(h,s)=>cv(h,s.g(h));
- const EV=usEvMarks(P,S.us.log,S.us.tx);
- const lg=`<div class=trlg>${ALL.map(x=>`<span onclick="usTrTog('${x.k}')" style="cursor:pointer;${o.hid.has(x.k)?'opacity:.35;text-decoration:line-through':''}"><i style="border-color:${x.c}${x.dash?';border-top-style:dashed':''}"></i>${esc(x.n)}</span>`).join('')}${o.v=='tot'?'<span><b style="color:var(--c3)">●</b> 有買賣或更新部位</span>':''}<span class=h>單位：${unit} ${tipI('點下面的圖例可以開關線條；手指在圖上拖動，看每天的數字。','資產趨勢')}</span></div>`;
- let lo=Infinity,hi=-Infinity;for(const s of SER)for(const h of P){const v=val(h,s);if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
- if(!isFinite(lo))return F(head+`<div class=h>${o.v=='acct'?'各帳戶的線從這一版上線後才開始記，過幾天就會有。':'線條都關掉了，點下面的圖例打開。'}</div>`+lg+src);
- const pad=(hi-lo)*0.08||hi*0.02||1;lo-=pad;hi+=pad;const W=340,H=180,L=34,Rr=40,Tp=8,B=18,x=i=>L+(W-L-Rr)*i/(P.length-1),y=v=>Tp+(H-Tp-B)*(1-(v-lo)/(hi-lo));
- const path=s=>{let d='',on=0;P.forEach((h,i)=>{const v=val(h,s);if(v==null){on=0;return}d+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);on=1});return d};
- const yt=[0,0.5,1].map(f=>lo+(hi-lo)*f),xt=[0,Math.floor((P.length-1)/2),P.length-1].filter((v,i,a)=>a.indexOf(v)==i);
- const mkS=o.v=='tot'?SER.find(s=>s.k=='v')||SER.find(s=>s.k=='m'):null;
- const mk=mkS?P.map((h,i)=>EV[i]&&val(h,mkS)!=null?`<circle cx="${x(i).toFixed(1)}" cy="${y(val(h,mkS)).toFixed(1)}" r="2.6" fill="var(--c3)"/>`:'').join(''):'';
- const ends=SER.map(s=>{const v=val(last,s);return v==null?null:{s,v,yy:y(v)}}).filter(Boolean).sort((p,q)=>p.yy-q.yy);for(let i=1;i<ends.length;i++)if(ends[i].yy-ends[i-1].yy<10)ends[i].yy=ends[i-1].yy+10;
- USTRD={P,SER,x,W,L,Rr,val,full,EV};
- const dv=cv(last,last.usd)-cv(first,first.usd);
- return F(head+`<svg class=trc viewBox="0 0 ${W} ${H}" onpointermove="usTrHov(evt)" onpointerdown="usTrHov(evt)">
-   ${yt.map(v=>`<line x1="${L}" x2="${W-Rr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)" stroke-width=".6"/><text x="${L-3}" y="${(y(v)+3).toFixed(1)}" text-anchor=end>${ax(v)}</text>`).join('')}
-   ${xt.map(i=>`<text x="${x(i).toFixed(1)}" y="${H-5}" text-anchor="${i==0?'start':i==P.length-1?'end':'middle'}">${P[i].d.slice(5).replace('-','/')}</text>`).join('')}
-   ${SER.map(s=>`<path d="${path(s)}" fill=none stroke="${s.c}" stroke-width="1.8"${s.dash?` stroke-dasharray="${s.dash}"`:''}/>`).join('')}${mk}
-   ${ends.map(e=>`<text x="${W-Rr+3}" y="${(e.yy+3).toFixed(1)}" style="fill:${e.s.c};font-weight:600">${ax(e.v)}</text>`).join('')}
-   <line id=usTrCur x1=0 x2=0 y1="${Tp}" y2="${H-B}" stroke="var(--mut)" stroke-width=".7" visibility=hidden />
-  </svg>${lg}
-  <div class=trrd id=usTrRd><span class=h>手指在圖上拖動，看每天的數字</span></div>
-  <div class=asl>這段期間帳戶總值 <b class="${asC(dv)}">${dv>=0?'+':'−'}${full(Math.abs(dv))}</b> ${tipI('含新投入的錢（例如認股入帳），不是報酬率。\n每個有價格更新的日子記一點，從開始使用美股那天起累積。'+(tw?'新台幣用當天的匯率換算。':''),'這段期間')}</div>${src}`)}
-window.usTrHov=e=>{if(!USTRD)return;const sv=e.currentTarget,r=sv.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*USTRD.W,{P,L,Rr,W}=USTRD;let i=Math.round((X-L)/(W-L-Rr)*(P.length-1));i=Math.max(0,Math.min(P.length-1,i));const h=P[i];
- const ln=sv.querySelector('#usTrCur');if(ln){ln.setAttribute('x1',USTRD.x(i));ln.setAttribute('x2',USTRD.x(i));ln.setAttribute('visibility','visible')}
- const lg=(USTRD.EV[i]||[]).map(x=>esc(usAcN(x.acct))+'：'+esc(x.id?usD(x.d)+' '+usTxTxt(x):x.t)).slice(0,4).join('；');
- $('usTrRd').innerHTML=`<b>${esc(usD(h.d))}</b>　${USTRD.SER.map(s=>{const v=USTRD.val(h,s);return v==null?'':`${esc(s.n.replace(/（.*）/,''))} ${USTRD.full(v)}`}).filter(Boolean).join('｜')}${lg?`<div class=h>${lg}</div>`:''}`};
+window.usTrTog=k=>{ls('lcuth',trTog(ls('lcuth'),k));asCalc()};
+window.usBmSet=v=>{if(!US_BM.includes(v))return;S.us.bm=v;save();asCalc()};
+function usTrendHtml(T,fx){const o=usTrO(),tw=USC=='TWD'&&fx,H=usHistGet(),src=`<div class=h style="margin-top:4px">${usPxLine(T)} <button class=lk onclick="usDataLoad(1)">🔄</button>・匯率 ${usFxTxt(fx)}</div>`;usPxHist();
+ // 收盤歷史都讀到了就每個交易日一點；還沒讀到（離線、剛打開）先用這台裝置記下的點，沒有大盤線和報酬
+ const M=usPxMonths(),R=M.length&&M.every(m=>usPxMon.has(m))?usTrend(S.us,T,USPX,usAu(),usTrStart(),usBm()):null,ALL0=R?R.pts:H;
+ // 換成新台幣用那天的匯率（沒有就用之前最近一天的）
+ const FX={};for(const h of H)if(h.fx>0)FX[h.d]=h.fx;for(const[d,v]of(USFX.file&&USFX.file.hist)||[])if(v>0)FX[d]=v;const fd=Object.keys(FX).sort(),fxAt=d=>{let v=null;for(const k of fd){if(k<=d||v==null)v=FX[k];if(k>d)break}return v||fx.v};
+ const P=ALL0.filter(h=>h.d>=trFrom(o.r)).map(h=>tw?Object.assign({},h,{r:fxAt(h.d)}):h);if(tw&&P.length)P[P.length-1].r=fx.v;
+ const g=f=>h=>{const v=f(h);return v==null?null:tw?v*h.r:v},full=v=>tw?W2(v)+' 萬':usU(Math.round(v*100)),k=v=>tw?(v/1e4).toFixed(Math.abs(v)<1e5?1:0):'$'+(v/1e3).toFixed(Math.abs(v)<1e5?1:0)+'k';
+ const head=trHead([['tot','資產'],['acct','帳戶']],o.v,o.r,'usTrSet'),last=P[P.length-1],st=R?trStat(P):null,F=b=>usSec('tr','📈 資產趨勢',last?`${trStatSum(st)}總資產 ${full(g(h=>h.usd)(last))}`:'還沒有資料',b);
+ if(P.length<2)return F(head+`<div class=h>${ALL0.length<2?'從開始使用美股那天起，每個美股交易日收盤記一點；至少兩個交易日才畫得出來。':'這段期間的資料不到兩個交易日，請切到「全部」。'}</div>`+src);
+ const CO=['var(--c1)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c2)','var(--c8)'],bm=usBm();
+ const SER=o.v=='acct'?T.accts.map((a,i)=>({k:'a_'+a.id,n:a.name||a.id,c:CO[i%CO.length],g:g(h=>h.a?h.a[a.id]:null)}))
+  :[{k:'tot',n:'總資產（持股＋現金）',c:'var(--c1)',g:g(h=>h.usd)},{k:'mv',n:'持股市值',c:'var(--c2)',g:g(h=>h.mv)}].concat(R?[{k:'bm',n:'同金流 '+bm,c:'var(--c8)',dash:'5 3',g:g(h=>h.bm)}]:[],P.some(h=>h.cash>0)?[{k:'cash',n:'現金',c:'var(--c5)',dash:'2 3',g:g(h=>h.cash)}]:[]);
+ const EV=usEvMarks(P,S.us.log,S.us.tx),opt=o.v=='tot'&&R?`<span class=h>大盤 <select class=trsl onchange="usBmSet(this.value)">${US_BM.map(x=>`<option ${x==bm?'selected':''}>${x}</option>`).join('')}</select></span>`:'';
+ const h0=H[0],off=R&&!(S.us.log||[]).some(l=>/(新增|刪除)帳戶|貼上新增帳戶/.test(l.t||'')&&l.dt>usNextD(h0.d))&&h0.mv>0?R.pts[0].mv/h0.mv-1:0;
+ const nt=[R&&R.est?`${R.est} 筆「更新部位」改的股數沒有成交價，用當天收盤估`:'',R&&R.man.length?`${R.man.map(esc).join('、')} 沒有收盤歷史，整段用現在的價格`:'',R&&(R.bad||Math.abs(off)>0.03)?'部位變動紀錄可能不完整，較早的點會有誤差':'',R?'':'收盤歷史讀取中，先畫這台裝置記下的點'].filter(Boolean);
+ return F(head+trDraw({id:'us',P,SER,hid:o.hid,mk:o.v=='tot'?Object.fromEntries(Object.keys(EV).map(i=>[i,1])):null,ax:k,at:v=>tw?String(Math.round(v/1e4)):'$'+Math.round(v/1e3)+'k',full,unit:tw?'萬（新台幣）':'千美元',tog:'usTrTog',opt,
+  tip:'點圖例可以開關線條；手指在圖上拖動，看每天的數字與當天的交易。\n\n從開始使用美股那天起，用「記買賣」「記現金」「更新部位」的紀錄推算每天的股數，乘上那天的正常盤收盤價。'+(tw?'新台幣用當天的匯率換算。':'')+(o.v=='acct'?'\n每條線＝那個帳戶的持股＋現金。':`\n同金流 ${bm}＝同一天、同金額改買賣 ${bm}，現在會是多少；兩邊都不含現金股利。`),
+  extra:i=>(EV[i]||[]).map(x=>esc(usAcN(x.acct))+'：'+esc(x.id?usD(x.d)+' '+usTxTxt(x):x.t)).slice(0,4).join('；')})+trStatHtml(st,tw?' <span class=h>（報酬用美元算）</span>':'')+(nt.length?`<div class=h>${nt.join('；')}。</div>`:'')+src)}
+const usNextD=d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10)};
 function usFoot(){const L=(S.us.log||[]).slice(0,30),X=S.us.tx||[],n=X.length+L.length;return`${n?`<details><summary>🕘 交易與部位變動紀錄（${X.length?X.length+' 筆買賣與現金、':''}最近 ${L.length} 筆變動）</summary>
  ${X.length?`<div class=sub>買賣與現金</div>${X.map(usTxRow).join('')}`:''}${L.length?`<div class=sub>部位變動</div><div class=h style="font-size:12px">${L.map(x=>`${esc(usD(x.dt))} ${esc(usAcN(x.acct))}：${esc(x.t)}`).join('<br>')}</div>`:''}
  <div class=asbtn><button onclick="usTx()">🧾 記買賣</button><button onclick="usCash()">💵 記現金</button></div></details>`:''}
