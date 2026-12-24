@@ -11,6 +11,7 @@
 - 使用者說「開始」之前，只討論、釐清、提方案，不改程式、不推分支。
 - 大改分批，每批一個能獨立合併的 PR，避免做到一半。
 - 改了 `js/`，就把 `index.html` 裡所有 `?v=` 改成新版本號（`YYYYMMDD` 加字母，例如 `20261127a`）。
+- 碰到計算或存檔格式的 PR，開之前先做獨立審查：由沒看過開發過程的人或代理，照使用者的原話、這份規則和差異檢查。只改文字的小改不用。
 - 不手改排程產生的 `data/` 檔案；改抓取程式時在分支上實跑驗證。
 
 ## 不能改壞的
@@ -38,7 +39,7 @@ python3 tools/test/us-fetch-test.py
 ```
 
 ## 結構
-- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心；帳戶現金也在這裡：`cashFill` 只填一格時補另一格、`pendList` 還沒入帳的錢、`S.xfer` 帳戶間轉帳；交割日 `addBD` 照 `data/mkt/holidays.json`，每年更新時 `tw` 和 `twSettle` 都要補）、`asset-*`、`trend-ui.js`（資產趨勢圖：台股、美股共用的畫法，兩邊只準備資料；美股每天的部位由 `us-engine.js` 的 `usTrend` 從紀錄往回推）、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）、`pie.js`（配置圓餅圖：台股、美股「🧩 配置」與總覽「🌐 全資產」共用）、`setup.js`（第一次設定精靈與「⚙️ 功能設定」：`S.use` 決定隱藏信貸、策略頁；沒有 `S.use` 的舊設定檔全部顯示；持股可以用券商截圖請 AI 整理，`suAiParse` 讀回覆並和截圖對照）、`quick.js`（底部「＋記交易」四頁共用；打一句話記交易：台股、美股共用的解析與多筆預覽，寫入走 `asTradeDo`／`usTxDo`；AI 匯入裡的美股交易也轉到這裡）、`shadow-view.js`（策略頁「🧪 影子帳本」：讀使用者私人 repo 的影子帳本摘要，有連私人 repo 才出現）、`scen.js`（族群輪動劇本：「📋 問 AI」的評估、買進、復盤每檔多一行劇本提示，讀使用者私人 repo 的劇本檔）、`thlog.js`（論點修改紀錄 `S.thLog` 與永久匯入紀錄 `S.impLog`；AI 匯入、手動改論點都記）、`fut-*`（期貨：權益算進被動與信貸帳戶總值，曝險另外算；沒有 `S.fut` 或 `fut.on` 不是 true 時，所有數字和沒有期貨時相同）。
+- `index.html`：畫面、樣式、使用說明；`js/`：`engine.js`（信貸計算核心；帳戶現金也在這裡：主動、被動各記自己的填寫日期 `S.cashDa`／`S.cashDp`，`cashFill` 填餘額、`cashAt` 從各自的日期推算、`pendList` 還沒入帳的錢、`S.xfer` 帳戶間轉帳；交割日 `addBD` 照 `data/mkt/holidays.json`，每年更新時 `tw` 和 `twSettle` 都要補）、`asset-*`、`trend-ui.js`（資產趨勢圖：台股、美股共用的畫法，兩邊只準備資料；美股每天的部位由 `us-engine.js` 的 `usTrend` 從紀錄往回推）、`strategy-*`、`check.js`（條件判斷）、`eval.js`、`us-*`、`ai-ask.js`／`ai-import.js`（AI 討論與匯入）、`brief-sync.js`（上傳晨報用資料）、`cloud.js`（加密雲端備份，存到使用者自己的私人 repo）、`wk-cand.js`（評估頁的週報候選，讀使用者私人 repo 的候選清單）、`pie.js`（配置圓餅圖：台股、美股「🧩 配置」與總覽「🌐 全資產」共用）、`setup.js`（第一次設定精靈與「⚙️ 功能設定」：`S.use` 決定隱藏信貸、策略頁；沒有 `S.use` 的舊設定檔全部顯示；持股可以用券商截圖請 AI 整理，`suAiParse` 讀回覆並和截圖對照）、`quick.js`（底部「＋記交易」四頁共用；打一句話記交易：台股、美股共用的解析與多筆預覽，寫入走 `asTradeDo`／`usTxDo`；AI 匯入裡的美股交易也轉到這裡）、`shadow-view.js`（策略頁「🧪 影子帳本」：讀使用者私人 repo 的影子帳本摘要，有連私人 repo 才出現）、`scen.js`（族群輪動劇本：「📋 問 AI」的評估、買進、復盤每檔多一行劇本提示，讀使用者私人 repo 的劇本檔）、`thlog.js`（論點修改紀錄 `S.thLog` 與永久匯入紀錄 `S.impLog`；AI 匯入、手動改論點都記）、`fut-*`（期貨：權益算進被動與信貸帳戶總值，曝險另外算；沒有 `S.fut` 或 `fut.on` 不是 true 時，所有數字和沒有期貨時相同）。
 - `tools/fetch-*`：抓資料；`.github/workflows/`：排程；`catchup.yml` 補跑過期資料。
 
 ## 畫面慣例

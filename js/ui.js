@@ -64,10 +64,11 @@ const inp=(p,v,t='n',x='')=>`<input ${t=='s'?'':'type=number step=any'} data-p="
 const mon=(p,v)=>`<input type=month data-p="${p}" data-t="s" value="${v||''}">`;
 const fld=([k,l,t])=>`<label>${l}${inp(k,S[k],t||'n')}</label>`;
 // 結算的現金：主動、被動兩格，合計自動寫進「追蹤帳戶現金合計」（信貸計算用合計，數字不變）
-function cashIns(){const C=cashOf(S.cur),ph=k=>C&&C.old&&k=='ca'?` placeholder="舊資料合計 ${C.t}"`:'';const f=(k,l)=>`<label>${l}${inp('cur.'+k,S.cur[k],'o').replace('<input','<input'+ph(k))}</label>`;
+function cashIns(){const C=cashOf(S.cur),ph=k=>C&&C.old&&k=='ca'?` placeholder="舊資料合計 ${C.t}"`:'';const f=(k,l)=>`<label>${l}<input type=number step=any data-cash=${k} value="${esc(S.cur[k]??'')}"${ph(k)} onchange="asCashSet('${k}',this.value)"></label>`;
  return f('ca','主動帳戶現金(萬)')+f('cp','被動帳戶現金(萬)')+(C&&C.old?`<div class=wn style="grid-column:1/-1;font-size:12px">舊資料只有現金合計 ${C.t} 萬，先全部算在主動帳戶；請分成兩格各填一次。</div>`:'')}
 // 結算用的現金＝資產頁「更新交割帳戶餘額」那兩格；這裡只顯示，不重複放輸入框
-function cashRO(){const a=num(S.cur.ca),p=num(S.cur.cp),c=num(S.cur.c),v=a==null&&p==null?(c==null?'還沒填':'合計 '+W2(c*1e4)+' 萬'):'主動 '+(a==null?'—':W2(a*1e4))+' 萬、被動 '+(p==null?'—':W2(p*1e4))+' 萬';return`<div style="grid-column:span 2;font-size:13px">帳戶現金：<b>${v}</b> <a href="#" onclick="setWs('as');return false" class=h>到資產頁修改 ›</a></div>`}
+const cashROt=()=>{const e=Object.assign({},S.cur);curCash(e,sDate(e)||TODAY);const a=num(e.ca),p=num(e.cp),c=num(e.c);return a==null&&p==null?(c==null?'還沒填':'合計 '+W2(c*1e4)+' 萬'+(e._cashEst?'（推算到結算日）':'')):'主動 '+(a==null?'—':W2(a*1e4))+' 萬、被動 '+(p==null?'—':W2(p*1e4))+' 萬'+(e._cashEst?'（推算到結算日）':'')};
+function cashRO(){return`<div style="grid-column:span 2;font-size:13px">帳戶現金：<b id=cashROv>${cashROt()}</b> <a href="#" onclick="setWs('as');return false" class=h>到資產頁修改 ›</a></div>`}
 function cashSync(){const a=num(S.cur.ca),p=num(S.cur.cp);if(a==null&&p==null){if(S.cur.ca===''&&S.cur.cp==='')S.cur.c='';return}S.cur.c=+((a||0)+(p||0)).toFixed(4)}
 const cf_=(k,l,t='o')=>`<label>${l}${inp('cur.'+k,S.cur[k],t)}</label>`;
 const del=(l,i)=>`<button onclick="delRow('${l}',${i})">✕</button>`;
@@ -256,7 +257,7 @@ function onIn(e){const d=e.target.dataset,el=e.target;
  if(!d.p)return;let v;
  if(d.t=='b')v=el.checked?1:0;else if(d.t=='s')v=el.value;else if(d.t=='o')v=el.value===''?'':+el.value;else{if(el.value==='')return;v=+el.value}
  setP(d.p,v);if(d.p=='dd'&&!v)return;norm(S);if(typeof stOnIn=='function')stOnIn(d.p,v);
- if(d.p=='cur.dt'){S.cur.m=String(v).slice(0,7);S.cur.dtFix=1}if(d.p=='cur.ca'||d.p=='cur.cp'){const k=d.p.slice(4),o=k=='ca'?'cp':'ca';cashFill(S,k,v);cashSync();document.querySelectorAll('[data-p="cur.'+o+'"]').forEach(e=>{e.value=S.cur[o]??''})}{const mm=/^ledger\.(\d+)\.dt$/.exec(d.p);if(mm)S.ledger[+mm[1]].m=String(v).slice(0,7)}
+ if(d.p=='cur.dt'){S.cur.m=String(v).slice(0,7);S.cur.dtFix=1}{const mm=/^ledger\.(\d+)\.dt$/.exec(d.p);if(mm)S.ledger[+mm[1]].m=String(v).slice(0,7)}
  if(/^trades\.\d+\.(k|dt)$/.test(d.p)){renderTrades()}
  {const mm=/^init\.(\d+)\.n$/.exec(d.p);if(mm){const e=$('inN'+mm[1]);if(e)e.innerText=nameOf(v)}}
  if(d.p=='bm'){const e=$('bmN');if(e)e.innerText=nameOf(v)}
@@ -279,8 +280,14 @@ const sg=v=>(v>=0?'+':'')+W2(v);
 function curAuto(){if(S.cur&&!S.cur.dtFix&&S.cur.dt!==TODAY){S.cur.dt=TODAY;S.cur.m=TODAY.slice(0,7)}}
 window.curToday=()=>{S.cur.dtFix=0;curAuto();build();upd()};
 // 現金是在結算日之前填的：用填的那天的餘額，加減之後的買賣、配息推算到結算日（換算回「交割帳戶餘額」，結算時再處理未交割）
-function curCash(c,dt){const L=typeof cashLast=='function'?cashLast(S):null;if(!L||L.src!='cur'||!(L.d<dt))return;const A=cashAt(S,dt);if(!A)return;const pa=pendAt(S,dt),v=+((A.t-pa.adj)/1e4).toFixed(4);
- if(Math.abs(v-L.t)<0.0001)return;c.c=v;c._cashEst={from:L.d,raw:L.t}}
+// 主動、被動各看自己填的日期：填的日期在結算日以前的那格用推算的，其他照填的數字（2026-12-24）
+function curCash(c,dt){delete c.cr;const L=typeof cashLast=='function'?cashLast(S):null;if(!L||L.src!='cur')return;const st=['a','p'].filter(k=>L['d'+k]<dt),X=k=>!L.old&&L['d'+k]==dt?cashX(S,L,k)/1e4:0,h2=L.ha==2||L.hp==2;
+ if(!st.length&&(L.old||(!h2&&!X('a')&&!X('p'))))return;const A=cashAt(S,dt);if(!A)return;const pa=pendAt(S,dt),x=v=>+v.toFixed(4);
+ // 那一格在結算日的餘額：之前填的用推算的；當天填的照填的數字，再加減「填的時候還沒含」的轉帳
+ const val=k=>L['d'+k]<dt?x((A[k]-pendAt(S,dt,k).adj)/1e4):X(k)?x(L[k]+X(k)):L[k],v=st.length==2?x((A.t-pa.adj)/1e4):x(val('a')+val('p')),same=Math.abs(v-L.t)<0.0001&&!h2;
+ if(!same)c.c=v;if(st.length&&!same)c._cashEst={from:L.d,raw:L.t,L};if(L.old)return;const p=val('p');
+ // 存結算時：兩格存結算日的餘額；原本填的數字和日期留在 cr
+ if(!same||Math.abs(p-L.p)>=0.0001){c.ca=x(v-p);c.cp=p}c.cr={a:L.ha?L.a:null,p:L.hp?L.p:null,da:L.da,dp:L.dp,xo:clone(L.xo)};delete c.xo}
 function curEff(){const c=Object.assign({},S.cur);curCash(c,sDate(c)||TODAY);
  // 期貨帳戶權益與曝險（2026-12-16）：權益算進被動（結算的帳戶總值），曝險另外存，給之後的風險計算用
  if(typeof futOn=='function'&&futOn(S)){try{const F=futAt(S,sDate(c)||TODAY,futMk(S));if(F){if(num(c.f)==null)c.f=+(F.eq/1e4).toFixed(4);if(num(c.fx)==null)c.fx=+(F.ex/1e4).toFixed(4);c._fut=F}}catch(e){console.error(e)}}
@@ -394,8 +401,8 @@ function calc(){
    const lst=prev.map(s=>settle(S,s)).filter(Boolean).concat([r]),q=ruleNow(lst,ce,em2,lv2,aprE,r.ts,r.af),hits=topLoss(S.rules.filter(x=>q[x.k]&&q[x.k].hit)),sp_=slSplit(r),slc=slCalc(r.af,sp_.act,sp_.pas);
    extra+=`<div class=c style="grid-column:span 2;text-align:left"><small>📏 應對規則提醒（規則可在「🛡️ 風險」分頁修改）</small><div style="margin-top:3px;font-size:12.5px;line-height:1.6">${hits.length?hits.map(x=>`⚠️ <b>${RULES[x.k][0]}</b>（${q[x.k].v}）<br><span class=h>→ ${esc(x.a)||'（未填應對動作）'}${slAct(x.k,slc)?'<br>　'+slAct(x.k,slc):''}</span>`).join('<br>'):'<span class=ok>✅ 沒有觸發的規則</span>'}</div></div>`}
   if(twC)extra+=cd('perfP','被動／主動 vs '+bmC(S)+'（撥款以來）',P1(twC.rp)+' / '+P1(twC.ra)+' / '+(r.sbOk?P1(r.sb):'—')+(r.sbOk?`<br><small>${bmC(S)} 依${r.sbSrc}｜超額 ${P1(twC.rp-r.sb)} / ${P1(twC.ra-r.sb)}</small>`:'<br><small>填 0050 還原價後可比較</small>'))}
- const cE_=curEff()._cashEst;
- $('sres').innerHTML=r?(r.pa&&(r.pa.n||r.pa.dn||r.pa.rn)||cE_?`<div class="c" style="grid-column:span 2;text-align:left;background:var(--warnbg);border-color:var(--warnb)"><small>⚠️ 現金已自動調整（結算日 ${esc(sDate(S.cur))}）</small><div style="font-size:12.5px;line-height:1.6;margin-top:2px">${cE_?`你的現金是 ${esc(cE_.from)} 填的 ${cE_.raw.toFixed(2)} 萬，已用之後的買賣、配息推算到結算日；請照 App 今天的餘額更新。<br>`:''}${r.pa.n?`有 ${r.pa.n} 筆交易在結算日還沒交割（${[...new Set(pendList(S,sDate(S.cur)).L.filter(o=>!o.div).map(o=>asD(o.d)))].join('、')} 交割）：${r.pa.pay?'已扣除應付 '+R(r.pa.pay)+' 元':''}${r.pa.pay&&r.pa.rcv?'、':''}${r.pa.rcv?'已加回應收 '+R(r.pa.rcv)+' 元':''}。<br>`:''}${r.pa.dn?`有 ${r.pa.dn} 筆股利已除息、尚未發放：已加回應收股利 ${R(r.pa.dv)} 元。<br>`:''}${r.pa.rn?`有 ${r.pa.rn} 筆交易的手續費折讓還沒退回（每月退回）：已加回應收退款 ${R(r.pa.rb)} 元。<br>`:''}<span class=h>${tipI('追蹤帳戶現金請照 App 上的交割帳戶餘額填寫，不用自己加減還沒交割的錢。交割日是 T+2，跳過週末和證交所休市日。','交割帳戶餘額')}${cE_?'推算的':''}交割帳戶餘額 ${r.cRaw.toFixed(2)} 萬 → 結算用 ${r.c.toFixed(2)} 萬</span></div></div>`:'')+cd('alpha','⚔️ 借貸淨效益',abc([['比定投',sg(r.ao)],['比不投資',sg(r.af)],['定投收益',sg(r.af-r.ao)]],' 萬'),r.ao<0?'dn':'up')+(()=>{const t=xirrT(r);return cd('xirr',t.l,t.v+(t.ann?'<br><small>vs 信貸成本 '+aprE.toFixed(2)+'%</small>':'<br><small>撥款至今 '+Math.round(t.days||0)+' 天，滿 6 個月後顯示年化</small>'),t.ann?(r.x>=aprE?'ok':'bad'):'')})()+cd(null,'已繳期數 / 剩餘本金',r.n+' 期 / '+W2(r.rem)+' 萬')+cd(null,'累計成本(月付+開辦+淨入金+費用)',W2(r.ext0)+' 萬')+cd('real','真實淨資產 / 對撥款前',W2(r.real)+' / '+sg(r.d0)+' 萬',r.d0<0?'dn':'up')+cd('nle','沒借錢估計值',W2(r.nle)+' 萬'+(r.sbOk?'':'<br><small>未填 0050，以 0% 計</small>'))+extra+cd(null,'股息/利息 本期 / 累計（統計）',dCur.toFixed(2)+' / '+dsum.toFixed(2)+' 萬'):`<div class=h style="grid-column:span 2">${ce._miss&&ce._miss.length?'請在上方持股表填入以下各檔現價：'+ce._miss.map(c=>c+' '+nameOf(c)).join('、'):usePx(S)?'請選結算日期，填入追蹤帳戶現金與各檔現價。':'請選結算日期，並填入被動、主動市值與追蹤帳戶現金。'}</div>`;
+ const cE_=curEff()._cashEst;if($('cashROv'))$('cashROv').innerText=cashROt();
+ $('sres').innerHTML=r?(r.pa&&(r.pa.n||r.pa.dn||r.pa.rn)||cE_?`<div class="c" style="grid-column:span 2;text-align:left;background:var(--warnbg);border-color:var(--warnb)"><small>⚠️ 現金已自動調整（結算日 ${esc(sDate(S.cur))}）</small><div style="font-size:12.5px;line-height:1.6;margin-top:2px">${cE_?`${!cE_.L.old&&cE_.L.da!=cE_.L.dp?`你的現金是主動 ${esc(cE_.L.da)}、被動 ${esc(cE_.L.dp)} 填的`:`你的現金是 ${esc(cE_.from)} 填的 ${cE_.raw.toFixed(2)} 萬`}，已用之後的買賣、配息推算到結算日；請照 App 今天的餘額更新。<br>`:''}${r.pa.n?`有 ${r.pa.n} 筆交易在結算日還沒交割（${[...new Set(pendList(S,sDate(S.cur)).L.filter(o=>!o.div).map(o=>asD(o.d)))].join('、')} 交割）：${r.pa.pay?'已扣除應付 '+R(r.pa.pay)+' 元':''}${r.pa.pay&&r.pa.rcv?'、':''}${r.pa.rcv?'已加回應收 '+R(r.pa.rcv)+' 元':''}。<br>`:''}${r.pa.dn?`有 ${r.pa.dn} 筆股利已除息、尚未發放：已加回應收股利 ${R(r.pa.dv)} 元。<br>`:''}${r.pa.rn?`有 ${r.pa.rn} 筆交易的手續費折讓還沒退回（每月退回）：已加回應收退款 ${R(r.pa.rb)} 元。<br>`:''}<span class=h>${tipI('追蹤帳戶現金請照 App 上的交割帳戶餘額填寫，不用自己加減還沒交割的錢。交割日是 T+2，跳過週末和證交所休市日。','交割帳戶餘額')}${cE_?'推算的':''}交割帳戶餘額 ${r.cRaw.toFixed(2)} 萬 → 結算用 ${r.c.toFixed(2)} 萬</span></div></div>`:'')+cd('alpha','⚔️ 借貸淨效益',abc([['比定投',sg(r.ao)],['比不投資',sg(r.af)],['定投收益',sg(r.af-r.ao)]],' 萬'),r.ao<0?'dn':'up')+(()=>{const t=xirrT(r);return cd('xirr',t.l,t.v+(t.ann?'<br><small>vs 信貸成本 '+aprE.toFixed(2)+'%</small>':'<br><small>撥款至今 '+Math.round(t.days||0)+' 天，滿 6 個月後顯示年化</small>'),t.ann?(r.x>=aprE?'ok':'bad'):'')})()+cd(null,'已繳期數 / 剩餘本金',r.n+' 期 / '+W2(r.rem)+' 萬')+cd(null,'累計成本(月付+開辦+淨入金+費用)',W2(r.ext0)+' 萬')+cd('real','真實淨資產 / 對撥款前',W2(r.real)+' / '+sg(r.d0)+' 萬',r.d0<0?'dn':'up')+cd('nle','沒借錢估計值',W2(r.nle)+' 萬'+(r.sbOk?'':'<br><small>未填 0050，以 0% 計</small>'))+extra+cd(null,'股息/利息 本期 / 累計（統計）',dCur.toFixed(2)+' / '+dsum.toFixed(2)+' 萬'):`<div class=h style="grid-column:span 2">${ce._miss&&ce._miss.length?'請在上方持股表填入以下各檔現價：'+ce._miss.map(c=>c+' '+nameOf(c)).join('、'):usePx(S)?'請選結算日期，填入追蹤帳戶現金與各檔現價。':'請選結算日期，並填入被動、主動市值與追蹤帳戶現金。'}</div>`;
  const ln0=loanS(S,0);
  // 歷次結算表
  $('snaps').innerHTML=ss.map((o,k)=>{const s=o.s,r=settle(S,s),t=tw[k];return r?`<tr><td>${sDate(s)}${s.h?' 📑':''}</td><td>${(+s.p).toFixed(2)}</td><td>${(+s.a).toFixed(2)}</td><td>${s.c}</td><td>${num(s.d)!=null?(+s.d).toFixed(2):''}</td><td>${W2(r.rem)}</td><td>${W2(r.real)}</td><td class="${r.af<0?'dn':'up'}">${W2(r.af)}</td><td>${W2(r.ao)}</td><td>${isNaN(r.x)?'—':(Math.abs(r.x)<0.05?0:r.x).toFixed(1)+'%'}</td><td>${t?t.rp.toFixed(1)+'/'+t.ra.toFixed(1)+'/'+(r.sbOk?r.sb.toFixed(1):'—'):''}</td><td style="text-align:left">${esc(s.note)}</td><td><button onclick="ldSnap(${o.i})">載入</button><button onclick="delRow('snaps',${o.i})">✕</button></td></tr>`:''}).join('');
@@ -500,11 +507,13 @@ cvs.addEventListener('pointerdown',e=>{drag=true;try{cvs.setPointerCapture(e.poi
 cvs.addEventListener('pointermove',e=>{if(drag)setHi(e)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>cvs.addEventListener(n,()=>{drag=false}));
 window.snap=()=>{const ce=curEff(),r=settle(S,ce);if(!r){alert('請先選結算日期（撥款日以後），並填入被動、主動市值與追蹤帳戶現金');return}
- const first=!hasSettle(),c=clone(ce);delete c.h;delete c._mv;delete c._miss;delete c._fut;delete c.dtFix;if(c._cashEst){c.cEst=c._cashEst.from;delete c._cashEst}if(usePx(S)){if(num(S.cur.p)==null)c.p_auto=1;}
+ const first=!hasSettle(),c=clone(ce);delete c.h;delete c._mv;delete c._miss;delete c._fut;delete c.dtFix;delete c._cashEst;if(usePx(S)){if(num(S.cur.p)==null)c.p_auto=1;}
  const dk=sDate(S.cur),i=S.snaps.findIndex(s=>sDate(s)==dk);if(i>=0){if(!confirm(dk+' 已有結算，要覆蓋嗎？'))return;S.snaps[i]=c}else S.snaps.push(c);
  if(first)S.plan.d=TODAY;save();calc();toast('已儲存 '+dk+' 結算',0)};
-window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=clone(s.pxs);if(s.p_auto){s.p='';s.a=''}delete s.f;delete s.fx;delete s.p_auto;delete s.nleS;delete s.pxs;S.cur=Object.assign(clone(DEF.cur),s);build();upd();sNowOpen()};
-window.freshCur=()=>{S.cur=Object.assign(clone(DEF.cur),{dt:TODAY,m:TODAY.slice(0,7)});build();upd()};
+// 載入舊結算：兩格現金是那天的餘額，日期跟著改（之後從那天推算）；當時沒填的那格留空白。以前用推算現金存的，兩格先換成推算到那天的，合計維持存下來的數字
+function cashLoad(s){const C=cashSnap(s),d=sDate(s);if(C&&C.raw){const T=Object.assign({},S,{cur:{ca:s.ca,cp:s.cp},snaps:[],cashD:C.d,cashDa:C.d,cashDp:C.d});s.cp=+((cashAt(T,d).p-pendAt(S,d,'p').adj)/1e4).toFixed(4);s.ca=+(num(s.c)-s.cp).toFixed(4);delete s.xo}delete s.cr;delete s.cEst;S.cashD=S.cashDa=S.cashDp=d;delete S.cashE;delete S.cashW}
+window.ldSnap=i=>{const s=clone(S.snaps[i]);delete s.h;s.dtFix=1;if(s.pxs)S.px=clone(s.pxs);if(s.p_auto){s.p='';s.a=''}delete s.f;delete s.fx;delete s.p_auto;delete s.nleS;delete s.pxs;cashLoad(s);S.cur=Object.assign(clone(DEF.cur),s);build();upd();sNowOpen()};
+window.freshCur=()=>{S.cur=Object.assign(clone(DEF.cur),{dt:TODAY,m:TODAY.slice(0,7)});delete S.cashE;delete S.cashW;build();upd()};
 window.sNowOpen=()=>{const d=$('sNow');if(!d)return;d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),0)};
 // 打開信貸頁時停在哪個分頁：還沒結算過→試算（不停在空的結算紀錄）；結算過→上次看的分頁
 function defTab(){const v=ls('lct2');if(!hasSettle()&&(!v||v=='S'))return'F';return v||(hasSettle()?'S':'F')}
