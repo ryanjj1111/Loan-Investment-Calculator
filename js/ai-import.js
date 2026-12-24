@@ -197,12 +197,17 @@ const aiPlTxt=a=>(aiPl(a)||[]).map((p,j)=>`${j+1}. ${p.t}${p.chk?'（檢查：'+
 // ---------- 畫面
 let AIP=null,AIR=null,AIX='';
 // 🤖 AI 討論面板：📋 問 AI（ai-ask.js）｜📥 貼上回覆；記住上次用哪個分頁
-let AITAB=null;
-window.aiOpen=o=>{o=o||{};if(AITAB==null)AITAB=ls('lcaitab')||'paste';if(o.q){AITAB='ask';if(typeof aaInit=='function')aaInit(o)}else if(o.tab)AITAB=o.tab;else if(AITAB=='ask'&&typeof aaInit=='function')aaInit({});
+let AITAB=null,AIMK='tw';   // AIMK：「問 AI」現在是台股還是美股（四頁共用同一個視窗，2026-12-24）
+const aiUs=()=>typeof avOn=='function'&&avOn()&&typeof usAskHtml=='function';
+// 沒指定市場、問題、分頁時（底部按鈕）：在美股那一頁打開就先停在美股的問 AI
+window.aiOpen=o=>{o=o||{};const us=aiUs()&&(o.mk=='us'||!o.mk&&!o.q&&!o.tab&&!o.th&&AV=='us');AIMK=us?'us':'tw';if(us&&!o.tab)o=Object.assign({},o,{tab:'ask'});if(AITAB==null)AITAB=ls('lcaitab')||'paste';if(o.q){AITAB='ask';if(typeof aaInit=='function')aaInit(o)}else if(o.tab)AITAB=o.tab;else if(AITAB=='ask'&&typeof aaInit=='function')aaInit({});
  asOvOpen(aiHtml());aiSide();if(AITAB=='ask'&&typeof aaRender=='function')aaRender()};
-window.aiTab=t=>{AITAB=t;ls('lcaitab',t);$('aiAsk').style.display=t=='ask'?'':'none';$('aiPaste').style.display=t=='paste'?'':'none';document.querySelectorAll('.aitabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='ask'&&typeof aaRender=='function'){if(!$('aiAsk').innerHTML&&typeof aaInit=='function')aaInit({});aaRender()}};
+window.aiTab=t=>{AITAB=t;ls('lcaitab',t);$('aiAsk').style.display=$('aiMkS').style.display=t=='ask'?'':'none';$('aiPaste').style.display=t=='paste'?'':'none';document.querySelectorAll('.aitabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='ask'&&typeof aaRender=='function'){if(!$('aiAsk').innerHTML&&typeof aaInit=='function')aaInit({});aaRender()}};
+const aiMkHtml=()=>aiUs()?`<div class="seg sm" style="margin:6px 0">${[['tw','台股'],['us','美股']].map(([k,l])=>`<button class="${AIMK==k?'on':''}" onclick="aiMkt('${k}')">${l}</button>`).join('')}</div>`:'';
+window.aiMkt=k=>{AIMK=k;$('aiMkS').innerHTML=aiMkHtml();if(k=='tw'&&typeof aaInit=='function')aaInit({});aaRender()};
 function aiHtml(){return`<div class=ovh><button onclick="asClose()">✕</button><b>🤖 AI 討論</b></div>
  <div class=aitabs><button data-t=ask class="${AITAB=='ask'?'on':''}" onclick="aiTab('ask')">📋 問 AI</button><button data-t=paste class="${AITAB=='paste'?'on':''}" onclick="aiTab('paste')">📥 貼上回覆</button></div>
+ <div id=aiMkS style="${AITAB=='ask'?'':'display:none'}">${aiMkHtml()}</div>
  <div id=aiAsk style="${AITAB=='ask'?'':'display:none'}"></div>
  <div id=aiPaste style="${AITAB=='paste'?'':'display:none'}">
  <div class=asbtn style="margin:4px 0 6px"><label class=filebtn>📂 選擇檔案（.txt／.json）<input type=file accept=".txt,.json,.md,text/plain,application/json" onchange="aiFile(this)" style="display:none"></label><span class=h>AI 有整理好檔案就用這個；沒有就把整段回覆貼到下面（工具會自己找出 JSON）。</span></div>

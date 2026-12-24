@@ -213,7 +213,7 @@ window.asTradeOpen=o=>{o=o||{};if(typeof qtReset=='function')qtReset();if(o.i!=n
 const asAtIn=(f,t,ph,x)=>`<input ${t?'type='+t:''} ${t=='number'?'step=any':''} data-at="${f}" value="${esc(AT[f]??'')}" placeholder="${esc(ph||'')}" ${x||''}>`;
 const asSeg=(f,opts)=>`<div class="seg sm">${opts.map(([k,l])=>`<button class="${AT[f]==k?'on':''}" onclick="asAtSet('${f}','${k}',1)">${l}</button>`).join('')}</div>`;
 function asTradeHtml(){const a=AT;return`<div class=ovh><button onclick="asBack()">✕</button><b>${a.i!=null?'修改交易':'記一筆交易'}</b></div>
- ${a.i==null&&typeof qtBox=='function'?qtBox('tw'):''}
+ ${a.i==null&&typeof qtBox=='function'?qtBox('tw')+qtSw('tw'):''}
  ${asSeg('k',[['buy','買進'],['sell','賣出'],['div','配息']])}
  <div class=g><label>${a.k=='div'?'除息日':'日期'}${asAtIn('dt','date')}</label><label>代號${asAtIn('c','','例如 2330','autocomplete=off')}<span class=h id=atNm>${asNmHtml()}</span></label></div>
  <div class=chips id=atSug></div>

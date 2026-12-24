@@ -269,16 +269,22 @@ function qtOne(r) {
   QT.msg = `<div class=ok>✓ 已帶入，核對後按「${r.mk == 'us' ? '記下' : '儲存'}」${nd.length ? '；<span class=wn>還沒寫' + nd.join('、') + '</span>' : ''}</div>` + qtNotes(r); if (r.mk == 'us') qtToUs(r); else qtToTw(r);
 }
 function qtToTw(r) {
-  const txt = QT.txt, msg = QT.msg; asTradeOpen({ k: r.k, dt: r.dt, c: r.c, ac: r.ac }); Object.assign(AT, { q: r.q != null ? String(r.q) : '', px: r.px != null ? String(r.px) : '', rs: r.rs || '' }); if (r.k == 'div') AT.dps = r.px != null ? String(r.px) : '', AT.q = '', AT.px = '';
-  QT.txt = txt; QT.msg = msg; $('asOvB').innerHTML = asTradeHtml(); asTh(); asPrev(); qtSize();
+  const txt = QT.txt, msg = QT.msg, sw = QT.sw; asTradeOpen({ k: r.k, dt: r.dt, c: r.c, ac: r.ac }); Object.assign(AT, { q: r.q != null ? String(r.q) : '', px: r.px != null ? String(r.px) : '', rs: r.rs || '' }); if (r.k == 'div') AT.dps = r.px != null ? String(r.px) : '', AT.q = '', AT.px = '';
+  QT.txt = txt; QT.msg = msg; QT.sw = sw; qtForm('tw');
 }
 function qtToUs(r) {
-  const txt = QT.txt, msg = QT.msg; usTx({ k: r.k == 'buy' ? 'b' : 's', n: r.c, acct: r.acct }); Object.assign(USX, { d: r.dt, q: r.q != null ? String(r.q) : '', px: r.px != null ? String(r.px) : '', fee: r.fee != null ? String(r.fee) : '' });
-  QT.txt = txt; QT.msg = msg + (r.acAsk ? `<div class=wn>⚠️ 帳戶先選「${esc(usAcN(USX.acct))}」，不對請改</div>` : ''); $('asOvB').innerHTML = usTxHtml(); usTxPv(); qtSize();
+  const txt = QT.txt, msg = QT.msg, sw = QT.sw; usTx({ k: r.k == 'buy' ? 'b' : 's', n: r.c, acct: r.acct }); Object.assign(USX, { d: r.dt, q: r.q != null ? String(r.q) : '', px: r.px != null ? String(r.px) : '', fee: r.fee != null ? String(r.fee) : '' });
+  QT.txt = txt; QT.sw = sw; QT.msg = msg + (r.acAsk ? `<div class=wn>⚠️ 帳戶先選「${esc(usAcN(USX.acct))}」，不對請改</div>` : ''); qtForm('us');
 }
 const qtSize = () => { const e = $('qtT'); if (e && e.value.includes('\n')) qtIn(e) };
 // 從「＋記交易」「記買賣」重新打開時清掉上一次打的字
-const qtReset = () => { QT.txt = ''; QT.msg = ''; QT.rows = null; QT.list = 0 };
+const qtReset = () => { QT.txt = ''; QT.msg = ''; QT.rows = null; QT.list = 0; QT.sw = 0 };
+// 底部「＋記交易」（四頁共用，2026-12-24）：在哪一頁打開就先停在哪個市場，表單上面可以切；一句話不用切，會自己分辨
+const qtUsOk = () => typeof usOn == 'function' && usOn(S) && S.us.accts.length > 0;
+const qtSw = cur => QT.sw && qtUsOk() ? `<div class="seg sm" style="margin-bottom:6px">${[['tw', '台股'], ['us', '美股']].map(([k, l]) => `<button class="${k == cur ? 'on' : ''}" onclick="${k == cur ? '' : `asMkt('${k}')`}">${l}</button>`).join('')}</div>` : '';
+const qtForm = mk => { $('asOvB').innerHTML = mk == 'us' ? usTxHtml() : asTradeHtml(); if (mk == 'us') usTxPv(); else { asTh(); asPrev() } qtSize() };
+window.asMkt = mk => { const t = QT.txt; if (mk == 'us') usTx({ k: 'b' }); else asTradeOpen(); QT.txt = t; QT.sw = 1; qtForm(mk) };
+window.asNew = () => { QT.txt = ''; asMkt(typeof AV != 'undefined' && AV == 'us' && qtUsOk() ? 'us' : 'tw') };
 
 // 好幾筆：預覽
 const qtCash = r => r.cash ?? usTxCash(r.acct, r.k == 'buy' ? 'b' : 's');
@@ -312,7 +318,7 @@ window.qtSet = (i, k, v) => {
   if (k == 'dt') r.dt = v; else r[k] = v === '' ? null : +v; delete r.alt; if (r.mk == 'tw' && r.q != null && !Number.isInteger(r.q)) r.err.push('台股股數要是整數'); if (r.q != null && !(r.q > 0)) r.err.push('股數要大於 0'); if (r.px != null && !(r.px > 0)) r.err.push('成交價要大於 0'); if (!r.dt) r.err.push('日期要填'); if (r.dt > TODAY) r.err.push('日期不能是未來');
   r.info = r.info.filter(s => !/日期|開盤|券商的金額/.test(s)); qtFit(r); qtList();
 };
-window.qtRetype = () => { const t = QT.txt, us = QT.rows.every(r => r.mk == 'us'); QT.list = 0; if (us) usTx({ k: 'b' }); else asTradeOpen(); QT.txt = t; QT.msg = ''; $('asOvB').innerHTML = us ? usTxHtml() : asTradeHtml(); if (us) usTxPv(); else { asTh(); asPrev() } qtSize() };
+window.qtRetype = () => asMkt(QT.rows.every(r => r.mk == 'us') ? 'us' : 'tw');
 window.qtSave = async () => {
   const L = qtSel(); if (!L.length || QT.busy) return; QT.busy = 1; try { if (typeof rpSave == 'function') await rpSave(`一次記 ${L.length} 筆交易前`) } catch (e) { }
   let n = 0, tw = 0, us = 0; for (const r of L) {
