@@ -289,7 +289,7 @@ window.asNew = () => { QT.txt = ''; asMkt(typeof AV != 'undefined' && AV == 'us'
 // 好幾筆：預覽
 const qtCash = r => r.cash ?? usTxCash(r.acct, r.k == 'buy' ? 'b' : 's');
 const qtOk = r => !r.err.length && !r.need.length;
-function qtTwA(r) { return { i: null, k: r.k, dt: r.dt, c: r.c, ac: r.ac, q: String(r.q), px: String(r.px), dps: '', pdt: '', rs: r.rs || '', note: '', sid: '', why: '', stop: '', fol: r.fol || '1', met: [] } }
+function qtTwA(r) { return { i: null, k: r.k, dt: r.dt, c: r.c, ac: r.ac, q: String(r.q), px: String(r.px), dps: '', pdt: '', rs: r.rs || '', note: String(r.note || '').trim(), sid: '', why: '', stop: '', fol: r.fol || '1', met: [] } }
 function qtList() {
   QT.list = 1; const rows = QT.rows;
   const card = (r, i) => {
@@ -302,6 +302,7 @@ function qtList() {
         + (r.k == 'sell' && T ? `<div class=chips>依據：${AS_RS.sell.map(([k, l]) => `<button class="${r.rs == k ? 'on' : ''}" onclick="qtPick(${i},'rs','${k}')">${l}</button>`).join('')}</div><div class=chips>有沒有照規則做：<button class="${(r.fol || '1') == '1' ? 'on' : ''}" onclick="qtPick(${i},'fol','1')">是</button><button class="${r.fol == '0' ? 'on' : ''}" onclick="qtPick(${i},'fol','0')">否</button></div>${rule}` : '');
     }
     if (ok && r.mk == 'us') { const amt = r.q * r.px, f = r.fee || 0; more = `<div class=h>${r.k == 'buy' ? '總花費' : '實拿'} US$${(r.k == 'buy' ? amt + f : amt - f).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${f ? `（手續費 ${f}）` : ''}</div>` + (S.us.accts.length > 1 ? `<div class=chips>帳戶：${(r.k == 'sell' ? qtHeld('us', r.c) : S.us.accts).map(a => `<button class="${a.id == r.acct ? 'on' : ''}" onclick="qtPick(${i},'acct','${esc(a.id)}')">${esc(a.name || a.id)}</button>`).join('')}</div>` : '') + `<label class=ck style="margin:4px 0"><input type=checkbox ${qtCash(r) ? 'checked' : ''} onchange="qtPick(${i},'cash',this.checked?1:0)"> ${r.k == 'buy' ? '錢從這個帳戶的美元現金扣' : '賣得的錢加進這個帳戶的美元現金'}</label>` }
+    if (ok && !r.done && r.k != 'div' && (r.mk == 'us' || r.ac == 'a')) more += `<label class=h>為什麼${r.k == 'buy' ? '買' : '賣'}（一句話，選填）<input value="${esc(r.note || '')}" maxlength=200 onchange="QT.rows[${i}].note=this.value"></label>`;
     const f = (k, l, t) => `<label>${l}<input type=${t} ${t == 'number' ? 'step=any inputmode=decimal' : ''} value="${esc(r[k] ?? '')}" onchange="qtSet(${i},'${k}',this.value)"></label>`;
     return `<div class="aii ${r.done ? 'aid' : ok ? '' : 'aie'}" style="cursor:default"><input type=checkbox ${r.on && ok && !r.done ? 'checked' : ''} ${ok && !r.done ? '' : 'disabled'} onchange="QT.rows[${i}].on=this.checked?1:0;qtSum()"><div style="flex:1;min-width:0"><b>${r.done ? '✓ ' : ''}${{ buy: '買進', sell: '賣出', div: '配息' }[r.k] || '？'} ${esc(r.c ? qtName(r) : '？')}</b> ${r.q != null ? qtN(r.q) + ' 股' : ''}${r.px != null ? ' @' + (r.mk == 'us' ? 'US$' : '') + qtN(r.px) : ''} <span class=h>${esc(qtMD(r.dt))}${r.mk == 'us' ? ' 美東' : ''}</span>
       ${r.done ? '' : `${qtAsk(r, i)}${more}${qtNotes(r)}${r.ed || r.need.includes('q') || r.need.includes('px') ? `<div class=qte>${f('q', '股數', 'number')}${f('px', '成交價', 'number')}${f('dt', '日期', 'date')}${r.mk == 'us' ? f('fee', '手續費', 'number') : ''}</div>` : `<button class=lk onclick="QT.rows[${i}].ed=1;qtList()">✎ 改股數、價格、日期</button>`}`}</div></div>`;
@@ -322,7 +323,7 @@ window.qtRetype = () => asMkt(QT.rows.every(r => r.mk == 'us') ? 'us' : 'tw');
 window.qtSave = async () => {
   const L = qtSel(); if (!L.length || QT.busy) return; QT.busy = 1; try { if (typeof rpSave == 'function') await rpSave(`一次記 ${L.length} 筆交易前`) } catch (e) { }
   let n = 0, tw = 0, us = 0; for (const r of L) {
-    let o; try { if (r.mk == 'us') o = usTxDo({ k: r.k == 'buy' ? 'b' : 's', n: r.c, acct: r.acct, d: r.dt, q: String(r.q), px: String(r.px), fee: r.fee != null ? String(r.fee) : '', cost: '', cash: qtCash(r) }); else { const a = qtTwA(r); if (r.rule && a.fol == '1') a.rule = r.rule; o = asTradeDo(a) } } catch (e) { o = { err: String(e.message || e) } }
+    let o; try { if (r.mk == 'us') o = usTxDo({ k: r.k == 'buy' ? 'b' : 's', n: r.c, acct: r.acct, d: r.dt, q: String(r.q), px: String(r.px), fee: r.fee != null ? String(r.fee) : '', cost: '', cash: qtCash(r), why: r.note }); else { const a = qtTwA(r); if (r.rule && a.fol == '1') a.rule = r.rule; o = asTradeDo(a) } } catch (e) { o = { err: String(e.message || e) } }
     if (o.err) r.fail = o.err; else { r.done = 1; delete r.fail; n++; if (r.mk == 'us') us++; else tw++ }
   }
   QT.busy = 0; if (us) { usHistSync() } if (tw) asTradeDone(); if (us) save();
@@ -334,7 +335,7 @@ window.qtSave = async () => {
 const qtIsUs = o => !!o && (/^US/i.test(String(o.market || '')) || /^[A-Z]{1,5}(?:[.\-][A-Z])?$/.test(cU(o.code || '')) && !STK[cU(o.code)]);
 window.qtFromAi = L => {
   if (!Array.isArray(L)) L = (typeof AIP != 'undefined' && AIP && AIP.usTr) || []; if (!L.length) return; const env = qtEnv();
-  QT = { txt: '', msg: '', list: 1, src: 'AI 回覆裡的美股交易。核對每一筆，勾選的才會記下。', rows: L.map(o => { const k = AI_SIDE[String(o.side || '').trim()], r = { src: String(o.account || o.acct || ''), mk: 'us', c: cU(o.code || '').replace('-', '.'), k: k == 'buy' || k == 'sell' ? k : null, q: aiNum(o.qty), px: aiNum(o.price), fee: aiNum(o.fee), rs: '', ac: '', dt: '', err: [], warn: [], info: [] }; qtDay(r, env, aiDate(o.date), ''); if (k == 'div' || k == 'sdiv') r.err.push('股利請用「💵 記現金」'); return qtFit(r) }) };
+  QT = { txt: '', msg: '', list: 1, src: 'AI 回覆裡的美股交易。核對每一筆，勾選的才會記下。', rows: L.map(o => { const k = AI_SIDE[String(o.side || '').trim()], r = { src: String(o.account || o.acct || ''), mk: 'us', c: cU(o.code || '').replace('-', '.'), k: k == 'buy' || k == 'sell' ? k : null, q: aiNum(o.qty), px: aiNum(o.price), fee: aiNum(o.fee), note: String(o.note || '').trim(), rs: '', ac: '', dt: '', err: [], warn: [], info: [] }; qtDay(r, env, aiDate(o.date), ''); if (k == 'div' || k == 'sdiv') r.err.push('股利請用「💵 記現金」'); return qtFit(r) }) };
   qtList();
 };
 // 整段回覆只有美股交易時，直接帶過來（ai-import.js 的 aiRun 開頭呼叫）
