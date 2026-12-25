@@ -163,7 +163,23 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
   if(!c)it.err.push(`manual 第 ${i+1} 筆缺代號`);if(!cond)it.err.push(`manual 第 ${i+1} 筆缺 cond（條件原文）`);const src=(Array.isArray(o.src)?o.src:o.src?[o.src]:[]).map(z=>typeof z=='string'?z:[z.name,z.date,z.url].filter(Boolean).join('，')).filter(Boolean);if(!src.length)it.warn.push('沒有附來源');
   it.h={t:cond,ok:o.ok===true||o.ok==='true'?true:o.ok===false||o.ok==='false'?false:null,why:String(o.why||'').trim(),src,d:TODAY,ai:P.meta.ai||''}});
  if((P.meta.q=='eval'||P.meta.q=='co')&&typeof evImpPre=='function')evImpPre(P);aiFlag(P);return P}
-// 每一項標影響等級；🎯 有疑點的預設不勾（沒有來源或日期、超過 45 天、和同年度現有預估差 > 15%、AI 替你勾要自己判斷的條件、停損往下調、出場訊號討論裡的策略修改）
+// 前瞻資料的 EPS 預估有沒有疑點（2026-12-25）：
+//   同一來源、同一年度已經有較新的一筆 → 是「3 個月前」的比較基準，本來就舊，不算過期、不比差距，只列出前後變化
+//   超過 45 天，但 App 已有同一來源、同一天的其他年度 → 同一份報告補年度，不算過期
+//   差距 > 15% 只和同一來源的上一筆比；同一來源沒有上一筆時，和現有預估的差距只當參考，不影響勾選
+function aiFlagEps(it,w){const adj=L=>typeof ckEpsAdj=='function'?ckEpsAdj(it.c,L):L,sk=s=>typeof epsSrcK=='function'?epsSrcK(s):String(s||''),lbS=s=>typeof epsSrcL=='function'?epsSrcL(s):s,md=d=>d.slice(5).replace('-','/');
+ const old=adj((((S.outlook||{})[it.c]||{}).eps||[]).filter(z=>z&&z.d&&isFinite(+z.v))),nw=adj(it.eps||[]),o=typeof ckOut=='function'?ckOut(it.c):null,pct=(a,b)=>{const x=(a/b-1)*100;return(x>0?'+':'')+x.toFixed(0)+'%'},base=[],same=[],ref=[];
+ (it.eps||[]).forEach((e,i)=>{const lb=`${e.y} 年 ${e.v}`,v=+nw[i].v,k=sk(e.src),no=aiNoSrc(e.src);if(no)w.push(lb+' 沒有寫明機構');
+  const by=(L,f)=>L.filter(z=>sk(z.src)==k&&f(z)).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0),nx=no?null:by(old.concat(nw),z=>+z.y==+e.y&&z.d>e.d&&z.d<=TODAY).pop();
+  if(nx){base.push(`${lb} → ${f2(+nx.v)}（${lbS(e.src)}，${md(e.d)} → ${md(nx.d)}，${pct(+nx.v,v)}）`);return}
+  if(dDays(e.d,TODAY)>45){if(!no&&by(old,z=>z.d==e.d).length)same.push(`${lb}（${lbS(e.src)}，${md(e.d)}）`);else w.push(lb+` 是 ${e.d} 的（超過 45 天）`)}
+  const pv=no?null:by(old,z=>+z.y==+e.y&&z.d<=e.d).pop(),cur=o?o.lat(e.y):null;
+  if(pv){if(+pv.v&&Math.abs(v/+pv.v-1)>0.15)w.push(`${lb} 和同一來源上一筆 ${f2(+pv.v)}（${md(pv.d)}）差 ${pct(v,+pv.v)}`)}
+  else if(cur&&Math.abs(v/cur-1)>0.15){const t=`${lb} 和現有預估 ${f2(cur)} 差 ${pct(v,cur)}`;if(no)w.push(t);else ref.push(`${t}（${lbS(e.src)}）`)}});
+ if(base.length)it.info.push(`比較基準（同一來源有較新的一筆，不算過期）：${base.join('；')}`);
+ if(same.length)it.info.push(`App 已有同一份報告的其他年度，不算過期：${same.join('、')}`);
+ if(ref.length)it.info.push(`和現有預估差超過 15%，但來源不同，只供參考：${ref.join('、')}`)}
+// 每一項標影響等級；🎯 有疑點的預設不勾（沒有來源或日期、超過 45 天、和同一來源上一筆預估差 > 15%、AI 替你勾要自己判斷的條件、停損往下調、出場訊號討論裡的策略修改）
 function aiFlag(P){const sus=(it,why)=>{if(!why.length)return;it.sus=why;if(it.on){it.on=0;it.warn.push('🎯 有疑點，預設不勾：'+why.join('、'))}};
  for(const it of P.th)if(it.conv)sus(it,['同一檔已有其他策略的論點']);
  for(const it of P.tr)it.tg=1;
@@ -171,8 +187,7 @@ function aiFlag(P){const sus=(it,why)=>{if(!why.length)return;it.sus=why;if(it.o
  for(const it of P.up){const D=it.diff||[];it.tg=D.some(d=>d.f=='stop')?1:D.some(d=>d.f=='tgtPx')?2:3;const s=D.find(d=>d.f=='stop');if(s&&num(s.old)!=null&&num(s.nw)!=null&&+s.nw<+s.old)sus(it,[`停損價往下調（放寬）${s.old} → ${s.nw}`])}
  for(const it of P.ev)it.tg=it.e&&/除息|除權/.test(it.e.type)?1:2;for(const it of P.wl)it.tg=3;
  for(const it of P.ol){it.tg=1;if(it.err.length)continue;const w=[];
-  for(const e of it.eps||[]){const lb=`${e.y} 年 ${e.v}`;if(aiNoSrc(e.src))w.push(lb+' 沒有寫明機構');if(e.noD)w.push(lb+' 沒有日期');else if(dDays(e.d,TODAY)>45)w.push(lb+` 是 ${e.d} 的（超過 45 天）`);
-   const o=typeof ckOut=='function'?ckOut(it.c):null,cur=o?o.lat(e.y):null;if(cur&&Math.abs(e.v/cur-1)>0.15)w.push(`${lb} 和現有預估 ${f2(cur)} 差 ${((e.v/cur-1)*100).toFixed(0)}%`)}
+  aiFlagEps(it,w);
   if(it.guide){if(!(it.o.guide&&aiDate(it.o.guide.date)))w.push('法說指引沒有日期');if(aiNoSrc(it.guide.src))w.push('法說指引沒有來源')}
   sus(it,w)}
  for(const it of P.tm){it.tg=1;if(!it.err.length&&aiNoSrc(it.t.src))sus(it,['主題狀態沒有來源'])}
