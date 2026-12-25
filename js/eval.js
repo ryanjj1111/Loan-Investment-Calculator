@@ -2,13 +2,14 @@
 // App 先給結論：策略矩陣（只列【選什麼】沒有 ❌ 的策略，依證據等級排序）→ 選一個策略的完整檢核與第 1 批買進試算 → 結論（⛔／⏳／✅）。
 // 三種開法：從股票（輸入代號，最多 3 檔、同一個策略）、從策略（全市場今天【選什麼】沒有 ❌、【何時買】成立的股票）、
 // 📰 週報候選（2026-12-02，wk-cand.js：財報情報週報的全部候選，每檔標符合或最接近的策略）。
+// 從股票有兩種看法（EV.view）：先看公司（不套策略，company.js；直接輸入代號時的預設）、用策略檢核（帶策略進來時的預設）。
 // 不建論點、不記交易；問 AI、建立規劃中論點在 PR 乙。
 const EV_GR=[['pre','有初步證據'],['neu','中性'],['few','樣本太少'],['none','沒有回測']];
 // 按鈕上的策略名稱：括號裡的補充說明省略
 const evNm=st=>String(st.name||'').replace(/\s*[（(].*$/,'').trim()||st.id,evGrS=sid=>evGr(sid)?evGrN(sid):'';
 const evGr=sid=>(S.stEvid||{})[sid]||'',evGrN=sid=>(EV_GR.find(x=>x[0]==evGr(sid))||[0,'證據未標'])[1],evRank=sid=>{const i=EV_GR.findIndex(x=>x[0]==evGr(sid));return i<0?8:i};
 const EV_TECH=/電子|半導體|光電|電腦|通信|資訊服務|數位雲端/;
-let EV={mode:'stock',codes:[],sid:'',all:0,tech:1,scan:null,scanSid:''};
+let EV={mode:'stock',view:'co',codes:[],sid:'',all:0,tech:1,scan:null,scanSid:''};
 // 條件狀態：1 符合、0 不符合、-1 缺資料（可以補）、-2 要自己判斷、-3 等資料累積
 const evOne=i=>i.r?(i.r.v===true?1:i.r.v===false?0:typeof ckFixable=='function'&&ckFixable(i.r)?-1:-3):-2;
 // 一檔 × 一個策略
@@ -53,27 +54,32 @@ window.evSug=v=>{const el=$('evSug');if(!el)return;v=String(v||'').trim();const 
 window.evAdd=c=>{c=cU(c);if(!EV.codes.includes(c)&&EV.codes.length<3)EV.codes.push(c);evRender()};
 window.evDel=c=>{EV.codes=EV.codes.filter(x=>x!=c);evRender()};
 window.evSet=(k,v)=>{EV[k]=v;if(k=='mode'||k=='tech')EV.scan=null;evRender()};
-window.evOpen=o=>{o=o||{};EV=Object.assign({},EV,{src0:o.src0||'stock',codes:(o.codes||[]).map(cU).slice(0,3),sid:o.sid||EV.sid||'',mode:o.mode||(o.codes&&o.codes.length?'stock':EV.mode),scan:null});evRender()};
+window.evOpen=o=>{o=o||{};EV=Object.assign({},EV,{src0:o.src0||'stock',codes:(o.codes||[]).map(cU).slice(0,3),sid:stStrat(S,o.sid)?o.sid:EV.sid||'',view:o.view||(stStrat(S,o.sid)?'st':o.codes&&o.codes.length?'co':EV.view),mode:o.mode||(o.codes&&o.codes.length?'stock':EV.mode),scan:null});evRender()};
 window.evRunScan=()=>{const st=stStrat(S,EV.sid);if(!st)return;$('evScan').innerHTML='<div class=h>計算中…</div>';setTimeout(()=>{EV.scan=evScan(st);EV.scanSid=st.id;evRender()},30)};
 // 一檔的完整檢核卡
 function evCard(c,st){const r=evCheck(c,st),b=evBuy(c,st),ic={ok:'✅',wait:'⏳',bad:'⛔'}[r.v],T0=asThesisOf(S,c);
  const grp=r.G.map(g=>`<div class=sub>【${esc(g.sec)}】${g.need=='none'?'（任一項成立就不買）':''}</div>${g.L.map((i,k)=>`<div class=ckl>${/依序/.test(g.rule||'')&&k>0?'<span class=h>':''}${evIc(g.need=='none'?(i.s==1?0:i.s==0?1:i.s):i.s)} ${typeof ckT=='function'?ckT(i.t):esc(i.t)}${i.r&&(i.r.why||i.r.miss)?`<div class=h>${esc(i.r.why||'')}${i.r.miss?' '+esc(i.r.miss):''}</div>`:''}${/依序/.test(g.rule||'')&&k>0?'</span>':''}</div>`).join('')}`).join('');
  const by=b?`<div class=sub>第 1 批買進試算（收盤確認、隔天開盤執行）</div>${b.block?`<div class=bad>⛔ ${esc(b.block)}</div>`:''}${b.warn?`<div class=wn>⚠️ ${esc(b.warn)}</div>`:''}${b.rwarn?`<div class=wn>⚠️ ${esc(b.rwarn)}</div>`:''}<div class=tmr>參考價 ${f2(b.px)}｜停損 ${b.stop!=null?f2(b.stop)+'（'+esc(b.stopT||'')+'）':'—'}｜${b.q?`第 1 批 <b>${b.q.toLocaleString()} 股</b>（約 ${W2(b.q*b.px)} 萬；受限於${esc(b.by)}${b.batches>1?`；${b.batches} 批全部約 ${b.qAll.toLocaleString()} 股`:''}）`:'算不出建議股數'}</div>${b.q?`<div class=tmr>買進後占主動 ${b.pct0.toFixed(1)}% → ${b.pct1.toFixed(1)}%（上限 ${b.cap}%）${b.g?`；主題「${esc(b.g)}」${b.g0.toFixed(1)}% → ${b.g1.toFixed(1)}%（上限 ${b.gc}%）`:''}${b.dH!=null?`；壓力虧損 +${W2(b.dH)} 萬（剩下 ${b.room!=null?W2(b.room):'—'} 萬）`:''}</div>`:''}`:'<div class=h>沒有現價，算不出買進試算</div>';
  const go=r.v=='ok'&&b&&b.q>0&&!b.block&&!T0?`<button class=pri onclick="asClose();asTradeOpen({k:'buy',c:'${c}',ac:'a',sid:'${st.id}',q:${b.q}})">＋記交易（第 1 批 ${b.q.toLocaleString()} 股）</button>`:'';
- return`<div class=asth><b>${esc(c)} ${esc(nameOf(c))}</b> <button class=lk onclick="grpAsk('${c}')" title="所屬主題：族群上限、主題占比用">🏷 ${esc(stGrpOf(S,c)[0])}</button> ${T0?`<span class="thc on">已有 ${esc(T0.id)}（${esc(T0.sid||'')}）</span>`:''}${(CK&&CK.s&&CK.s[c])?'':' <span class=wn>不在檢核資料裡：條件都是「資料不足」，不能當成通過</span>'}
+ return`<div class="asth evc"><b>${esc(c)} ${esc(nameOf(c))}</b> <button class=lk onclick="grpAsk('${c}')" title="所屬主題：族群上限、主題占比用">🏷 ${esc(stGrpOf(S,c)[0])}</button> ${T0?`<span class="thc on">已有 ${esc(T0.id)}（${esc(stSidN(T0))}）</span>`:''}${(CK&&CK.s&&CK.s[c])?'':' <span class=wn>不在檢核資料裡：條件都是「資料不足」，不能當成通過</span>'}
   <div class="${r.v=='ok'?'ok':r.v=='bad'?'wn':'h'}" style="margin:4px 0"><b>${ic} ${r.v=='ok'?'可以買':r.v=='bad'?'現在不買':'只差資料'}</b>：${esc(r.why)}</div>
-  ${by}<details><summary>完整條件（${esc(st.id)}）</summary>${grp}</details><div class=asbtn>${go}<button onclick="evAsk('${c}')">🤖 ${EV_ASK[r.v]}</button>${typeof wlBtn=='function'?wlBtn(c,st.id):''}</div>${r.v!='ok'?`<div class=h>策略還在測試；判斷不是 ✅ 也可以問 AI。AI 回覆後建立的論點會標「規則外觀察」，績效另外算。</div>`:''}<div id="evAi_${c}"></div></div>`}
-function evRender(){const L=evOn(),c0=EV.codes[0];let h=`<div class=ovh><button onclick="asClose()">✕</button><div><b>🔍 評估</b></div></div>
- <div class=h>App 先用策略規則判斷；判斷不了的再問 AI。不建論點、不記交易。${evUsOn()?'美股沒有策略規則，選了會整理成問題給 AI。':''}</div>
- <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button><button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button>${typeof wkHtml=='function'&&typeof prvOn=='function'&&prvOn()?`<button class="${EV.mode=='wk'?'pri':''}" onclick="evSet('mode','wk')">📰 週報候選</button>`:''}</div>`;
- if(!evOn().length){asOvOpen(h+stEmptyHtml());return}
+  ${by}<details><summary>完整條件（${esc(st.id)}）</summary>${grp}</details><div class=asbtn>${go}<button onclick="evAsk('${c}')">🤖 ${EV_ASK[r.v]}</button>${typeof wlBtn=='function'?wlBtn(c,st.id):''}</div>${r.v!='ok'?`<div class=h>策略還在測試。想先寫成規劃：按「👀 加入觀察」，再從觀察名單「📋 轉成規劃中」；判斷不是 ✅ 的會標「規則外觀察」，績效另外算。想了解公司本身，切到「先看公司」。</div>`:''}<div id="evAi_${c}"></div></div>`}
+// 關掉策略頁的人：只留「先看公司」
+const evNS=()=>typeof asNS=='function'&&asNS();
+function evRender(){const L=evOn(),c0=EV.codes[0];if(evNS()){EV.view='co';if(EV.mode=='strat')EV.mode='stock'}let h=`<div class=ovh><button onclick="asClose()">✕</button><div><b>🔍 評估</b></div></div>
+ <div class=h>先看公司：只列數字，不套策略。${evNS()?'':'用策略檢核：App 照你的策略規則判斷能不能買。'}${evUsOn()?'美股選了會整理成問題給 AI。':''}</div>
+ <div class=chips><button class="${EV.mode=='stock'?'pri':''}" onclick="evSet('mode','stock')">從股票</button>${evNS()?'':`<button class="${EV.mode=='strat'?'pri':''}" onclick="evSet('mode','strat')">從策略找股票</button>`}${typeof wkHtml=='function'&&typeof prvOn=='function'&&prvOn()?`<button class="${EV.mode=='wk'?'pri':''}" onclick="evSet('mode','wk')">📰 週報候選</button>`:''}</div>`;
  if(typeof wlHtml=='function'&&(EV.mode=='strat'||EV.mode=='stock'&&!EV.codes.length))h+=wlHtml();
+ if(!L.length&&EV.mode!='stock'){asOvOpen(h+stEmptyHtml());return}
  if(EV.mode=='stock'){h+=evCodeIn();
-  if(EV.codes.length){const M=evMatrix(c0),fit=M.filter(x=>x.fit),no=M.filter(x=>!x.fit);if(!EV.sid||!L.some(s=>s.id==EV.sid))EV.sid=(fit[0]||M[0]||{st:{}}).st.id||'';
+  if(EV.codes.length&&!evNS())h+=`<div class=aiseg style="margin:8px 0"><button class="${EV.view=='co'?'on':''}" onclick="evSet('view','co')">先看公司</button><button class="${EV.view=='st'?'on':''}" onclick="evSet('view','st')">用策略檢核</button></div>`;
+  if(EV.codes.length&&EV.view=='co'){coLoad();h+=EV.codes.map(coCard).join('')}
+  else if(EV.codes.length&&!L.length)h+=stEmptyHtml();
+  else if(EV.codes.length){const M=evMatrix(c0),fit=M.filter(x=>x.fit),no=M.filter(x=>!x.fit);if(!EV.sid||!L.some(s=>s.id==EV.sid))EV.sid=(fit[0]||M[0]||{st:{}}).st.id||'';
    h+=`<div class=sub>${esc(c0)} ${esc(nameOf(c0))} 適合哪個策略（【選什麼】沒有 ❌；依證據等級排序）</div>${fit.length?fit.map(x=>`<div class=tmr><button class="${EV.sid==x.st.id?'pri':''}" onclick="evSet('sid','${x.st.id}')">${esc(x.st.id+' '+evNm(x.st))}</button> <span class=h>${evGrS(x.st.id)?esc(evGrS(x.st.id))+'｜':''}選什麼 ✅ ${x.r.sel.ok}／${x.r.sel.n}${x.r.sel.pend?`，${x.r.sel.pend} 項要補`:''}</span></div>`).join(''):'<div class=wn>目前沒有策略的【選什麼】適合這檔。</div>'}
    ${no.length?`<details ${EV.all?'open':''} ontoggle="EV.all=this.open?1:0"><summary class=h>不適合：${no.map(x=>esc(x.st.id)).join('、')}</summary>${no.map(x=>`<div class=tmr><button class="${EV.sid==x.st.id?'pri':''}" onclick="evSet('sid','${x.st.id}')">${esc(x.st.id+' '+evNm(x.st))}</button> <span class=h>${evGrS(x.st.id)?esc(evGrS(x.st.id))+'｜':''}❌ ${esc(x.r.sel?x.r.sel.badT.map(t=>t.replace(/〔.〕/g,'')).join('、'):'沒有【選什麼】')}</span></div>`).join('')}</details>`:''}`;
    const st=stStrat(S,EV.sid);if(st){if(evGr(st.id)&&evRank(st.id)>=2)h+=`<div class=wn>${esc(st.id)} 的證據等級是「${esc(evGrN(st.id))}」；新資金建議優先給證據等級較高的策略。</div>`;h+=EV.codes.map(c=>evCard(c,st)).join('')}}
-  else h+='<div class=h>輸入代號或名字。最多 3 檔，用同一個策略比較。</div>';h+=evPlanHtml()}
+  else h+='<div class=h>輸入代號或名字，最多 3 檔。</div>';h+=evPlanHtml()}
  else if(EV.mode=='wk')h+=wkHtml();
  else{const st=stStrat(S,EV.sid)||L[0];if(st)EV.sid=st.id;
   h+=`<div class=chips>${L.map(s=>`<button class="${EV.sid==s.id?'pri':''}" onclick="evSet('sid','${s.id}');EV.scan=null;evRender()">${esc(s.id+' '+evNm(s))}${evGrS(s.id)?` <small>${esc(evGrS(s.id))}</small>`:''}</button>`).join('')}</div>
@@ -83,9 +89,10 @@ function evRender(){const L=evOn(),c0=EV.codes[0];let h=`<div class=ovh><button 
  asOvOpen(h)}
 
 // ================= 問 AI（q:'eval'，2026-11-13 乙）=================
-// 三種結論都可以問，問的事不同：⏳ 只補缺的資料；⛔ 討論不買的原因與進場時機；✅ 只做反方檢查
-const EV_ASK={wait:'問 AI：只補缺的資料',bad:'問 AI：討論不買的原因與進場時機',ok:'問 AI：反方檢查'};
-window.evAsk=c=>{const cs=c?[cU(c)]:EV.codes.slice();if(!cs.length||!EV.sid)return;AA_CTX={from:'eval',src0:EV.src0||'stock'};asClose();aiOpen({q:'eval',codes:cs,sid:EV.sid,from:'eval'})};
+// 三種結論都可以問，問的事不同：⏳ 只補缺的資料；⛔ 核對造成不買的資料、什麼時候會符合；✅ 核對資料和不買的理由。
+// 2026-12-25 縮短：只補資料、核對資料；公司本身好不好改問「先看公司」（company.js）
+const EV_ASK={wait:'問 AI：補缺的資料',bad:'問 AI：核對不買的原因',ok:'問 AI：核對資料和不買的理由'};
+window.evAsk=c=>{const cs=c?[cU(c)]:EV.codes.slice();if(!cs.length||!EV.sid)return;AA_CTX={from:'eval',view:'st',src0:EV.src0||'stock'};asClose();aiOpen({q:'eval',codes:cs,sid:EV.sid,from:'eval'})};
 // 問 AI 畫面裡的股票與策略
 function aaEvPick(){const L=evOn();return`<div class=sub>股票與策略</div>${AA.codes.length?`<div>${AA.codes.map(c=>esc(c+' '+nameOf(c))).join('、')}</div>`:'<div class=wn>先到資產頁底下「🔍 評估」選股票，再按「問 AI」。</div>'}
  <select onchange="aaSet('sid',this.value)">${L.map(s=>`<option value="${s.id}" ${AA.sid==s.id?'selected':''}>${esc(s.id+' '+s.name)}（${esc(evGrN(s.id))}）</option>`).join('')}</select>`}
@@ -93,22 +100,13 @@ function aaEvPick(){const L=evOn();return`<div class=sub>股票與策略</div>${
 function aaEvLine(c,st){const b=evBuy(c,st);if(b&&b.block)return`第 1 批買進試算（App 算的）：⛔ ${b.block}，現在不能買`;if(!b||!b.q)return'';return`第 1 批買進試算（App 算的）：參考價 ${f2(b.px)}、停損 ${b.stop!=null?f2(b.stop)+'（'+b.stopT+'）':'—'}、第 1 批 ${AA.amt?b.q.toLocaleString()+' 股（受限於'+b.by+'）':'（股數不附）'}；買進後這檔占主動 ${b.pct0.toFixed(1)}% → ${b.pct1.toFixed(1)}%（上限 ${b.cap}%）${b.g?`；主題「${b.g}」${b.g0.toFixed(1)}% → ${b.g1.toFixed(1)}%（上限 ${b.gc}%）`:''}${b.warn?`；⚠️ ${b.warn}`:''}${b.rwarn?`；⚠️ ${b.rwarn}`:''}`}
 function aaEvAsk(ex){const st=stStrat(S,AA.sid),C=aaCodes();if(!st)return'【要你做的事】（先選策略）';if(!C.length)return'【要你做的事】（先到「🔍 評估」選股票）';
  const R=C.map(c=>({c,r:evCheck(c,st)})),by=k=>R.filter(x=>x.r.v==k),cl=t=>String(t).replace(/〔.〕/g,''),nm=x=>`${x.c} ${nameOf(x.c)}`;
- const L=[`【App 的判斷】（${st.id} ${st.name} v${st.ver}；證據等級：${evGrN(st.id)}。策略還在測試，判斷不是 100%）`];
+ const L=[`【App 的判斷】（照 ${st.id} ${st.name} v${st.ver} 的規則；證據等級：${evGrN(st.id)}）`];
  for(const x of R)L.push(`- ${nm(x)}：${{ok:'✅ 可以買',wait:'⏳ 只差資料',bad:'⛔ 現在不買'}[x.r.v]}｜${x.r.why}`);
- L.push('','【要你做的事】評估新股票');let n=0;const N=()=>++n;
- const W=by('wait'),B=by('bad'),O=by('ok');
- if(W.length)L.push(`${W.length<R.length?`〔${W.map(nm).join('、')}：⏳〕\n`:''}${N()}. 只查還缺的項目，每一項附來源和日期：${[...new Set(W.flatMap(x=>x.r.lack.map(z=>cl(z.t))))].join('、')}。
-${N()}. 這檔最可能錯在哪（一個最大的風險）。`);
- if(B.length)L.push(`${B.length<R.length?`〔${B.map(nm).join('、')}：⛔〕\n`:''}討論不買的原因與進場時機：
-${N()}. App 用的資料對不對（附來源和日期），特別是造成「不買」的那幾條：${[...new Set(B.map(x=>x.r.why))].join('；')}。
-${N()}. 要什麼改變、大概什麼時候，這檔才會符合（引用上面的條件原文；例如哪個月的營收、價格要回到哪裡、哪一天的法說）。
-${N()}. 兩邊各自最可能錯在哪：照規則不買可能錯過什麼；不照規則買可能錯在哪。`);
- if(O.length)L.push(`${O.length<R.length?`〔${O.map(nm).join('、')}：✅〕\n`:''}只做反方檢查：
-${N()}. App 用的資料對不對（附來源和日期）。
-${N()}. 最不利於買進的解讀，以及最可能錯在哪。
-${N()}. 有沒有一次性因素讓數字失真（例如存貨跌價、匯兌、業外、專案認列時點）。`);
- L.push(`要我建立「規劃中」論點才放 theses（每檔一筆：code、strategy、why、wrongIf、risk）；停損、分批 App 會算。App 判斷不是 ✅ 的，我勾了會標「規則外觀察」。
-回答開頭請先用三行：① 資料有沒有錯 ② 你對 App 判斷的看法（同意／資料有誤／前提不成立）③ 最可能錯在哪。之後才寫細節。${ex?'\n補充：'+ex:''}`);
+ L.push('','【要你做的事】每一項都附來源和日期');let n=0;const N=()=>++n,W=by('wait'),B=by('bad'),O=by('ok'),who=X=>X.length<R.length?`（${X.map(nm).join('、')}）`:'';
+ if(W.length)L.push(`${N()}. 只查還缺的項目${who(W)}：${[...new Set(W.flatMap(x=>x.r.lack.map(z=>cl(z.t))))].join('、')}。`);
+ if(B.length)L.push(`${N()}. 造成「不買」的那幾條，App 用的資料對不對${who(B)}。`,`${N()}. 要變成怎樣、最快哪一天，這幾條才會符合${who(B)}（引用上面的條件原文）。`);
+ if(O.length)L.push(`${N()}. App 用的資料對不對，有沒有一次性因素讓數字失真（存貨跌價、匯兌、業外、認列時點）${who(O)}。`,`${N()}. 最強的 2 個不買理由，各附一個數字或事實${who(O)}。`);
+ L.push(`回答開頭請先用三行：① 資料有沒有錯 ② 缺的項目查到幾項、查不到幾項 ③ 補完之後 App 的判斷會不會改變。之後才寫細節。${ex?'\n補充：'+ex:''}`);
  return L.join('\n')}
 
 // ---------- 匯入檢查（ai-import.js 呼叫）
@@ -139,5 +137,5 @@ window.evDrop=id=>{const T=stThesis(S,id);if(!T||T.status!='plan')return;const w
 const evDropped=()=>(S.theses||[]).filter(T=>T.status=='exit'&&T.exit&&T.exit.reason=='drop').sort((a,b)=>(b.exit.date||'')<(a.exit.date||'')?-1:1);
 function evPlanHtml(){const P=(S.theses||[]).filter(T=>T.status=='plan'),D=evDropped();if(!P.length&&!D.length)return'';
  const pxN=evPx;
- return`<div class=evdrop><div class=sub>規劃中（${P.length}／${EV_PLAN_MAX}）</div>${P.length?P.map(T=>{const age=dDays(T.created||TODAY,TODAY);return`<div class=tmr><b>${esc(T.id)} ${esc(cU(T.code))} ${esc(nameOf(T.code))}</b>（${esc(T.sid||'')}${T.ovr?'，<span class=wn>規則外觀察</span>':''}）建立 ${age} 天${age>=60?' <span class=wn>超過 60 天沒有動作</span>':''} <button onclick="evOpen({codes:['${cU(T.code)}'],sid:'${T.sid}'})">🔍</button><button onclick="evDrop('${T.id}')">放棄</button></div>`}).join(''):'<div class=h>沒有</div>'}
+ return`<div class=evdrop><div class=sub>規劃中（${P.length}／${EV_PLAN_MAX}）</div>${P.length?P.map(T=>{const age=dDays(T.created||TODAY,TODAY);return`<div class=tmr><b>${esc(T.id)} ${esc(cU(T.code))} ${esc(nameOf(T.code))}</b>（${esc(stSidN(T))}${T.ovr?'，<span class=wn>規則外觀察</span>':''}）建立 ${age} 天${age>=60?' <span class=wn>超過 60 天沒有動作</span>':''} <button onclick="evOpen({codes:['${cU(T.code)}'],sid:'${T.sid}'})">🔍</button><button onclick="evDrop('${T.id}')">放棄</button></div>`}).join(''):'<div class=h>沒有</div>'}
  ${D.length?`<details><summary class=sub>放棄紀錄（${D.length}）</summary>${D.slice(0,20).map(T=>{const p0=num(T.exit.px),p1=pxN(T.code);return`<div class=tmr>${esc(T.exit.date||'')} ${esc(T.id)} ${esc(cU(T.code))} ${esc(nameOf(T.code))}（${esc(T.sid||'')}）：放棄時 ${p0!=null?f2(p0):'—'} → 現在 ${p1!=null?f2(p1):'—'}${p0&&p1?` <b class="${stCls(p1-p0)}">${aaPct?aaPct((p1/p0-1)*100):''}</b>`:''}${T.exit.note?`<div class=h>${esc(T.exit.note)}</div>`:''}</div>`}).join('')}<div class=h>放棄的論點不算策略績效；用來回頭看「不買」的決定對不對。</div></details>`:''}</div>`}

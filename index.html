@@ -461,7 +461,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>配息</b>：除息日、每股配息、發放日；股數自動帶入除息前的持股。</li></ul>
 <h3>② 🤖 AI 討論（📋 問 AI｜📥 貼上回覆）</h3>
 <ul><li><b>分工</b>：App 管數字和規則，AI 管查資料和挑毛病，你管決定和紀錄。</li>
-<li><b>📋 問 AI</b>（資產頁最下方「🤖 AI 討論」、個股頁「🤖 問 AI」、出場訊號旁的 🤖）：選要問什麼（出場訊號／買或加碼／月底復盤／補資料／自由提問）和範圍（有提醒的持股／這一檔／自己勾／整個組合），按「📋 複製」或「📤 分享到 AI App」。文字裡有 App 已經算好的條件結果、觸發價、前瞻資料、過去的決定，以及給 AI 的回答規則與格式說明；預設只放比例，不放股數和金額。出場訊號只請 AI 查三件事（資料對不對、規則前提成不成立、有沒有一次性因素），決定由你做。</li><li>在分析股票的對話裡說「用投資帳本 v1 格式輸出今天的紀錄」（格式在專案文件〈工具說明與結算流程〉第三節）。每月或每季也可以請 AI 收集持股的法人 EPS 預估、法說指引和主題指標，用 outlook、themes 區塊匯入前瞻資料。</li>
+<li><b>📋 問 AI</b>（資產頁最下方「🤖 AI 討論」、個股頁「🤖 問 AI」、出場訊號旁的 🤖）：選要問什麼（出場訊號／買或加碼／月底復盤／補資料／自由提問／先看公司／策略檢核等）和範圍（有提醒的持股／這一檔／自己勾／整個組合），按「📋 複製」或「📤 分享到 AI App」。文字裡有 App 已經算好的條件結果、觸發價、前瞻資料、過去的決定，以及給 AI 的回答規則與格式說明；預設只放比例，不放股數和金額。出場訊號只請 AI 查三件事（資料對不對、規則前提成不成立、有沒有一次性因素），決定由你做。</li><li>在分析股票的對話裡說「用投資帳本 v1 格式輸出今天的紀錄」（格式在專案文件〈工具說明與結算流程〉第三節）。每月或每季也可以請 AI 收集持股的法人 EPS 預估、法說指引和主題指標，用 outlook、themes 區塊匯入前瞻資料。</li>
 <li><b>每種問題各有一套回答規則和開頭格式</b>（2026-11-12）：買或加碼附買進後的占比、主題占比、壓力虧損變化，加碼只看下一批；月底復盤附這個月每一筆「不照做」「不適用」的原因；補資料要寫年度、共識或單一機構、查過哪裡；自由提問只能匯回 outlook、events。<b>匯入時也會檢查</b>：這種問題不該出現的欄位（例如出場訊號的回覆裡有 strategies）預設不勾。</li>
 <li><b>策略檢討</b>（季檢討用）：附所有啟用中的策略、「📚 策略庫 → 📝 共同規則與依據」、比例類的風險設定，可選附執行紀錄（不含金額），不附持股。AI 的每項修改要標放寬或收緊與依據；停損、上限變大卻標收緊，或大盤從高點回檔 10% 以上時放寬，預設不勾。</li>
 <li><b>出場訊號的複製文字</b>：每條出場規則都附判斷用的數字；現價和其他指標分開標日期（現價比檢核資料新時，本益比、股價淨值比照比例換算）；附策略【何時賣】原文和接下來的資料公布日；沒有 🔴 時改成請 AI 查資料、找最接近成立的條件，不會要它硬找訊號；只列這次範圍內的論點。</li>
@@ -482,7 +482,8 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
  <li>美股每天的股數是用「記買賣」「記現金」「更新部位」的紀錄推算的，再乘上當天正常盤收盤價。用「更新部位」改的股數沒有成交價，用當天收盤估（圖下面會列出是哪幾筆）；同一檔從一個帳戶移到另一個，在同一天改好就不算買賣；美股的持股和大盤線都不含現金股利。</li></ul></li>
 <li><b>↕ 調整順序</b>：台股持股、美股持股的「排序」選「自訂」，再按「↕ 調整順序」，每一列會出現 ↑↓，調完按「✓ 完成」。美股的帳戶也可以這樣排。只影響畫面排列。</li>
 <li><b>🤖 財報季檢查</b>（2026-11-15）：財報或月營收公布後，「🧭 策略」的提醒最上面有「🤖 財報季檢查」。它把所有待檢查的論點（買進理由、什麼情況代表錯了、出場條件今天的判斷）一次整理給 AI；把回覆貼回來後，每一檔旁邊會顯示「🤖 仍成立／有疑慮／查不到」和來源。<b>AI 不會替你按</b>：你看過再按「仍成立」或「有疑慮」。出場規則沒有觸發、AI 也沒有疑慮的會收成一行，可以整批標「仍成立」；有 🔴 或 AI 有疑慮的排在最上面。已經過期的財報日期提醒另外收成一行。</li>
-<li><b>👀 觀察名單</b>（2026-11-15）：在「🔍 評估」評估一檔股票，或用「從策略找股票」找到想追蹤的，按「👀 加入觀察」。名單在「🔍 評估」最上面，每天用同一套策略規則重新判斷，依「可以買 → 還差幾項 → 不買」排序，並顯示加入後的漲跌。條件都符合時「今日」會提醒。它只是追蹤清單：不是論點、不算策略績效、最多 30 檔。「從策略找股票」超過 40 檔時可以「顯示全部」。</li>
+<li><b>🔍 評估一檔股票</b>（2026-12-25 改版）：輸入代號後有兩種看法。<ul><li><b>先看公司</b>：不套任何策略，只列 App 有的數字：估值、成長、賺錢能力、現金、籌碼、價格位置，和同族群的中位數、自己的過去比；也列出同族群成交值最大的 6 檔。App 不判斷可不可以買。按「🤖 問 AI」會把這些數字和 10 個問題整理好（增資與質押、靠什麼賺錢、法人預估修正、現金流、同業估值、反方理由、可檢查的理由等），貼給<b>能上網搜尋</b>的 AI；回覆貼回來會存進觀察名單的草稿。</li><li><b>用策略檢核</b>：App 照你的策略規則判斷 ✅／⏳／⛔ 並試算第 1 批股數。這裡的「問 AI」只補缺的資料、核對資料。</li><li>不想歸到策略也可以<b>「📋 建成規劃（不歸類）」</b>：自己填停損和重新評估日，股數上限照每筆風險 1.5%、個股、族群和壓力虧損上限算，績效不算進任何策略。</li></ul></li>
+<li><b>👀 觀察名單</b>（2026-11-15）：在「🔍 評估」評估一檔股票，或用「從策略找股票」找到想追蹤的，按「👀 加入觀察」。名單在「🔍 評估」最上面，有選策略的每天用同一套規則重新判斷，從「先看公司」加入的標「不套策略」、只追蹤價格與理由；依「可以買 → 還差幾項 → 不套策略 → 不買」排序，並顯示加入後的漲跌。條件都符合時「今日」會提醒。它只是追蹤清單：不是論點、不算策略績效、最多 30 檔。「從策略找股票」超過 40 檔時可以「顯示全部」。</li>
 <li class=prv><b>🧪 影子帳本</b>（2026-12-20，策略頁的分頁；有連私人 repo 才出現）：私人 repo 每天晚上照策略規則假裝買賣全名單（不是你的交易），這裡顯示每個策略的燈號、平倉筆數、勝率、平均報酬、比名單平均、相對 0050，點策略看每一筆的進出場和理由。「正式」是 2026-12-21 起，「回放」是用現行策略重跑 11 月起的資料、只當參考。燈號：⚪ 平倉不到 30 筆、🟢 正常、🟡 有單筆虧損超過門檻、🔴 比回測差而且不像運氣。要不要改策略照私人 repo 的改版流程。</li>
 <li class=prv><b>📰 週報候選</b>（2026-12-02）：「🔍 評估」第三個按鈕。讀你私人 repo 裡財報情報週報的候選清單（repo 和金鑰沿用「🔗 連接私人 repo」），全部候選都列出來，週報挑的排在前面並附一句理由。每檔用你全部的策略跑一遍：符合就標「✅ 符合 S0x」，只差資料標「⏳」，不符合就標「最接近 S0x，差 N 項」和差的項目。策略還在驗證，所以不符合的也不排除：想追蹤就「👀 加入觀察」（來源記成週報），之後在觀察名單「📋 轉成規劃中」，判斷不是 ✅ 的會標「規則外觀察」，績效另外算，季復盤可以和策略來源的部位比較。</li>
 <li><b>🗓️ 月結</b>（2026-11-15）：每月 11 日起「今日」會出現月結卡（頁面最下方也有「🗓️ 月結」）。一條流程逐步打勾：台股股數對帳 → 交割帳戶現金 → 配息與配股（自動找出持有期間有除權息、但還沒記的）→ 營收財報與前瞻資料 → 美股核對 → 結算 → 月底復盤 → 匯出備份。App 看得出來的步驟會自己打勾；中途離開可以回來接著做。進度只記在這台裝置。<b>每股配息自動帶入</b>（2026-11-30）：配息那一步按「記一筆」，每股配息照證交所、櫃買中心公告的息值帶好，記之前和券商入帳通知對一下。<b>季末（3、6、9、12 月）</b>的「月底復盤」那一步多了「📋 不照做對照」和「🤖 策略檢討」，季復盤從這裡開始；策略規則只在這時候改。</li>
@@ -605,42 +606,43 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div class="asfab asw" id="asFab"><button class="pri" onclick="asNew()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261225a"></script>
-<script src="data/stocks.js?v=20261225a"></script>
-<script src="js/theme.js?v=20261225a"></script>
-<script src="js/icons.js?v=20261225a"></script>
-<script src="js/tip.js?v=20261225a"></script>
-<script src="js/engine.js?v=20261225a"></script>
-<script src="js/ui.js?v=20261225a"></script>
-<script src="js/strategy-engine.js?v=20261225a"></script>
-<script src="js/thlog.js?v=20261225a"></script>
-<script src="js/asset-engine.js?v=20261225a"></script>
-<script src="js/us-engine.js?v=20261225a"></script>
-<script src="js/fut-engine.js?v=20261225a"></script>
-<script src="js/prices.js?v=20261225a"></script>
-<script src="js/check.js?v=20261225a"></script>
-<script src="js/outlook.js?v=20261225a"></script>
-<script src="js/strategy-ui.js?v=20261225a"></script>
-<script src="js/order.js?v=20261225a"></script>
-<script src="js/trend-ui.js?v=20261225a"></script>
-<script src="js/asset-ui.js?v=20261225a"></script>
-<script src="js/us-ui.js?v=20261225a"></script>
-<script src="js/fut-ui.js?v=20261225a"></script>
-<script src="js/fut-ai.js?v=20261225a"></script>
-<script src="js/eval.js?v=20261225a"></script>
-<script src="js/quick.js?v=20261225a"></script>
-<script src="js/ai-import.js?v=20261225a"></script>
-<script src="js/ai-ask.js?v=20261225a"></script>
-<script src="js/back.js?v=20261225a"></script>
-<script src="js/watch.js?v=20261225a"></script>
-<script src="js/season.js?v=20261225a"></script>
-<script src="js/month.js?v=20261225a"></script>
-<script src="js/brief-sync.js?v=20261225a"></script>
-<script src="js/cloud.js?v=20261225a"></script>
-<script src="js/wk-cand.js?v=20261225a"></script>
-<script src="js/shadow-view.js?v=20261225a"></script>
-<script src="js/scen.js?v=20261225a"></script>
-<script src="js/pie.js?v=20261225a"></script>
-<script src="js/setup.js?v=20261225a"></script>
-<script src="js/main.js?v=20261225a"></script>
+<script src="data/etf-ref.js?v=20261225b"></script>
+<script src="data/stocks.js?v=20261225b"></script>
+<script src="js/theme.js?v=20261225b"></script>
+<script src="js/icons.js?v=20261225b"></script>
+<script src="js/tip.js?v=20261225b"></script>
+<script src="js/engine.js?v=20261225b"></script>
+<script src="js/ui.js?v=20261225b"></script>
+<script src="js/strategy-engine.js?v=20261225b"></script>
+<script src="js/thlog.js?v=20261225b"></script>
+<script src="js/asset-engine.js?v=20261225b"></script>
+<script src="js/us-engine.js?v=20261225b"></script>
+<script src="js/fut-engine.js?v=20261225b"></script>
+<script src="js/prices.js?v=20261225b"></script>
+<script src="js/check.js?v=20261225b"></script>
+<script src="js/outlook.js?v=20261225b"></script>
+<script src="js/strategy-ui.js?v=20261225b"></script>
+<script src="js/order.js?v=20261225b"></script>
+<script src="js/trend-ui.js?v=20261225b"></script>
+<script src="js/asset-ui.js?v=20261225b"></script>
+<script src="js/us-ui.js?v=20261225b"></script>
+<script src="js/fut-ui.js?v=20261225b"></script>
+<script src="js/fut-ai.js?v=20261225b"></script>
+<script src="js/eval.js?v=20261225b"></script>
+<script src="js/quick.js?v=20261225b"></script>
+<script src="js/ai-import.js?v=20261225b"></script>
+<script src="js/ai-ask.js?v=20261225b"></script>
+<script src="js/back.js?v=20261225b"></script>
+<script src="js/watch.js?v=20261225b"></script>
+<script src="js/company.js?v=20261225b"></script>
+<script src="js/season.js?v=20261225b"></script>
+<script src="js/month.js?v=20261225b"></script>
+<script src="js/brief-sync.js?v=20261225b"></script>
+<script src="js/cloud.js?v=20261225b"></script>
+<script src="js/wk-cand.js?v=20261225b"></script>
+<script src="js/shadow-view.js?v=20261225b"></script>
+<script src="js/scen.js?v=20261225b"></script>
+<script src="js/pie.js?v=20261225b"></script>
+<script src="js/setup.js?v=20261225b"></script>
+<script src="js/main.js?v=20261225b"></script>
 </body></html>

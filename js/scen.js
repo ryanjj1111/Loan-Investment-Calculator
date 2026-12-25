@@ -2,14 +2,14 @@
 // 劇本檔在使用者的私人 repo（research/scenario.json，由財報週報的排程照規則更新）；repo 與金鑰沿用「📡 晨報同步」。
 // 劇本只有公開市場資料與總經判斷（四個象限的機率、27 個主題在各象限的記號 ▲△－▼），不含持股或策略；存一份在這個瀏覽器（lcsc）。
 // 一檔屬於哪個主題：data/groups.json 的主要主題（和財報週報同一套 T01–T27）。
-// 依賴 brief-sync.js（bsCfg、bsGh）、prices.js（GRPP、pxGet）
+// 依賴 brief-sync.js（bsCfg、bsGh）、prices.js（GRPP、grpLoad）
 const SC_PATH='research/scenario.json',SC_KEY='lcsc',SC_Q=['eval','buy','review'];
 let SC=null,SC_ST={busy:0,err:'',t:0};
 const scData=()=>{if(SC)return SC;try{SC=JSON.parse(ls(SC_KEY)||'null')}catch(e){SC=null}return SC};
 const scNeed=q=>SC_Q.includes(q)&&!SC_ST.busy&&Date.now()-SC_ST.t>6*36e5&&(!scData()||Date.now()-Date.parse(scData().at||0)>6*36e5||!GRPP);
 // 讀私人 repo 的劇本檔；族群分類沒載入過就一起載入（只有沒填主題的持股才會自動載入）
 async function scLoad(){SC_ST.busy=1;SC_ST.err='';SC_ST.t=Date.now();
- try{if(!GRPP){const g=await pxGet('groups.json');if(g&&g.prim&&g.themes){const th={};for(const k in g.themes)th[k]=g.themes[k].n;GRPP={prim:g.prim,th}}}
+ try{if(!GRPP)await grpLoad();
   const c=typeof bsCfg=='function'?bsCfg():{};if(!c.tok||!c.repo){SC_ST.err='nokey';return}
   const j=await bsGh(c,SC_PATH);if(!j||!j.content){SC_ST.err='私人 repo 裡還沒有劇本檔';return}
   const o=JSON.parse(unb64(j.content));if(!o||!o.p||!o.p.H1||!o.p.H2||!o.th||!Array.isArray(o.q))throw new Error('劇本檔格式不對');

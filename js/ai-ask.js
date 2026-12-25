@@ -3,7 +3,7 @@
 // 分工：App 管數字和規則，AI 管查資料和挑毛病，你管決定和紀錄。
 // 依賴 check.js（exEval、exTrig、ckGroups、ckAiText）、strategy-engine.js、asset-engine.js、asset-ui.js、ai-import.js
 
-const AA_Q={exit:'出場訊號',buy:'買或加碼',review:'月底復盤',fill:'補資料',free:'自由提問',strat:'策略檢討',pre:'盤前檢查',eval:'評估新股票'};
+const AA_Q={exit:'出場訊號',buy:'買或加碼',review:'月底復盤',fill:'補資料',free:'自由提問',strat:'策略檢討',pre:'盤前檢查',co:'先看公司',eval:'策略檢核'};
 const AA_SC={alert:'有提醒的持股',one:'這一檔',pick:'自己勾',all:'整個投資組合'};
 const AA_VIEW=['資料無誤且適用','前提不成立','資料有誤','有一次性因素','查不到'];
 let AA={q:'exit',scope:'alert',codes:[],th:'',rule:'',amt:0,merge:1,free:''};
@@ -18,7 +18,7 @@ const aaLast=()=>{try{return JSON.parse(ls('lcaiask')||'null')}catch(e){return n
 const aaThOf=c=>(S.theses||[]).find(T=>cU(T.code)==c&&T.status=='hold')||(S.theses||[]).find(T=>cU(T.code)==c&&T.status=='plan')||null;
 function aaAlertCodes(){const A=typeof stAlerts=='function'?stAlerts(S):[],out=[];for(const a of A){if(!a.th||!/^(exit|stop|tgt|cap)$/.test(a.k))continue;const T=stThesis(S,a.th);if(T&&!out.includes(cU(T.code)))out.push(cU(T.code))}return out}
 function aaActive(){const o=[];for(const h of holdings(S))if(h.ac=='a'&&h.q>0&&!o.includes(cU(h.n)))o.push(cU(h.n));for(const T of S.theses||[])if(T.status=='plan'&&!o.includes(cU(T.code)))o.push(cU(T.code));return o}
-function aaCodes(){if(AA.q=='fill')return[];if(AA.q=='eval')return AA.codes.filter(Boolean);if(AA.scope=='alert')return aaAlertCodes();if(AA.scope=='all')return aaActive();return AA.codes.filter(Boolean)}
+function aaCodes(){if(AA.q=='fill')return[];if(AA.q=='eval'||AA.q=='co')return AA.codes.filter(Boolean);if(AA.scope=='alert')return aaAlertCodes();if(AA.scope=='all')return aaActive();return AA.codes.filter(Boolean)}
 
 // ---------- 文字
 // 論點跟隨的策略版本的【何時賣】原文
@@ -132,22 +132,27 @@ const AA_RQ={exit:['先寫最不利於續抱的解讀，再寫另一面。','不
  fill:[AA_REPS,'每一項寫年度、共識值或單一機構；和 App 現有資料差 15% 以上的另外列出；查不到的寫查過哪裡。'],
  free:[AA_REPS,'決定由我做。'],
  pre:['只查隔夜消息有沒有改變清單上任何一項；不重算 App 的數字，不建議新的買賣。','不建議放寬停損、延後出場或取消照規則的單；規則是收盤確認、隔天開盤執行。','消息要附來源和時間（台灣時間）；查不到就寫查不到。','決定由我做。'],
- eval:['App 的判斷是照策略規則算的；策略還在測試，可以質疑資料和規則的適用前提，但不要用「快符合了」代替符合；【不買】成立就是不買，除非指出資料錯誤。','先寫最不利於買進的解讀，再寫另一面。',AA_REPS,'theses 只能是規劃中論點，只放 code、strategy、why、wrongIf、risk；停損、分批、條件由 App 算，不要輸出 stop、plan、met。','manual 的 ok 只能是 true（符合）、false（不符合）、null（查不到），每一筆都要附 src；App 只顯示，不會替我勾。',AA_RSC,'決定由我做。'],
+ eval:['只補資料、核對資料，不評論公司好不好（那個我另外問）。不要用「快符合了」代替符合；【不買】成立就是不買，除非指出資料錯誤。',AA_REPS,AA_RSC,'決定由我做。'],
  strat:['每一項修改都要標 dir（loosen 放寬／tighten 收緊）和 basis（logic 邏輯／limit 硬限制／test 事前登記的測試），沒有依據的不要提。','放寬的修改（停損變寬、條件變鬆、上限變大）只適用之後新建的部位；大盤從高點回檔 10% 以上的期間不放寬。','不接受「用同一段歷史資料再調一次參數」當依據；要測的寫成「待回測」，不要直接改。','已平倉的論點不到 20 筆時，不用勝率判斷策略好壞。','決定由我做。']};
-const aaRules=q=>'【回答規則】\n'+[AA_AF[q]?AA_R0.replace(/。$/,'；照【回答格式】用表格欄位標，句子裡不用再標。'):AA_R0].concat(AA_RQ[q]||AA_RQ.free).map((t,i)=>`${i+1}. ${t}`).join('\n');
+// 策略檢核只補資料：沒有族群劇本那一行時，不放劇本的規則和格式（2026-12-25）
+const aaNoSc=q=>q=='eval'&&!(typeof scLine=='function'&&aaCodes().some(c=>scLine(c))),aaScF=(q,L)=>aaNoSc(q)?L.filter(t=>!/族群劇本/.test(t)):L;
+const aaRules=q=>'【回答規則】\n'+[AA_AF[q]?AA_R0.replace(/。$/,'；照【回答格式】用表格欄位標，句子裡不用再標。'):AA_R0].concat(aaScF(q,AA_RQ[q]||AA_RQ.free)).map((t,i)=>`${i+1}. ${t}`).join('\n');
 // 回答的版型（2026-12-05）：手機上好讀。只規定順序和放法，不改上面要查的內容
-const AA_AF={eval:['每檔一個小標題「代號 名稱」，下面一張表：項目｜App｜查到（來源、日期）｜差異。只列這次有查的項目。','反方：最多 3 點，每點一行，用【推論】開頭。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
+// AA_ASK3（2026-12-25）：最後反問使用者，把只有他知道的條件問出來
+const AA_ASK3='最多問我 3 題只有我能回答的（例如想放多久、能接受跌多少），每題附你的建議；沒有就省略。';
+const AA_AF={eval:['每檔一個小標題「代號 名稱」，下面一張表：項目｜App｜查到（來源、日期）｜差異。只列這次有查的項目。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
  buy:['每檔一個小標題「代號 名稱」，下面一張表：條件｜App 判斷｜查到（來源、日期）｜結果。只列 ❌、⏳、❔ 和這次有查的條件。','反方：最多 3 點，每點一行，用【推論】開頭。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
  review:['「不照做」「不適用」逐筆一張表：日期｜論點｜原因現在還成立嗎｜來源。','違反規則：有才列，每項一行；沒有就寫「沒有」。','前瞻資料一張表：代號｜法人 EPS 預估（機構、日期）｜主題狀態｜來源。','劇本：一張表：主題｜持有代號｜最可能象限的記號｜風險格的記號（上面沒有族群劇本就省略）。']};
-const aaAnsFmt=q=>AA_AF[q]?'【回答格式】照這個順序，不要加其他段落，不寫結語：\n'+['開頭三行（照【要你做的事】最後一段）。'].concat(AA_AF[q],['最後是 ```json 區塊（照【輸出格式】）。']).map((t,i)=>`${i+1}. ${t}`).join('\n')+`\n${q=='review'?'表格以外 400 字以內':'每檔表格以外 250 字以內'}；同一個數字只寫一次。`:'';
+const aaAnsFmt=q=>AA_AF[q]?'【回答格式】照這個順序，不要加其他段落，不寫結語：\n'+['開頭三行（照【要你做的事】最後一段）。'].concat(aaScF(q,AA_AF[q]),q=='eval'||q=='buy'?[AA_ASK3]:[],['最後是 ```json 區塊（照【輸出格式】）。']).map((t,i)=>`${i+1}. ${t}`).join('\n')+`\n${q=='review'?'表格以外 400 字以內':'每檔表格以外 250 字以內'}；同一個數字只寫一次。`:'';
 // 每種問題可以匯回 App 的欄位；匯入端也用同一張表檢查（ai-import.js）
-const AA_QK={exit:['review','outlook','events'],buy:['manual','outlook','events'],review:['outlook','themes','events'],fill:['outlook','themes','events'],free:['outlook','events'],strat:['strategies'],pre:['events'],eval:['theses','manual','outlook','events']};
+const AA_QK={exit:['review','outlook','events'],buy:['manual','outlook','events'],review:['outlook','themes','events'],fill:['outlook','themes','events'],free:['outlook','events'],strat:['strategies'],pre:['events'],eval:['theses','manual','outlook','events'],co:['watch','outlook','events']};
 function aaFmt(snap){const q=AA.q,y=+TODAY.slice(0,4),CS=new Set(q=='strat'||q=='pre'?[]:aaCodes()),Ts=(S.theses||[]).filter(T=>q!='strat'&&q!='pre'&&T.status!='exit'&&(CS.has(cU(T.code))||T.id==AA.th)).map(T=>{const st=stStrat(S,T.sid);return`${T.id} ${cU(T.code)} ${T.sid} v${T.sver||(st&&st.ver)||''}`});
  const ex={format:'投資帳本 v1',ai:'你的名稱（例如 Claude、Gemini）',q,snap};
  const T0=(AA.th&&stThesis(S,AA.th))||aaThOf(aaCodes()[0]||'')||(S.theses||[])[0]||{id:'T001',code:'2330'},x0=AA.th&&AA.rule&&T0?(exRules(stStrat(S,T0.sid))||[]).find(z=>z.key==AA.rule):null,c0=cU(T0.code||'2330');
  const D0='<YYYY-MM-DD>',rv={thesis:T0.id,rule:x0?x0.lb:'<規則名稱>',view:'<五種看法之一>',why:'<一句話>',src:[{name:'<來源>',date:D0,url:'<網址>'}]},ol={code:c0,eps:[{year:'<年度>',eps:'<數字>',src:'<機構（引用的媒體）>',date:D0}],guide:{rev:'<up/flat/down>',gm:'<up/flat/down>',date:D0,src:'<法說會或公告>',note:'<一句重點>'}},
   tm={name:'<主題名稱>',status:'<up/flat/down>',date:D0,src:'<來源>',note:'<一句重點>'},ev={date:D0,code:c0,type:'<法說／財報／除息／營收>',note:'<一句重點>'},up={thesis:T0.id,stop:'<新的停損價>'};
- const K=AA_QK[q]||AA_QK.free;
+ // 策略檢核不請 AI 建論點（要寫成規劃走觀察名單）；匯入端仍然收 theses，舊的回覆照樣能用
+ const K=(AA_QK[q]||AA_QK.free).filter(k=>!(q=='eval'&&k=='theses'));
  const sg={id:'S01',reason:'<一句話：為什麼改>',dir:'<loosen/tighten>',basis:'<logic/limit/test>',stopPct:'<只放要改的欄位>'};
  const thx={code:c0,strategy:AA.sid||'S01',why:'<一句話：為什麼值得等>',wrongIf:'<什麼情況代表我錯了>',risk:'<最大的風險>'};
  const mn={code:c0,cond:'<條件原文（照上面的寫法）>',ok:'<true/false/null>',why:'<一句話>',src:[{name:'<來源>',date:D0}]};
@@ -157,7 +162,7 @@ function aaFmt(snap){const q=AA.q,y=+TODAY.slice(0,4),CS=new Set(q=='strat'||q==
 最後請把要匯回 App 的內容放在一個 \`\`\`json 區塊，格式是「投資帳本 v1」，只放有根據的內容：
 - 一定要有 "format"、"ai"（你的名稱）、"q":"${q}"、"snap":"${snap}"（照抄，App 用來檢查資料有沒有變）
 ${K.map(k=>'- '+D[k]).join('\n')}
-${q=='strat'?'- 只能有 strategies；不要輸出 trades、theses、updates、outlook。':q=='eval'?'- 只能有上面列的欄位；不要輸出 strategies、trades、updates：交易我自己記，停損 App 算。':'- 只能有上面列的欄位；不要輸出 strategies、trades、theses、updates：策略修改只在每季檢討時做，交易和停損我自己記。'}
+${q=='strat'?'- 只能有 strategies；不要輸出 trades、theses、updates、outlook。':q=='eval'?'- 只能有上面列的欄位；不要輸出 theses、strategies、trades、updates。':'- 只能有上面列的欄位；不要輸出 strategies、trades、theses、updates：策略修改只在每季檢討時做，交易和停損我自己記。'}
 範例（只示範格式；< > 裡要換成真實內容，數字和 true/false 不加引號，查不到的欄位整個拿掉，不要照抄）：
 ${JSON.stringify(eg)}${Ts.length?'\n這次範圍內的論點與策略版本：'+Ts.join('｜'):''}`}
 // 策略檢討（2026-11-12）：只放策略、共同規則、比例類的風險設定與（選擇附上的）不含金額的績效；不放持股、金額
@@ -190,6 +195,7 @@ function aaPre(){if(typeof asTmr!='function')return'（這個版本沒有「明�
 // 自動資料過期（GitHub 排程沒跑）時，文字最上面寫清楚，請 AI 不要把舊數字當成最新
 function aaStaleW(){const sl=CK&&CK.d?pxStale(CK.d,18):'';return sl?`⚠️ 檢核資料停在 ${ckMD(CK.d)}，不是最近交易日 ${ckMD(sl)} 的資料（自動抓資料延誤）：均線、本益比、法人、觸發價都是 ${ckMD(CK.d)} 的數字，請先用最新收盤價核對再下結論。`:''}
 function aaText(){const snap=aaSnap(),q=AA.q,P=[q=='strat'?`【投資帳本｜${AA_Q[q]}】${TODAY}｜只有策略與比例，不含持股與金額｜快照 ${snap}`:`【投資帳本｜${AA_Q[q]}】${TODAY}｜現價各檔另標日期；其他指標（均線、本益比、法人、營收、財報）是 ${CK?CK.d:'—'} 的檢核資料｜快照 ${snap}`,'分工：App 管數字和規則，AI 管查資料和挑毛病，我管決定和紀錄。'];
+ if(q=='co')return aaCoText(snap);
  {const w=q=='strat'?'':aaStaleW();if(w)P.splice(1,0,w)}
  if(q=='pre'){P.push(aaMarket());if(typeof futAiSum=='function')P.push(futAiSum());P.push(aaPre());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
  if(q=='strat'){P.push(aaStrat());P.push(aaRules(q));P.push(aaFmt(snap));return P.join('\n\n')}
@@ -200,8 +206,8 @@ function aaText(){const snap=aaSnap(),q=AA.q,P=[q=='strat'?`【投資帳本｜${
 
 // ---------- 畫面（在 ai-import.js 的 🤖 AI 討論面板「📋 問 AI」分頁）
 function aaInit(o){o=o||{};if(o.th&&o.rule)AA_CTX={from:'exit',th:o.th,rule:o.rule};else if(o.from=='trade'||o.from=='eval'){}else if(o.q)AA_CTX=null;const al=aaAlertCodes();let codes=o.codes?o.codes.map(cU):[];if(o.th&&!codes.length){const T=stThesis(S,o.th);if(T)codes=[cU(T.code)]}
- const q=o.q||(al.length?'exit':'review');AA=Object.assign({},AA,{q,th:o.th||'',rule:o.rule||'',sid:o.sid||'',free:'',codes,scope:q=='eval'?'pick':codes.length?(codes.length==1?'one':'pick'):q=='review'?'all':q=='exit'&&al.length?'alert':'all'})}
-window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule=''}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
+ const q=o.q||(al.length?'exit':'review');AA=Object.assign({},AA,{q,th:o.th||'',rule:o.rule||'',sid:o.sid||'',free:'',codes,scope:q=='eval'||q=='co'?'pick':codes.length?(codes.length==1?'one':'pick'):q=='review'?'all':q=='exit'&&al.length?'alert':'all'})}
+window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule='';if(v=='eval'&&!stStrat(S,AA.sid))AA.sid=(evOn()[0]||{}).id||'';if(v=='co')coLoad()}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
 window.aaPick=(c,on)=>{AA.codes=AA.codes.filter(x=>x!=c);if(on)AA.codes.push(c);aaRender()};
 function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined'&&AIMK=='us'&&aiUs()){el.innerHTML=usAskHtml();return}
  if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
@@ -211,10 +217,10 @@ function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined
  <div class=sub>要問什麼</div><div class=aiseg>${Object.entries(AA_Q).map(([k,v])=>`<button class="${AA.q==k?'on':''}" onclick="aaSet('q','${k}')">${v}</button>`).join('')}</div>
  ${['strat','eval','buy'].includes(AA.q)&&!(S.strategies||[]).length&&typeof stEmptyHtml=='function'?stEmptyHtml():''}
  ${x&&AA.q=='exit'?`<div class=stal style="margin-top:6px">要討論的訊號：<b>${esc(T.id)} ${nm(cU(T.code))}｜${esc(x.lb)}</b>：${esc(x.cond)} <button class=lk onclick="AA.th='';AA.rule='';aaRender()">不限這一條</button></div>`:''}
- ${AA.q=='pre'?`<div class=h style="margin-top:6px">範圍：資產頁「📅 明天要做的事」的清單（要動作、接近觸發、要注意、明天要下的單）。</div>`:AA.q=='strat'?`<div class=h style="margin-top:6px">範圍：所有啟用中的策略、「📚 策略庫 → 📝 共同規則與依據」、比例類的風險設定；不附持股與金額。</div><label class=ck><input type=checkbox ${AA.perf?'checked':''} onchange="aaSet('perf',this.checked?1:0)">附我的執行紀錄（筆數、勝率、照規則比例，不含金額）</label>`:AA.q=='fill'?`<div class=h style="margin-top:6px">範圍：資產頁「✏️ 待補資料」裡缺的與要更新的資料。</div>`:AA.q=='eval'?aaEvPick():`<div class=sub>範圍</div><select onchange="aaSet('scope',this.value)">${scs}</select>
+ ${AA.q=='pre'?`<div class=h style="margin-top:6px">範圍：資產頁「📅 明天要做的事」的清單（要動作、接近觸發、要注意、明天要下的單）。</div>`:AA.q=='strat'?`<div class=h style="margin-top:6px">範圍：所有啟用中的策略、「📚 策略庫 → 📝 共同規則與依據」、比例類的風險設定；不附持股與金額。</div><label class=ck><input type=checkbox ${AA.perf?'checked':''} onchange="aaSet('perf',this.checked?1:0)">附我的執行紀錄（筆數、勝率、照規則比例，不含金額）</label>`:AA.q=='fill'?`<div class=h style="margin-top:6px">範圍：資產頁「✏️ 待補資料」裡缺的與要更新的資料。</div>`:AA.q=='eval'?aaEvPick():AA.q=='co'?aaCoPick():`<div class=sub>範圍</div><select onchange="aaSet('scope',this.value)">${scs}</select>
  ${AA.scope=='pick'?`<div class=aipk>${aaActive().map(c=>`<label class=ck><input type=checkbox ${AA.codes.includes(c)?'checked':''} onchange="aaPick('${c}',this.checked)">${nm(c)}</label>`).join('')}</div>`:''}`}
  ${AA.q=='free'?`<div class=sub>你的問題</div><textarea id=aaFree rows=3 style="width:100%" oninput="AA.free=this.value" onchange="aaRender()">${esc(AA.free)}</textarea>`:`<details ${AA.free?'open':''}><summary class=h>補充問題（可不填）</summary><textarea id=aaFree rows=2 style="width:100%" oninput="AA.free=this.value" onchange="aaRender()">${esc(AA.free)}</textarea></details>`}
- ${AA.q=='strat'||AA.q=='pre'?'':`<label class=ck><input type=checkbox ${AA.amt?'checked':''} onchange="aaSet('amt',this.checked?1:0)">附上股數與金額（預設只放比例；貼給其他公司的 AI 時建議不勾）</label>${(AA.q=='review'||AA.q=='free')&&typeof usAskBrief=='function'&&usAskBrief()?`<label class=ck><input type=checkbox ${AA.nous?'checked':''} onchange="aaSet('nous',this.checked?1:0)">不含美股</label>`:''}
+ ${AA.q=='strat'||AA.q=='pre'||AA.q=='co'?'':`<label class=ck><input type=checkbox ${AA.amt?'checked':''} onchange="aaSet('amt',this.checked?1:0)">附上股數與金額（預設只放比例；貼給其他公司的 AI 時建議不勾）</label>${(AA.q=='review'||AA.q=='free')&&typeof usAskBrief=='function'&&usAskBrief()?`<label class=ck><input type=checkbox ${AA.nous?'checked':''} onchange="aaSet('nous',this.checked?1:0)">不含美股</label>`:''}
  <label class=ck><input type=checkbox ${AA.merge?'checked':''} onchange="aaSet('merge',this.checked?1:0)">買進條件裡已符合的合併成一行（出場條件一律逐條附數字）</label>`}
  <div class=asbtn><button class=pri onclick="aaCopy()">📋 複製</button>${navigator.share?'<button onclick="aaShare()">📤 分享到 AI App</button>':''}</div>
  <details class=aapv><summary class=h>預覽（${t.length.toLocaleString()} 字）</summary><pre>${esc(t)}</pre></details>`}
@@ -255,7 +261,7 @@ function aaAfterImport(B){const el=$('asOvB');if(!el||!AA_CTX)return;const box=d
   AA_CTX.view=rv?rv.view:'';AA_CTX.ai=B.ai||'';
   box.innerHTML=`<b>接著決定：${esc(T.id)} ${esc(cU(T.code))} ${esc(nameOf(T.code))}「${esc(x.lb)}」</b><div class=h>${esc(x.cond)} → ${esc(x.act||'')}｜現在：${x.r&&x.r.v===true?'🔴 成立':x.r&&x.r.pre?'⏸ 起算前已知':x.r&&x.r.v===false?'✓ 沒有成立':'⏳／❔'}</div>${rv?`<div>AI 的看法：<b>${esc(rv.view)}</b>${rv.why?'｜'+esc(rv.why):''}</div>`:'<div class=h>這次回覆沒有對這條訊號的看法（review）。</div>'}<div class=asbtn>${exBtns(T.id,x.key)}</div>`}
  else if(AA_CTX.from=='trade'&&AT_DRAFT){box.innerHTML=`<b>回到交易表單</b><div class=h>剛匯入的資料會重新判斷條件；要自己判斷的條件會顯示 AI 的看法，點一下才勾。</div><div class=asbtn><button class=pri onclick="aaBackTrade()">↩ 回到交易表單</button></div>`}
- else if(AA_CTX.from=='eval'){const n=(B.evTh||[]).length;box.innerHTML=`<b>回到 🔍 評估</b><div class=h>${n?`建立了 ${n} 個規劃中論點${(B.evTh||[]).some(id=>(stThesis(S,id)||{}).ovr)?'（有標「規則外觀察」的，績效另外算）':''}。`:''}剛匯入的資料會重新判斷。</div><div class=asbtn><button class=pri onclick="evOpen({codes:AA.codes,sid:AA.sid})">↩ 回到 🔍 評估</button></div>`}
+ else if(AA_CTX.from=='eval'){const n=(B.evTh||[]).length;box.innerHTML=`<b>回到 🔍 評估</b><div class=h>${n?`建立了 ${n} 個規劃中論點${(B.evTh||[]).some(id=>(stThesis(S,id)||{}).ovr)?'（有標「規則外觀察」的，績效另外算）':''}。`:''}${AA_CTX.view=='co'?(B.wl||[]).length?'已存進「👀 觀察名單」：可以從那裡「📋 轉成規劃中」，買進理由、錯了條件和支柱會一起帶過去。':'這次沒有加進觀察名單。':'剛匯入的資料會重新判斷。'}</div><div class=asbtn>${AA_CTX.view=='co'?`${(B.wl||[]).length?`<button onclick="evOpen({mode:'stock'})">👀 看觀察名單</button>`:''}<button class=pri onclick="evOpen({codes:AA.codes,view:'co'})">↩ 回到 🔍 評估</button>`:'<button class=pri onclick="evOpen({codes:AA.codes,sid:AA.sid})">↩ 回到 🔍 評估</button>'}</div>`}
  el.insertBefore(box,el.children[2]||null)}
 window.aaBackTrade=()=>{if(!AT_DRAFT)return;AT=AT_DRAFT;AT_DRAFT=null;AT._ck='';AA_CTX=null;asOvOpen(asTradeHtml());asTh();asPrev()};
 // 交易表單的「🤖 問 AI」：先把填到一半的交易存起來
