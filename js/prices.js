@@ -62,9 +62,11 @@ async function pxTwse(){try{const r=await fetch(PX_TWSE,{cache:'no-cache'});if(!
   if(t.trim().startsWith('{')){const j=JSON.parse(t),F=j.fields||[],ic=F.indexOf('證券代號'),ip=F.indexOf('收盤價');d=pxRoc(j.date||'');for(const a of j.data||[]){if(ic<0||ip<0)break;px[String(a[ic]).trim()]=String(a[ip]).replace(/,/g,'')}}
   else for(const ln of t.split(/\r?\n/).slice(1)){const a=ln.split('","').map(s=>s.replace(/^"|"$/g,''));if(a.length<9)continue;if(!d)d=pxRoc(a[0]);px[a[1].trim()]=a[8].replace(/,/g,'')}
   return d?pxPut(px,d,'證交所'):0}catch(e){return 0}}
+// 族群分類（data/groups.json 的主要主題）：持股沒填主題、問 AI 帶劇本、「先看公司」和同族群比時才載入
+async function grpLoad(){if(GRPP)return;const g=await pxGet('groups.json');if(g&&g.prim&&g.themes){const th={};for(const k in g.themes)th[k]=g.themes[k].n;GRPP={prim:g.prim,th}}}
 async function pxLoad(force){if(pxBusy)return;pxBusy=1;pxErr='';try{
  if(!Object.keys(IND).length){const ind=await pxGet('industry.json');if(ind)IND=ind.ind||{}}
- if(!GRPP&&grpNeed()){const g=await pxGet('groups.json');if(g&&g.prim&&g.themes){const th={};for(const k in g.themes)th[k]=g.themes[k].n;GRPP={prim:g.prim,th}}}
+ if(!GRPP&&grpNeed())await grpLoad();
  if(!HOLF){const h=await pxGet('mkt/holidays.json');if(h&&Array.isArray(h.tw)){HOLF=1;const t=JSON.stringify(h);if(t!=JSON.stringify(HOL)){HOL=h;ls('lchol',t);calc()}}else if(!HOL)HOL={}}
  const j=await pxGet('prices.json');if(j){PXU=j.upd||'';for(const k of['tse','otc'])if(j[k]&&j[k].date)pxPut(j[k].px||{},j[k].date,k=='tse'?'證交所':'櫃買中心')}else pxErr='讀不到自動價格（離線，或網站還沒有價格資料）';
  // 收盤後（台灣時間 14:00 起的平日）如果還沒有今天的上市收盤價，直接向證交所抓一次（30 分鐘內不重複）

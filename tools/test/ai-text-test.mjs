@@ -5,7 +5,7 @@
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),D=path.join(ROOT,'tools/test/ai');
 const TODAY='2026-11-12';
-const files=['data/stocks.js','js/engine.js','js/ui.js','js/strategy-engine.js','js/thlog.js','js/asset-engine.js','js/prices.js','js/check.js','js/outlook.js','js/strategy-ui.js','js/asset-ui.js','js/eval.js','js/ai-import.js','js/ai-ask.js','js/scen.js'];
+const files=['data/stocks.js','js/engine.js','js/ui.js','js/strategy-engine.js','js/thlog.js','js/asset-engine.js','js/prices.js','js/check.js','js/outlook.js','js/strategy-ui.js','js/asset-ui.js','js/eval.js','js/ai-import.js','js/ai-ask.js','js/watch.js','js/company.js','js/scen.js'];
 let src=files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`const TODAY='${TODAY}';`);
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 // 沒有瀏覽器：document、localStorage 用假的（只要不丟錯）
@@ -16,7 +16,7 @@ ctx.window=ctx;ctx.globalThis=ctx;ctx.AS_HOUR=20;   // 固定「晚上 8 點」�
 vm.runInContext(src,ctx,{filename:'app.js'});const run=c=>vm.runInContext(c,ctx);
 ctx.__S=JSON.parse(fs.readFileSync(path.join(D,'settings.json'),'utf8'));ctx.__SC=JSON.parse(fs.readFileSync(path.join(D,'scenario.json'),'utf8'));ctx.__CK=JSON.parse(fs.readFileSync(path.join(D,'chk.json'),'utf8'));
 run(`S=migrate(__S).o;CK=__CK;for(const k in CKM)delete CKM[k];stSync(S);`);
-const cases={eval:`aaInit({q:'eval',codes:['2454','2330'],sid:'S01',from:'eval'})`,exit:`aaInit({q:'exit',codes:['2330']})`,exitNoRed:`aaInit({q:'exit',codes:['2454']})`,buy:`aaInit({q:'buy',codes:['2454']})`,review:`aaInit({q:'review'})`,fill:`aaInit({q:'fill'})`,free:`aaInit({q:'free'});AA.free='這兩檔接下來的法說會重點？'`,strat:`aaInit({q:'strat'});AA.perf=1;S.stratDoc='測試：共同規則。'`,pre:`aaInit({q:'pre'})`,
+const cases={co:`aaInit({q:'co',codes:['2454','2330'],from:'eval'})`,eval:`aaInit({q:'eval',codes:['2454','2330'],sid:'S01',from:'eval'})`,exit:`aaInit({q:'exit',codes:['2330']})`,exitNoRed:`aaInit({q:'exit',codes:['2454']})`,buy:`aaInit({q:'buy',codes:['2454']})`,review:`aaInit({q:'review'})`,fill:`aaInit({q:'fill'})`,free:`aaInit({q:'free'});AA.free='這兩檔接下來的法說會重點？'`,strat:`aaInit({q:'strat'});AA.perf=1;S.stratDoc='測試：共同規則。'`,pre:`aaInit({q:'pre'})`,
  // 族群劇本（2026-12-05）：有劇本檔和族群分類時，評估、買進每檔多一行；放最後，後面的案例不受影響
  evalScen:`SC=__SC;GRPP={prim:{'2330':'T01','2454':'T02'},th:{T01:'測試主題一',T02:'測試主題二'}};aaInit({q:'eval',codes:['2454','2330'],sid:'S01',from:'eval'})`,buyScen:`aaInit({q:'buy',codes:['2454']})`};
 const up=process.argv.includes('--update');let bad=0;
