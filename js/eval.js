@@ -2,7 +2,7 @@
 // App 先給結論：策略矩陣（只列【選什麼】沒有 ❌ 的策略，依證據等級排序）→ 選一個策略的完整檢核與第 1 批買進試算 → 結論（⛔／⏳／✅）。
 // 三種開法：從股票（輸入代號，最多 3 檔、同一個策略）、從策略（全市場今天【選什麼】沒有 ❌、【何時買】成立的股票）、
 // 📰 週報候選（2026-12-02，wk-cand.js：財報情報週報的全部候選，每檔標符合或最接近的策略）。
-// 從股票有兩種看法（EV.view）：先看公司（不套策略，company.js；直接輸入代號時的預設）、用策略檢核（帶策略進來時的預設）。
+// 從股票有兩種看法（EV.view）：先看公司（不套策略，company.js；第一次輸入代號時的預設）、用策略檢核（帶策略進來時的預設）；同一次使用會記得上次選的。
 // 不建論點、不記交易；問 AI、建立規劃中論點在 PR 乙。
 const EV_GR=[['pre','有初步證據'],['neu','中性'],['few','樣本太少'],['none','沒有回測']];
 // 按鈕上的策略名稱：括號裡的補充說明省略
@@ -98,6 +98,8 @@ function aaEvPick(){const L=evOn();return`<div class=sub>股票與策略</div>${
  <select onchange="aaSet('sid',this.value)">${L.map(s=>`<option value="${s.id}" ${AA.sid==s.id?'selected':''}>${esc(s.id+' '+s.name)}（${esc(evGrN(s.id))}）</option>`).join('')}</select>`}
 // 第 1 批買進試算（文字版）
 function aaEvLine(c,st){const b=evBuy(c,st);if(b&&b.block)return`第 1 批買進試算（App 算的）：⛔ ${b.block}，現在不能買`;if(!b||!b.q)return'';return`第 1 批買進試算（App 算的）：參考價 ${f2(b.px)}、停損 ${b.stop!=null?f2(b.stop)+'（'+b.stopT+'）':'—'}、第 1 批 ${AA.amt?b.q.toLocaleString()+' 股（受限於'+b.by+'）':'（股數不附）'}；買進後這檔占主動 ${b.pct0.toFixed(1)}% → ${b.pct1.toFixed(1)}%（上限 ${b.cap}%）${b.g?`；主題「${b.g}」${b.g0.toFixed(1)}% → ${b.g1.toFixed(1)}%（上限 ${b.gc}%）`:''}${b.warn?`；⚠️ ${b.warn}`:''}${b.rwarn?`；⚠️ ${b.rwarn}`:''}`}
+// 回答格式裡依判斷多出來的段落：⛔ 什麼時候會符合、✅ 不買的理由
+function aaEvAF(){const st=stStrat(S,AA.sid);if(!st)return[];const v=aaCodes().map(c=>evCheck(c,st).v),o=[];if(v.includes('bad'))o.push('什麼時候會符合：⛔ 的每檔一行，寫條件和最快的日期，用【推論】開頭。');if(v.includes('ok'))o.push('不買的理由：✅ 的每檔 2 點，每點一行，附數字或事實。');return o}
 function aaEvAsk(ex){const st=stStrat(S,AA.sid),C=aaCodes();if(!st)return'【要你做的事】（先選策略）';if(!C.length)return'【要你做的事】（先到「🔍 評估」選股票）';
  const R=C.map(c=>({c,r:evCheck(c,st)})),by=k=>R.filter(x=>x.r.v==k),cl=t=>String(t).replace(/〔.〕/g,''),nm=x=>`${x.c} ${nameOf(x.c)}`;
  const L=[`【App 的判斷】（照 ${st.id} ${st.name} v${st.ver} 的規則；證據等級：${evGrN(st.id)}）`];
@@ -106,7 +108,7 @@ function aaEvAsk(ex){const st=stStrat(S,AA.sid),C=aaCodes();if(!st)return'【要
  if(W.length)L.push(`${N()}. 只查還缺的項目${who(W)}：${[...new Set(W.flatMap(x=>x.r.lack.map(z=>cl(z.t))))].join('、')}。`);
  if(B.length)L.push(`${N()}. 造成「不買」的那幾條，App 用的資料對不對${who(B)}。`,`${N()}. 要變成怎樣、最快哪一天，這幾條才會符合${who(B)}（引用上面的條件原文）。`);
  if(O.length)L.push(`${N()}. App 用的資料對不對，有沒有一次性因素讓數字失真（存貨跌價、匯兌、業外、認列時點）${who(O)}。`,`${N()}. 最強的 2 個不買理由，各附一個數字或事實${who(O)}。`);
- L.push(`回答開頭請先用三行：① 資料有沒有錯 ② 缺的項目查到幾項、查不到幾項 ③ 補完之後 App 的判斷會不會改變。之後才寫細節。${ex?'\n補充：'+ex:''}`);
+ L.push(`回答開頭請先用三行：① 資料有沒有錯 ② ${W.length?'缺的項目查到幾項、查不到幾項':B.length?'造成「不買」的那幾條對不對':'有沒有一次性因素'} ③ App 的判斷會不會改變。之後才寫細節。${ex?'\n補充：'+ex:''}`);
  return L.join('\n')}
 
 // ---------- 匯入檢查（ai-import.js 呼叫）

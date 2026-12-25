@@ -17,11 +17,11 @@ let bad=0;const T=(c,m)=>{console.log(`${c?'✓':'✗'} ${m}`);if(!c)bad++},ask=
 run(`S=migrate(__S).o;stSync(S);for(const k of['upd','stBuild','renderTrades','save','asCalc','asStock','asTradeDone','asOvOpen','toast','pxApply'])try{eval(k+'=()=>{}')}catch(e){}window.asStock=()=>{};window.asClose=()=>{};asCur=null;`);
 
 // 虛構的檢核資料：同族群 7 檔（9001 是要看的那檔）、金融 6 檔、ETF、只有 3 檔的小族群
-const F=['c','m20','m60','m120','rsi','hi250','lo250','v','av20','fi','it','mg','ry','rLag','bh','pe','pb','peMed5','peHi5','pbPct10','dps3','pay3','gm','gmQ','eps4','epsY','epsQ','debt','fcf','jp'];
-const mk=o=>F.map(k=>k in o?o[k]:null),base={c:100,m20:98,m60:95,m120:90,rsi:50,hi250:125,lo250:80,v:1000,av20:2000,fi:[10,-5],it:[3,4],mg:[90,95,100],bh:[50,51,52],rLag:0,dps3:2,pay3:40,gmQ:'115-3',eps4:5,epsY:[3,4,5],epsQ:[1,1,1,1,1.2,1.3,1.4,1.5],debt:40,fcf:5e5,peMed5:15,peHi5:25,pbPct10:0.5};
+const F=['c','m20','m60','m120','rsi','hi250','lo250','v','av20','fi','it','mg','ry','rLag','bh','pe','pb','peMed5','peHi5','pbPct10','dps3','pay3','gm','gmQ','eps4','epsY','epsQ','debt','fcf','jp','eqK'];
+const mk=o=>F.map(k=>k in o?o[k]:null),base={c:100,m20:98,m60:95,m120:90,rsi:50,hi250:125,lo250:80,v:1000,av20:2000,fi:[10,-5],it:[3,4],mg:[90,95,100],bh:[50,51,52],rLag:0,dps3:2,pay3:40,gmQ:'115-3',eps4:5,epsY:[3,4,5],epsQ:[1,1,1,1,1.2,1.3,1.4,1.5],debt:40,fcf:5e5,eqK:'115-3',peMed5:15,peHi5:25,pbPct10:0.5};
 const s={'9001':mk({...base,pe:20,pb:2,ry:[1,2,3,10,20,30],gm:[30,31,32,33]})};
 [10,12,14,16,18,null].forEach((pe,i)=>s['901'+i]=mk({...base,av20:1000*(i+1),pe,pb:1+i,ry:[0,0,0,i,i,i],gm:[20,20,20,20+i]}));
-for(let i=0;i<6;i++)s['28'+(10+i)]=mk({...base,pe:9+i,pb:1,ry:[30,20,10,5,-5,-9],gm:null,gmQ:null,fcf:-9e6,debt:92});
+for(let i=0;i<6;i++)s['28'+(10+i)]=mk({...base,pe:9+i,pb:1,ry:[30,20,10,5,-5,-9],gm:null,gmQ:null,eqK:'115-1',fcf:-9e6,debt:92});
 for(let i=0;i<3;i++)s['950'+i]=mk({...base,pe:10,pb:1,ry:[1,1,1,1,1,1],gm:[10,9,8,7]});
 s['0050']=mk({...base});ctx.__CK={_t:1,d:'2026-11-11',rM:'2026-10',f:F,s,mkt:{taiex:{c:20000,hi250:25000,m20:21000,m60:22000}},ind:{}};
 const G={prim:Object.fromEntries(Object.keys(s).filter(c=>/^9/.test(c)).map(c=>[c,c[1]=='5'?'T02':'T01'])),th:{T01:'測試族群',T02:'小族群'}};ctx.__G=G;
@@ -33,13 +33,16 @@ let X=J(`coData('9001')`);
 T(row(X,'估值','本益比').v==='20 倍'&&row(X,'估值','本益比').n[0]==='同族群中位數 14 倍（5 檔）','本益比：和同族群中位數比，不含自己、沒有本益比的不算');
 T(row(X,'成長','月營收年增').v==='10 月 +30%'&&row(X,'成長','月營收年增').n.some(x=>/近 3 個月平均 \+20%/.test(x))&&/5 月 \+1%/.test(row(X,'成長','月營收年增').n.join()),'月營收：月份對得上，近 3 個月平均');
 T(row(X,'成長','單季 EPS').v==='26Q3 1.5 元'&&/去年同季 1 元（\+50%）/.test(row(X,'成長','單季 EPS').n[0]),'單季 EPS 和去年同季比');
+T(row(X,'賺錢能力','毛利率').n[0]==='同族群中位數 22.5%（6 檔）'&&/中位數 \+1\.7%|中位數 \+2\.5%/.test(row(X,'成長','月營收年增').n.join())&&row(X,'現金與負債','負債占資產').n[0]==='同族群中位數 40%（6 檔）','毛利率、營收年增、負債也和同族群比');
 T(X.W.length===0&&X.cnt===6,'沒有要留意的就不列');T(X.top.length===6&&X.top[0].c==='9015'&&X.top[0].pe===null,'同族群成交值由大到小');
 T(row(J(`coData('9500')`),'估值','本益比').n.every(x=>!/同族群/.test(x)),'同族群不到 5 檔就不比');
 {const W=J(`coData('9500')`).W;T(W.some(x=>/毛利率連 2 季下降/.test(x)),'毛利率連 2 季下降會提醒')}
-X=J(`coData('2810')`);T(!X.W.length&&!row(X,'賺錢能力','毛利率')&&!row(X,'現金與負債','自由現金流')&&X.fin===true,'金融業：不列毛利率、現金流，營收變小不提醒');
+X=J(`coData('2810')`);T(X.W.length===1&&/停在 26Q1（應有 26Q2）/.test(X.W[0])&&row(X,'成長','單季 EPS').v==='26Q1 1.5 元','EPS 季別用自己的，過期會寫清楚');
+T(!row(X,'賺錢能力','毛利率')&&!row(X,'現金與負債','自由現金流')&&X.fin===true,'金融業：不列毛利率、現金流，營收變小不提醒');
+run(`__e=CK.s['9001'][CK.f.indexOf('eqK')];CK.s['9001'][CK.f.indexOf('eqK')]=null;for(const k in CKM)delete CKM[k]`);T(row(J(`coData('9001')`),'成長','單季 EPS').v==='最近一季 1.5 元','檢核資料還沒有季別欄位時不亂標');run(`CK.s['9001'][CK.f.indexOf('eqK')]=__e;for(const k in CKM)delete CKM[k]`);
 T(run(`coData('0050')`)===null&&run(`coData('1234')`)===null,'ETF、沒有資料的股票不硬算');
 run(`__k=CK.s['9001'].slice();const set=(k,v)=>CK.s['9001'][CK.f.indexOf(k)]=v;set('pe',30);set('eps4',-1);set('epsQ',[1,1,1,2,1,1,1,1.5]);set('fcf',-5e6);set('ry',[1,40,30,20,10,5]);set('jp',['2026-11-02',-30]);set('rLag',1);for(const k in CKM)delete CKM[k]`);
-{const W=J(`coData('9001')`).W.join('｜');T(['合計虧損','比去年同季少','連 3 個月變小','自由現金流是負的','高於自己近 5 年上緣','單日漲跌 -30%','還沒公布'].every(x=>W.includes(x)),`要留意的都列出來（${W.split('｜').length} 項）`)}
+{const W=J(`coData('9001')`).W.join('｜');T(['合計虧損','比去年同季少','連 3 個月變小','高於自己近 5 年上緣','單日漲跌 -30%','還沒公布'].every(x=>W.includes(x)),`要留意的都列出來（${W.split('｜').length} 項）`)}
 T(/9 月 \+5%/.test(run(`JSON.stringify(coData('9001').G)`)),'最新月營收還沒公布時，月份往前推一個月');run(`CK.s['9001']=__k;for(const k in CKM)delete CKM[k]`);
 
 // ---- 2) 不歸類的股數：和策略同一套算法，每筆風險 1.5%，受個股、族群上限和風險上限限制
@@ -47,6 +50,7 @@ run(`S.Wa=100;S.cashA='';S.cashDa='';asHeatCap=()=>({});ST_RG=null;stExposure=()
 T(run(`coQty('9001',90).q`)===1500&&run(`coQty('9001',90).z.by`)==='每筆風險','停損 −10%：100 萬 × 1.5% ÷ 10 元＝1,500 股');
 T(run(`coQty('9001',96).q`)===2000&&run(`coQty('9001',96).z.by`)==='個股上限','停損近、股數變多時被個股上限 20% 擋下（2,000 股）');
 T(run(`coQty('9001',90).q===stBuyQty(S,'9001',{id:'S9',riskPct:1.5},100,90,1).q`),'和同樣風險的策略算出來相同');
+T(run(`coQty('9001',90).w1`)===15&&/0\.0% → 15\.0%（上限 20%）/.test(run(`coQtyHtml('9001',90)`))&&/「測試族群」0\.0% → 15\.0%（上限 40%）/.test(run(`coQtyHtml('9001',90)`)),'買滿後的占比：這檔和族群');
 T(/低於現價/.test(run(`coQty('9001',100).err`))&&run(`coQty('9001','').err`)===''&&/沒有現價/.test(run(`coQty('1234',5).err`)),'停損高於現價、沒填、沒有現價');
 run(`ST_RG={t:Date.now()+1e9,H:{tot:2,cap:1}}`);T(run(`coQty('9001',90).q`)===0&&/⛔/.test(run(`coQtyHtml('9001',90)`)),'超過風險上限：不能買');run('ST_RG={t:Date.now()+1e9,H:null}');
 
@@ -69,12 +73,26 @@ run(`coPlan('9001');`);T(run('S.theses.length')===1,'同一檔已有論點就不
 run(`S.theses=[];for(let k=0;k<5;k++)S.theses.push(stNewThesis(S,{code:'990'+k,sid:'U',status:'plan'}));CO_P=null;coPlan('9001')`);T(run('CO_P')===null,'規劃中最多 5 個');
 run(`S.theses=[];S.watch=[{c:'9001',sid:'X',d:TODAY,draft:{why:'a'}}];wlPlanGo('9001','X','U')`);T(run('CO_P.why')==='a'&&run('S.theses.length')===0,'觀察名單選「U 不歸類」：走同一張表單，要先填停損');
 
+// 同一檔已經用策略觀察：先看公司用自己的那筆，不動策略那筆
+run(`S.theses=[];S.watch=[{c:'9001',sid:'S01',d:TODAY,note:'策略那筆'},{c:'9001',sid:'X',d:TODAY,src:'self',draft:{why:'AI 查到的',wrongIf:'錯',risk:'最大風險',pillars:[{t:'支柱',chk:'檢查'}],peers:['9011']}}];coPlan('9001');CO_P.stop='90'`);
+T(run('CO_P.why')==='AI 查到的'&&/wlDel\('9001','X'\)/.test(run(`coCard('9001')`))&&!/wlDel\('9001','S01'\)/.test(run(`coCard('9001')`))&&/也用 S01 觀察中/.test(run(`coCard('9001')`)),'帶不套策略那筆的草稿；移除鍵不會刪到策略那筆');
+run('coPlanGo()');{const t=J('S.theses[0]');T(J('S.watch').map(w=>w.sid).join()==='S01'&&t.riskNote==='最大風險'&&t.pillars[0].chk==='檢查'&&t.peers[0]==='9011','建立後只移除那一筆；風險、支柱、同業都帶過去')}
+run(`S.theses=[];S.watch=[{c:'9001',sid:'S01',d:TODAY,note:'策略那筆'}];coPlan('9001');CO_P.stop='90'`);T(run('CO_P.why')==='策略那筆','只有策略那筆時借用它的理由');run('coPlanGo()');T(run('S.watch.length')===1,'但不移除策略那筆');
+run(`S.theses=[];S.watch=[];__h=holdings;holdings=()=>[{ac:'a',n:'9001',q:1,cost:1}];CO_P=null;coPlan('9001')`);T(run('CO_P')===null&&!/建成規劃/.test(run(`coCard('9001')`)),'已經持有的不從這裡建規劃');run('holdings=__h');
+
 // ---- 5) 看法的預設：有帶策略看檢核，沒帶（或不歸類）先看公司；關掉策略頁只留先看公司
 run(`evRender=()=>{};EV.view='st'`);const v=o=>{run(`evOpen(${JSON.stringify(o)})`);return run('EV.view')};
+run(`__n=asNS;asNS=()=>true`);T(!/建成規劃/.test(run(`coCard('9001')`)),'關掉策略頁：沒有建規劃');run('asNS=__n');
 T(v({codes:['9001']})==='co'&&v({codes:['9001'],sid:'S01'})==='st'&&v({codes:['9001'],sid:'U'})==='co'&&v({})==='co','預設的看法');
 
 // ---- 6) 問 AI 的文字：不放股數金額、不提策略、數字來自 App
 run(`S.theses=[];S.watch=[];stExposure=()=>({tot:1e6,mv:0,by:{'9001':123456},grp:{'測試族群':223456},noPx:[],after:()=>1e6});holdings=()=>[{ac:'a',n:'9001',q:7777,cost:1},{ac:'a',n:'9011',q:8888,cost:1}];AA.amt=1;AA_CTX=null;aaInit({q:'co',codes:['9001'],from:'eval'})`);
 const t=run('aaText()');T(!/7,?777|8,?888|123,?456|12\.35 萬|S0\d|策略規則/.test(t)&&/占主動 12\.3%/.test(t)&&/9011/.test(t),'只放占比和代號，勾了附金額也不放');
 T(/本益比 20 倍/.test(t)&&/9015 /.test(t)&&/增資/.test(t)&&/上修還是下修/.test(t)&&/最多問我 3 題/.test(t)&&/"q":"co"/.test(t),'App 的數字、同業、地雷、預估修正、反問都在');T(t.length<3000,`一檔 ${t.length} 字`);
+run(`holdings=()=>[{ac:'p',n:'9001',q:7777,cost:1},{ac:'p',n:'9012',q:1,cost:1}];stExposure=()=>({tot:1e6,mv:0,by:{},grp:{},noPx:[],after:()=>1e6})`);{const x=run('aaText()');T(/被動帳戶已持有/.test(x)&&!/還沒持有/.test(x)&&!/9012 /.test(x.split('我的部位')[1].split('\n')[0]),'只有被動帳戶持有時照實寫；重疊只看主動')}
+run(`__c=CK;CK=null`);T(/還沒讀到/.test(run(`coCard('9001')`))&&/還沒讀到/.test(run(`aaCoStock('9001')`)),'檢核資料還沒讀到：不說成沒有這檔');run('CK=__c');
+
+// ---- 7) 策略檢核的提示詞：三種判斷都有位置放答案
+run(`holdings=()=>[];__v=evCheck;aaInit({q:'eval',codes:['9001'],sid:'S01',from:'eval'})`);const ev=k=>{run(`evCheck=(c,st)=>({v:'${k}',why:'原因',lack:[{sec:'選什麼',t:'缺的項目甲'}],G:[],sel:null})`);return run('aaText()')};
+{const a=ev('wait'),b=ev('bad'),c=ev('ok');T(/只查還缺的項目：缺的項目甲/.test(a)&&!/不買的理由：|什麼時候會符合：/.test(a),'⏳ 只問缺的');T(/App 用的資料對不對/.test(b)&&/什麼時候會符合：/.test(b)&&!/缺的項目查到/.test(b),'⛔ 核對資料、什麼時候會符合');T(/最強的 2 個不買理由/.test(c)&&/不買的理由：/.test(c)&&/一次性因素/.test(c)&&!/缺的項目查到/.test(c),'✅ 核對資料、不買的理由');T([a,b,c].every(x=>/最多問我 3 題/.test(x)&&!/"theses"/.test(x)),'三種都反問 3 題，不請 AI 建論點')}run('evCheck=__v');
 console.log(bad?`${bad} 項失敗`:'先看公司：全部通過');process.exit(bad?1:0);

@@ -335,7 +335,7 @@ window.ckAiAsk=()=>aiOpen({q:'fill'});
 window.ckAiCopy=()=>{const e=$('ckAiT');e.select();const ok=()=>toast('已複製，貼到 AI 對話就可以',0);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(e.value).then(ok,()=>{document.execCommand('copy');ok()});else{document.execCommand('copy');ok()}};
 window.ckMetTog=(id,gi,ii)=>{const T=stThesis(S,id),st=T&&stStrat(S,T.sid),g=st&&stConds(st)[gi],t=g&&g.items[ii];if(!t)return;const on=!(T.met||[]).includes(t);stMetT(id,t,on);ckRefresh()};
 // 檢核資料讀到後，重畫用得到的地方
-function ckRefresh(){try{if(typeof stCalc=='function')stCalc();if(typeof asCalc=='function')asCalc();if(typeof AT!='undefined'&&AT&&typeof asTh=='function'){const b=$('asOvB'),h=b?b.scrollTop:0;asTh();if(b)b.scrollTop=h}else if(typeof asCur!='undefined'&&asCur&&typeof asStock=='function'){const b=$('asOvB'),h=b?b.scrollTop:0;asStock(asCur.c,asCur.ac);if(b)b.scrollTop=h}}catch(e){}}
+function ckRefresh(){try{if(typeof stCalc=='function')stCalc();if(typeof asCalc=='function')asCalc();if(typeof AT!='undefined'&&AT&&typeof asTh=='function'){const b=$('asOvB'),h=b?b.scrollTop:0;asTh();if(b)b.scrollTop=h}else if(typeof asCur!='undefined'&&asCur&&typeof asStock=='function'){const b=$('asOvB'),h=b?b.scrollTop:0;asStock(asCur.c,asCur.ac);if(b)b.scrollTop=h}else if($('asOv')&&$('asOv').style.display=='flex'&&document.querySelector('#asOvB .evc')&&!($('evIn')||{}).value&&typeof evRender=='function'){const b=$('asOvB'),h=b.scrollTop;evRender();b.scrollTop=h}}catch(e){}}
 // 依策略的結論：可以買或加碼／還差幾項／不買條件成立／已達上限
 // 自動判斷的看 ✅❌❔；要自己判斷的看論點有沒有勾；「依序加碼」看下一批的條件
 // 依策略的結論：可以買或加碼／還差幾項／不買條件成立／已達上限／加碼間隔還沒到

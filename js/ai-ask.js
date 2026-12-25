@@ -132,7 +132,7 @@ const AA_RQ={exit:['先寫最不利於續抱的解讀，再寫另一面。','不
  fill:[AA_REPS,'每一項寫年度、共識值或單一機構；和 App 現有資料差 15% 以上的另外列出；查不到的寫查過哪裡。'],
  free:[AA_REPS,'決定由我做。'],
  pre:['只查隔夜消息有沒有改變清單上任何一項；不重算 App 的數字，不建議新的買賣。','不建議放寬停損、延後出場或取消照規則的單；規則是收盤確認、隔天開盤執行。','消息要附來源和時間（台灣時間）；查不到就寫查不到。','決定由我做。'],
- eval:['只補資料、核對資料，不評論公司好不好（那個我另外問）。不要用「快符合了」代替符合；【不買】成立就是不買，除非指出資料錯誤。',AA_REPS,AA_RSC,'決定由我做。'],
+ eval:['只補資料、核對資料；除了上面要你寫的，不評論公司好不好（那個我另外問）。不要用「快符合了」代替符合；【不買】成立就是不買，除非指出資料錯誤。',AA_REPS,AA_RSC,'決定由我做。'],
  strat:['每一項修改都要標 dir（loosen 放寬／tighten 收緊）和 basis（logic 邏輯／limit 硬限制／test 事前登記的測試），沒有依據的不要提。','放寬的修改（停損變寬、條件變鬆、上限變大）只適用之後新建的部位；大盤從高點回檔 10% 以上的期間不放寬。','不接受「用同一段歷史資料再調一次參數」當依據；要測的寫成「待回測」，不要直接改。','已平倉的論點不到 20 筆時，不用勝率判斷策略好壞。','決定由我做。']};
 // 策略檢核只補資料：沒有族群劇本那一行時，不放劇本的規則和格式（2026-12-25）
 const aaNoSc=q=>q=='eval'&&!(typeof scLine=='function'&&aaCodes().some(c=>scLine(c))),aaScF=(q,L)=>aaNoSc(q)?L.filter(t=>!/族群劇本/.test(t)):L;
@@ -143,7 +143,7 @@ const AA_ASK3='最多問我 3 題只有我能回答的（例如想放多久、�
 const AA_AF={eval:['每檔一個小標題「代號 名稱」，下面一張表：項目｜App｜查到（來源、日期）｜差異。只列這次有查的項目。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
  buy:['每檔一個小標題「代號 名稱」，下面一張表：條件｜App 判斷｜查到（來源、日期）｜結果。只列 ❌、⏳、❔ 和這次有查的條件。','反方：最多 3 點，每點一行，用【推論】開頭。','劇本：每檔一行，和族群劇本一致或不一致、哪個象限對它最不利（上面沒有族群劇本就省略）。'],
  review:['「不照做」「不適用」逐筆一張表：日期｜論點｜原因現在還成立嗎｜來源。','違反規則：有才列，每項一行；沒有就寫「沒有」。','前瞻資料一張表：代號｜法人 EPS 預估（機構、日期）｜主題狀態｜來源。','劇本：一張表：主題｜持有代號｜最可能象限的記號｜風險格的記號（上面沒有族群劇本就省略）。']};
-const aaAnsFmt=q=>AA_AF[q]?'【回答格式】照這個順序，不要加其他段落，不寫結語：\n'+['開頭三行（照【要你做的事】最後一段）。'].concat(aaScF(q,AA_AF[q]),q=='eval'||q=='buy'?[AA_ASK3]:[],['最後是 ```json 區塊（照【輸出格式】）。']).map((t,i)=>`${i+1}. ${t}`).join('\n')+`\n${q=='review'?'表格以外 400 字以內':'每檔表格以外 250 字以內'}；同一個數字只寫一次。`:'';
+const aaAnsFmt=q=>AA_AF[q]?'【回答格式】照這個順序，不要加其他段落，不寫結語：\n'+['開頭三行（照【要你做的事】最後一段）。'].concat(aaScF(q,AA_AF[q]),q=='eval'?aaEvAF():[],q=='eval'||q=='buy'?[AA_ASK3]:[],['最後是 ```json 區塊（照【輸出格式】）。']).map((t,i)=>`${i+1}. ${t}`).join('\n')+`\n${q=='review'?'表格以外 400 字以內':'每檔表格以外 250 字以內'}；同一個數字只寫一次。`:'';
 // 每種問題可以匯回 App 的欄位；匯入端也用同一張表檢查（ai-import.js）
 const AA_QK={exit:['review','outlook','events'],buy:['manual','outlook','events'],review:['outlook','themes','events'],fill:['outlook','themes','events'],free:['outlook','events'],strat:['strategies'],pre:['events'],eval:['theses','manual','outlook','events'],co:['watch','outlook','events']};
 function aaFmt(snap){const q=AA.q,y=+TODAY.slice(0,4),CS=new Set(q=='strat'||q=='pre'?[]:aaCodes()),Ts=(S.theses||[]).filter(T=>q!='strat'&&q!='pre'&&T.status!='exit'&&(CS.has(cU(T.code))||T.id==AA.th)).map(T=>{const st=stStrat(S,T.sid);return`${T.id} ${cU(T.code)} ${T.sid} v${T.sver||(st&&st.ver)||''}`});
@@ -207,7 +207,7 @@ function aaText(){const snap=aaSnap(),q=AA.q,P=[q=='strat'?`【投資帳本｜${
 // ---------- 畫面（在 ai-import.js 的 🤖 AI 討論面板「📋 問 AI」分頁）
 function aaInit(o){o=o||{};if(o.th&&o.rule)AA_CTX={from:'exit',th:o.th,rule:o.rule};else if(o.from=='trade'||o.from=='eval'){}else if(o.q)AA_CTX=null;const al=aaAlertCodes();let codes=o.codes?o.codes.map(cU):[];if(o.th&&!codes.length){const T=stThesis(S,o.th);if(T)codes=[cU(T.code)]}
  const q=o.q||(al.length?'exit':'review');AA=Object.assign({},AA,{q,th:o.th||'',rule:o.rule||'',sid:o.sid||'',free:'',codes,scope:q=='eval'||q=='co'?'pick':codes.length?(codes.length==1?'one':'pick'):q=='review'?'all':q=='exit'&&al.length?'alert':'all'})}
-window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule='';if(v=='eval'&&!stStrat(S,AA.sid))AA.sid=(evOn()[0]||{}).id||'';if(v=='co')coLoad()}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
+window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule='';if(v=='eval'&&!stStrat(S,AA.sid))AA.sid=(evOn()[0]||{}).id||'';if(v=='co'){AA.codes=AA.codes.slice(0,3);coLoad()}}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
 window.aaPick=(c,on)=>{AA.codes=AA.codes.filter(x=>x!=c);if(on)AA.codes.push(c);aaRender()};
 function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined'&&AIMK=='us'&&aiUs()){el.innerHTML=usAskHtml();return}
  if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
@@ -261,7 +261,7 @@ function aaAfterImport(B){const el=$('asOvB');if(!el||!AA_CTX)return;const box=d
   AA_CTX.view=rv?rv.view:'';AA_CTX.ai=B.ai||'';
   box.innerHTML=`<b>接著決定：${esc(T.id)} ${esc(cU(T.code))} ${esc(nameOf(T.code))}「${esc(x.lb)}」</b><div class=h>${esc(x.cond)} → ${esc(x.act||'')}｜現在：${x.r&&x.r.v===true?'🔴 成立':x.r&&x.r.pre?'⏸ 起算前已知':x.r&&x.r.v===false?'✓ 沒有成立':'⏳／❔'}</div>${rv?`<div>AI 的看法：<b>${esc(rv.view)}</b>${rv.why?'｜'+esc(rv.why):''}</div>`:'<div class=h>這次回覆沒有對這條訊號的看法（review）。</div>'}<div class=asbtn>${exBtns(T.id,x.key)}</div>`}
  else if(AA_CTX.from=='trade'&&AT_DRAFT){box.innerHTML=`<b>回到交易表單</b><div class=h>剛匯入的資料會重新判斷條件；要自己判斷的條件會顯示 AI 的看法，點一下才勾。</div><div class=asbtn><button class=pri onclick="aaBackTrade()">↩ 回到交易表單</button></div>`}
- else if(AA_CTX.from=='eval'){const n=(B.evTh||[]).length;box.innerHTML=`<b>回到 🔍 評估</b><div class=h>${n?`建立了 ${n} 個規劃中論點${(B.evTh||[]).some(id=>(stThesis(S,id)||{}).ovr)?'（有標「規則外觀察」的，績效另外算）':''}。`:''}${AA_CTX.view=='co'?(B.wl||[]).length?'已存進「👀 觀察名單」：可以從那裡「📋 轉成規劃中」，買進理由、錯了條件和支柱會一起帶過去。':'這次沒有加進觀察名單。':'剛匯入的資料會重新判斷。'}</div><div class=asbtn>${AA_CTX.view=='co'?`${(B.wl||[]).length?`<button onclick="evOpen({mode:'stock'})">👀 看觀察名單</button>`:''}<button class=pri onclick="evOpen({codes:AA.codes,view:'co'})">↩ 回到 🔍 評估</button>`:'<button class=pri onclick="evOpen({codes:AA.codes,sid:AA.sid})">↩ 回到 🔍 評估</button>'}</div>`}
+ else if(AA_CTX.from=='eval'){const n=(B.evTh||[]).length;box.innerHTML=`<b>回到 🔍 評估</b><div class=h>${n?`建立了 ${n} 個規劃中論點${(B.evTh||[]).some(id=>(stThesis(S,id)||{}).ovr)?'（有標「規則外觀察」的，績效另外算）':''}。`:''}${B.q=='co'?(B.wl||[]).length?'已存進「👀 觀察名單」'+(evNS()?'。':'：可以從那裡「📋 轉成規劃中」，買進理由、錯了條件和支柱會一起帶過去。'):'這次沒有加進觀察名單。':'剛匯入的資料會重新判斷。'}</div><div class=asbtn>${B.q=='co'?`${(B.wl||[]).length?`<button onclick="evOpen({mode:'stock'})">👀 看觀察名單</button>`:''}<button class=pri onclick="evOpen({codes:AA.codes,view:'co'})">↩ 回到 🔍 評估</button>`:'<button class=pri onclick="evOpen({codes:AA.codes,sid:AA.sid})">↩ 回到 🔍 評估</button>'}</div>`}
  el.insertBefore(box,el.children[2]||null)}
 window.aaBackTrade=()=>{if(!AT_DRAFT)return;AT=AT_DRAFT;AT_DRAFT=null;AT._ck='';AA_CTX=null;asOvOpen(asTradeHtml());asTh();asPrev()};
 // 交易表單的「🤖 問 AI」：先把填到一半的交易存起來

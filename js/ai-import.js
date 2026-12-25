@@ -182,7 +182,7 @@ function aiFlag(P){const sus=(it,why)=>{if(!why.length)return;it.sus=why;if(it.o
    if((it.dir=='loosen'||(it.autoL||[]).length)&&dd!=null&&dd<=-10)w.push(`大盤離高點 ${dd.toFixed(1)}%（回檔 10% 以上），這段期間不放寬`);sus(it,w)}}
  for(const it of P.rv)it.tg=3;for(const it of P.mn){it.tg=3;if(!(it.h&&it.h.src&&it.h.src.length))sus(it,['沒有附來源'])}
  // 2026-11-12：依問題類型限制可以匯入的欄位（AI 不一定照提示做）；沒有 q 的匯入（每天記交易）不受限制
- const QK=typeof AA_QK!='undefined'?AA_QK[P.meta.q]:null;if(QK){const G={trades:P.tr,theses:P.th,updates:P.up,events:P.ev,outlook:P.ol,themes:P.tm,strategies:P.sg,review:P.rv,manual:P.mn,...(P.meta.q=='co'?{watch:P.wl}:{})},nm=(typeof AA_Q!='undefined'&&AA_Q[P.meta.q])||P.meta.q;
+ const QK=typeof AA_QK!='undefined'?AA_QK[P.meta.q]:null;if(QK){const G={trades:P.tr,theses:P.th,updates:P.up,events:P.ev,outlook:P.ol,themes:P.tm,strategies:P.sg,review:P.rv,manual:P.mn},nm=(typeof AA_Q!='undefined'&&AA_Q[P.meta.q])||P.meta.q;
   P.qBad=[];for(const k in G){if(QK.includes(k)||!(G[k]||[]).length)continue;P.qBad.push(k);for(const it of G[k])sus(it,[`「${nm}」的回覆不該有 ${k}`])}}
  if((P.meta.q=='eval'||P.meta.q=='co')&&typeof evImpFlag=='function')evImpFlag(P,sus)}
 const aiTg=it=>it.tg?` <span class="aitg t${it.tg}">${AI_TG[it.tg]}</span>`:'';

@@ -26,14 +26,14 @@ function wlEval(){if(typeof CK=='undefined'||!CK||!CK.s||typeof evCheck!='functi
   const px=typeof evPx=='function'?evPx(w.c):null,dr=w.draft||{};return{w,st,T,v:X?'tool':r?r.v:'bad',why:X?(dr.why||w.note||`${wlSidN(w.sid,w)}：只追蹤價格與理由`):r?r.why:'這個策略已經不存在',n:X?50:r?r.lack.length:99,px,chg:px!=null&&w.px0>0?(px/w.px0-1)*100:null}});
  const o={ok:0,wait:1,tool:1.5,bad:2};L.sort((a,b)=>o[a.v]-o[b.v]||a.n-b.n||(a.w.c<b.w.c?-1:1));WLC={k,L};return L}
 // 🔍 評估畫面最上面的名單
-function wlHtml(){const A=wlAll();if(!A.length)return`<div id=wlBox class=evdrop><div class=sub>👀 觀察名單</div><div class=h>還沒有。評估一檔股票，或用「從策略找股票」找到想追蹤的，按「👀 加入觀察」。有選策略的，每天會用策略規則重新判斷。</div></div>`;
+function wlHtml(){const A=wlAll();if(!A.length)return`<div id=wlBox class=evdrop><div class=sub>👀 觀察名單</div><div class=h>還沒有。評估一檔股票${evNS()?'':'，或用「從策略找股票」找到想追蹤的'}，按「👀 加入觀察」。${evNS()?'':'有選策略的，每天會用策略規則重新判斷。'}</div></div>`;
  const L=wlEval();if(!L)return`<div id=wlBox class=evdrop><div class=sub>👀 觀察名單（${A.length}）</div><div class=h>檢核資料讀取中…</div></div>`;const ic={ok:'✅',wait:'⏳',bad:'⛔',tool:'🧭'},nOk=L.filter(x=>x.v=='ok'&&!x.T).length;
  return`<div id=wlBox class=evdrop><div class=sub>👀 觀察名單（${A.length}）${nOk?`　<span class=ok>${nOk} 檔可以準備買</span>`:''}</div>${L.map(x=>{const w=x.w,age=Math.round((Date.parse(TODAY)-Date.parse(w.d||TODAY))/864e5);
   const X=w.sid==WL_X,op=X?`evOpen({codes:['${w.c}'],mode:'stock'})`:`evOpen({codes:['${w.c}'],sid:'${w.sid}',mode:'stock'})`,dr=w.draft||{};
   return`<div class=tmr><a href="#" onclick="${op};return false"><b>${ic[x.v]} ${esc(w.c)} ${esc(nameOf(w.c))}</b></a>（${esc(wlSidN(w.sid,w))}）${x.T?` <span class="thc on">已有 ${esc(x.T.id)}</span>`:''}${x.chg!=null?` <span class=h>加入後</span> <b class="${x.chg>=0?'up':'dn'}">${x.chg>=0?'+':''}${x.chg.toFixed(1)}%</b>`:''} <span class=h>${age} 天</span>
    <div class="${x.v=='ok'?'ok':'h'}">${x.v=='ok'?'條件都符合，可以準備買':(X?'💡 ':'')+esc(String(x.why).slice(0,X?140:90))}</div>${dr.risk?`<div class=h>⚠️ 風險：${esc(String(dr.risk).slice(0,90))}</div>`:''}${(dr.pillars||[]).length?`<div class=h>支柱草稿 ${dr.pillars.length} 根${(dr.peers||[]).length?`｜同業 ${esc(dr.peers.join('、'))}`:''}</div>`:''}${dr.src?`<div class=h>來源：${esc(String(dr.src).slice(0,80))}</div>`:''}${w.note?`<div class=h>📝 ${esc(w.note)}</div>`:''}
-   <button onclick="${op}">🔍 ${X?'評估':'看條件'}</button>${x.T?'':`<button onclick="wlPlan('${w.c}','${w.sid}')">📋 轉成規劃中</button>`}<button onclick="wlNote('${w.c}','${w.sid}')">📝</button><button onclick="grpAsk('${w.c}')" title="所屬主題">🏷 ${esc(stGrpOf(S,w.c)[0])}</button><button onclick="wlDel('${w.c}','${w.sid}')">移除</button></div>`}).join('')}
-  <div class=h>依「可以買 → 還差幾項 → 不套策略 → 不買」排序。只是追蹤，不是論點，不算進策略績效。「📋 轉成規劃中」會建立規劃中論點並帶入草稿（買進理由、錯了條件、支柱、同業），打開表單讓你改。</div></div>`}
+   <button onclick="${op}">🔍 ${X?'評估':'看條件'}</button>${x.T||evNS()?'':`<button onclick="wlPlan('${w.c}','${w.sid}')">📋 轉成規劃中</button>`}<button onclick="wlNote('${w.c}','${w.sid}')">📝</button><button onclick="grpAsk('${w.c}')" title="所屬主題">🏷 ${esc(stGrpOf(S,w.c)[0])}</button><button onclick="wlDel('${w.c}','${w.sid}')">移除</button></div>`}).join('')}
+  <div class=h>${evNS()?'只是追蹤，不影響任何數字。':`依「可以買 → 還差幾項 → 不套策略 → 不買」排序。只是追蹤，不是論點，不算進策略績效。「📋 轉成規劃中」會建立規劃中論點並帶入草稿（買進理由、錯了條件、支柱、同業），打開表單讓你改。`}</div></div>`}
 // 觀察名單 → 規劃中論點（2026-11-21）：選策略（工具自選的要選一個，或「U 不歸類」）→ 建立論點、帶入草稿 → 從觀察名單移除 → 打開論點表單
 const wlPlanN=()=>(S.theses||[]).filter(T=>T.status=='plan').length,WL_PMAX=()=>typeof EV_PLAN_MAX!='undefined'?EV_PLAN_MAX:5;
 window.wlPlan=(c,sid)=>{c=cU(c);const w=wlAll().find(x=>x.c==c&&x.sid==sid);if(!w)return;
