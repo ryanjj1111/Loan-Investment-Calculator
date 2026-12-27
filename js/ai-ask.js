@@ -124,6 +124,13 @@ ${sk.length?sk.join('\n'):'（這個月沒有）'}
 回答開頭請先用兩行：① 找到幾項、查不到幾項 ② 哪些和 App 現有資料差很多。之後才寫細節。${ex?'\n補充：'+ex:''}`;
  if(q=='eval')return aaEvAsk(ex);
  if(q=='free')return`【我的問題】\n${ex||'（請在 App 裡填寫問題）'}\n\n要匯回 App 的內容只能有 outlook（前瞻資料）和 events（之後的日期）。`;return''}
+// 消息來源分級（2026-12-27）：名單在 data/sources.json，其他讀公開資料的工具也用同一份；讀不到時只給一句大原則
+let AA_SRC=null,AA_SRL=0;
+function aaSrcLoad(cb){if(AA_SRC||AA_SRL||typeof pxGet!='function')return;AA_SRL=1;pxGet('sources.json').then(j=>{AA_SRL=0;if(j&&Array.isArray(j.tiers)&&Array.isArray(j.s)){AA_SRC=j;if(cb)cb()}},()=>{AA_SRL=0})}
+// us：美股的問題只列美股和共用的來源
+function aaSrcRule(us){const J=AA_SRC;if(!J)return'來源以公告、交易所、公司新聞稿和主要財經媒體為主；評論、券商文章只當線索；論壇、社群不用。';
+ const nm=t=>J.s.filter(x=>x.t==t&&x.p&&(!us||x.m!='tw')).map(x=>x.n).join('、'),mk='①②③';
+ return'來源分級：'+J.tiers.filter(x=>x.t>0).map((x,i)=>`${mk[i]}${x.n}${nm(x.t)?`（${nm(x.t)}）`:''}${x.use}`).join('；')+'。'+J.tiers.filter(x=>!x.t).map(x=>`${x.n}${x.use}`).join('')+'。Yahoo、MSN 是轉載，要寫原本的媒體。'}
 // 回答規則依問題類型（2026-11-12）：原本 5 條都是為出場寫的，買進、復盤也套同一套
 const AA_R0='三種來源分開標：【App】上面 App 給的數字、【查到】你查到的（附來源和日期）、【推論】你自己的推論。',AA_RSC='有「族群劇本」那一行時：劇本是背景，不能推翻策略規則，也不能拿來放寬條件；只回答這檔和劇本一致或不一致、哪個象限對它最不利。',AA_REPS='EPS 預估只輸出寫明機構、日期、數字的；未具名來源不要輸出。查不到就寫查不到，不要推算。';
 const AA_RQ={exit:['先寫最不利於續抱的解讀，再寫另一面。','不建議放寬停損或延後出場；認為規則不適用時，只能引用策略原文或指出資料錯誤。',AA_REPS,'決定由我做，不用替我選「照規則賣出／不適用／不照做」。'],
@@ -136,7 +143,7 @@ const AA_RQ={exit:['先寫最不利於續抱的解讀，再寫另一面。','不
  strat:['每一項修改都要標 dir（loosen 放寬／tighten 收緊）和 basis（logic 邏輯／limit 硬限制／test 事前登記的測試），沒有依據的不要提。','放寬的修改（停損變寬、條件變鬆、上限變大）只適用之後新建的部位；大盤從高點回檔 10% 以上的期間不放寬。','不接受「用同一段歷史資料再調一次參數」當依據；要測的寫成「待回測」，不要直接改。','已平倉的論點不到 20 筆時，不用勝率判斷策略好壞。','決定由我做。']};
 // 策略檢核只補資料：沒有族群劇本那一行時，不放劇本的規則和格式（2026-12-25）
 const aaNoSc=q=>q=='eval'&&!(typeof scLine=='function'&&aaCodes().some(c=>scLine(c))),aaScF=(q,L)=>aaNoSc(q)?L.filter(t=>!/族群劇本/.test(t)):L;
-const aaRules=q=>'【回答規則】\n'+[AA_AF[q]?AA_R0.replace(/。$/,'；照【回答格式】用表格欄位標，句子裡不用再標。'):AA_R0].concat(aaScF(q,AA_RQ[q]||AA_RQ.free)).map((t,i)=>`${i+1}. ${t}`).join('\n');
+const aaRules=q=>'【回答規則】\n'+[AA_AF[q]?AA_R0.replace(/。$/,'；照【回答格式】用表格欄位標，句子裡不用再標。'):AA_R0].concat(aaScF(q,AA_RQ[q]||AA_RQ.free)).concat(q=='strat'?[]:[aaSrcRule()]).map((t,i)=>`${i+1}. ${t}`).join('\n');
 // 回答的版型（2026-12-05）：手機上好讀。只規定順序和放法，不改上面要查的內容
 // AA_ASK3（2026-12-25）：最後反問使用者，把只有他知道的條件問出來
 const AA_ASK3='最多問我 3 題只有我能回答的（例如想放多久、能接受跌多少），每題附你的建議；沒有就省略。';
@@ -209,8 +216,8 @@ function aaInit(o){o=o||{};if(o.th&&o.rule)AA_CTX={from:'exit',th:o.th,rule:o.ru
  const q=o.q||(al.length?'exit':'review');AA=Object.assign({},AA,{q,th:o.th||'',rule:o.rule||'',sid:o.sid||'',free:'',codes,scope:q=='eval'||q=='co'?'pick':codes.length?(codes.length==1?'one':'pick'):q=='review'?'all':q=='exit'&&al.length?'alert':'all'})}
 window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule='';if(v=='eval'&&!stStrat(S,AA.sid))AA.sid=(evOn()[0]||{}).id||'';if(v=='co'){AA.codes=AA.codes.slice(0,3);coLoad()}}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
 window.aaPick=(c,on)=>{AA.codes=AA.codes.filter(x=>x!=c);if(on)AA.codes.push(c);aaRender()};
-function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined'&&AIMK=='us'&&aiUs()){el.innerHTML=usAskHtml();return}
- if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
+function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined'&&AIMK=='us'&&aiUs()){aaSrcLoad(aaRender);el.innerHTML=usAskHtml();return}
+ aaSrcLoad(aaRender);if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
  const T=AA.th?stThesis(S,AA.th):null,x=T&&AA.rule?exRules(stStrat(S,T.sid)).find(z=>z.key==AA.rule):null;
  const scs=Object.entries(AA_SC).filter(([k])=>k!='one'||AA.codes.length==1).map(([k,v])=>`<option value="${k}" ${AA.scope==k?'selected':''}>${v}${k=='alert'?'（'+al.length+' 檔）':k=='all'?'（'+aaActive().length+' 檔）':k=='one'?'：'+nm(AA.codes[0]):''}</option>`).join('');
  el.innerHTML=`${AA_CTX&&AA_CTX.from=='trade'&&AT_DRAFT?`<div class=stal style="margin-bottom:6px">從交易表單來的（${esc(cU(AT_DRAFT.c))} ${esc(nameOf(AT_DRAFT.c))}）<button class=lk onclick="aaBackTrade()">↩ 不匯入，回到交易表單</button></div>`:''}<div class=h>按「📋 複製」後貼到任何 AI 對話（Claude、Gemini…）。AI 用「投資帳本 v1」回覆後，切到「📥 貼上回覆」匯入；匯入前都會先預覽。</div>

@@ -4,6 +4,7 @@
 // 歷史資料存在 data/ck/（每月一個檔案），第一次會往回補抓；每次執行有時間上限，沒抓完的下次接著抓
 // 用法：node tools/fetch-checks.mjs [分鐘上限，預設 12]
 import fs from 'node:fs';
+import { colIx, finGap, gapDue, mergeFin } from './fin-lib.mjs';
 const T0=Date.now(),BUDGET=(+process.argv[2]||12)*60e3,left=()=>BUDGET-(Date.now()-T0);
 const UA={'User-Agent':'Mozilla/5.0 (compatible; Loan-Investment-Calculator data bot; +https://github.com/ryanjj1111/Loan-Investment-Calculator)'};
 const keep=c=>/^(\d{4}|00\d{2,4}[A-Z]?)$/.test(c);
@@ -168,7 +169,9 @@ async function valDay(d){const a=await get(`https://www.twse.com.tw/rwd/zh/after
 
 // ---------- 財報（公開資訊觀測站彙總報表：綜合損益表、資產負債表、現金流量表；單位千元）
 // 公布期限：第一季 5/15、第二季 8/14、第三季 11/14、年報隔年 3/31；期限前每天重抓一次，之後不再重抓
-const FIN=rd('data/ck/fin.json')||{};ST.finAt=ST.finAt||{};
+const FIN=rd('data/ck/fin.json')||{};ST.finAt=ST.finAt||{};ST.finGap=ST.finGap||{};
+// 還在交易的股票（最近一個月的收盤價檔）：已下市的不當成漏抓
+const LIVE=new Set((()=>{for(const m of[today.slice(0,7),monthsBack(1)[0]]){const j=rd(`data/px/${m}.json`);if(j&&(j.codes||[]).length>500){const k=Object.keys(j.d).sort().pop();return j.codes.filter((c,i)=>j.d[k][i]!=null)}}return[]})());
 const finDue=(y,s)=>{const Y=y+1911;return s==1?`${Y}-05-20`:s==2?`${Y}-08-19`:s==3?`${Y}-11-19`:`${Y+1}-04-05`};
 const finOpen=(y,s)=>{const Y=y+1911;return s==1?`${Y}-04-01`:s==2?`${Y}-07-01`:s==3?`${Y}-10-01`:`${Y+1}-01-01`};
 const SEAS=(()=>{const L=[];const t=twNow();let y=t.getUTCFullYear()-1911,s=Math.floor(t.getUTCMonth()/3);if(s==0){y--;s=4}for(let k=0;k<9;k++){L.push([y,s]);s--;if(s==0){y--;s=4}}return L})();
@@ -179,13 +182,17 @@ async function mops(kind,y,s,ty){const u=`https://mopsov.twse.com.tw/mops/web/aj
  for(let k=0;k<2;k++){const w=(last.mops||0)+4000-Date.now();if(w>0)await sleep(w);last.mops=Date.now();try{const r=await fetch(u,{method:'POST',headers:Object.assign({},UA,{'Content-Type':'application/x-www-form-urlencoded'}),body,signal:AbortSignal.timeout(Math.max(30e3,Math.min(220e3,left()-20e3)))});if(r.ok)return await r.text();say(`  HTTP ${r.status} ${kind} ${y}/${s} ${ty}`)}catch(e){say(`  失敗 ${kind} ${y}/${s} ${ty}：${e.message}`)}if(left()<120e3)break;await sleep(5000)}return null}
 const cellT=x=>x.replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').trim();
 function mopsRows(h,cols){const out={};for(const tb of h.match(/<table[^>]*>[\s\S]*?<\/table>/gi)||[]){const th=[...tb.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(m=>cellT(m[1]));const ic=th.indexOf('公司代號');if(ic<0)continue;
-  const ix=cols.map(alts=>{for(const a of alts){const i=th.indexOf(a);if(i>=0)return i}return-1});
+  const ix=cols.map(alts=>colIx(th,alts));if(ix[ix.length-1]<0)say(`  欄位對不到（${(tb.match(/<tr/gi)||[]).length} 列）：${th.join('｜').slice(0,900)}`);
   for(const tr of tb.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi)||[]){const td=[...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>cellT(m[1]));if(td.length<th.length-1)continue;const c=td[ic];if(!keep(c))continue;out[c]=ix.map(i=>i>=0?nz(td[i]):null)}}return out}
-const FCOL={sb04:[['營業收入'],['營業毛利（毛損）淨額','營業毛利（毛損）'],['基本每股盈餘（元）']],sb05:[['資產總計','資產總額'],['負債總計','負債總額']],sb20:[['營業活動之淨現金流入（流出）'],['投資活動之淨現金流入（流出）']]};
+const FCOL={sb04:[['營業收入'],['營業毛利（毛損）淨額','營業毛利（毛損）'],['基本每股盈餘（元）',/^基本每股(盈餘|虧損|盈虧)/]],sb05:[['資產總計','資產總額'],['負債總計','負債總額']],sb20:[['營業活動之淨現金流入（流出）'],['投資活動之淨現金流入（流出）']]};
 {let nf=0;const ALLF=[...new Set([...NEEDF,...FNEED.sb20])].map(k=>k.split('-').map(Number)).sort((a,b)=>b[0]-a[0]||b[1]-a[1]);for(const [y,s] of ALLF){const key=y+'-'+s;const T=FIN[key]=FIN[key]||{};const open=today>=finOpen(y,s),closed=today>finDue(y,s);if(!open)continue;
   for(const kind of['sb04','sb05','sb20']){if(!(FNEED[kind]||NEEDF).has(key))continue;if(left()<150e3)break;
-   const k2=kind+'|'+key,done=T[kind]&&(closed?T[kind+'_c']:ST.finAt[k2]==today);if(done||failed('f|'+k2))continue;let ok=0;const o=T[kind]||{};
-   for(const ty of['sii','otc']){if(left()<150e3)break;const h=await mops(kind,y,s,ty);nf++;if(!h)continue;const R=mopsRows(h,FCOL[kind]);if(Object.keys(R).length>20){Object.assign(o,R);ok++}}
+   const k2=kind+'|'+key,done=T[kind]&&(closed?T[kind+'_c']:ST.finAt[k2]==today);
+   // 抓完後還有公司缺（金控的期限比較晚）：隔幾天再抓，只補缺的，不算失敗次數
+   const gap=done&&closed&&gapDue(ST.finGap[k2],today)?finGap(FIN,kind,y,s,LIVE):[];if(done&&!gap.length||!done&&failed('f|'+k2))continue;
+   let ok=0,o=T[kind]||{};
+   for(const ty of['sii','otc']){if(left()<150e3)break;const h=await mops(kind,y,s,ty);nf++;if(!h)continue;const R=mopsRows(h,FCOL[kind]);if(Object.keys(R).length>20){o=mergeFin(o,gap.length?Object.fromEntries(gap.filter(c=>R[c]).map(c=>[c,R[c]])):R);ok++}}
+   if(gap.length){const r=ST.finGap[k2]||{n:0};ST.finGap[k2]={n:r.n+1,at:today};T[kind]=o;const L=finGap(FIN,kind,y,s,LIVE);say(`財報補抓 ${kind} ${y}/${s}：原本缺 ${gap.length} 家，還缺 ${L.length} 家${L.length?`（${L.slice(0,20).join('、')}）`:''}`);continue}
    if(ok==2){T[kind]=o;ST.finAt[k2]=today;if(closed)T[kind+'_c']=1;say(`財報 ${kind} ${y}/${s}：${Object.keys(o).length} 家`)}else if(closed)fail('f|'+k2);else if(ok)T[kind]=o}}
  for(const k in FIN)if(!ALLF.some(([y,s])=>y+'-'+s==k))delete FIN[k];fs.writeFileSync('data/ck/fin.json',JSON.stringify(FIN));say(`財報：${nf} 次請求`)}
 

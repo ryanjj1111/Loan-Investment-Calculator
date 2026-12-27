@@ -432,6 +432,7 @@ function usAskText(){const q=USQ,us=S.us,au=usAu(),T=usCalc(us,au),fx=usFxNow(),
  if(q.q=='eval'){const n=q.n;if(!n)return'先填美股代號。';const r=T.rows.find(x=>x.n==n),P=au&&(au.px[n]??au.px[n.replace(/-/g,'.')]),L=R0.filter(x=>x.n!=n);
   return`【任務】評估要不要買美股 ${n}${r&&r.name?' '+r.name:''}。今天 ${TODAY}。
 請上網查證後回答，每一項附來源與日期；查不到就寫「查不到」，不要猜。
+${typeof aaSrcRule=='function'?aaSrcRule(1):''}
 
 【我的狀況】
 ${r?'已經持有：\n'+line(r):`還沒有 ${n}`}${P?`\n- ${n} 收盤價 ${P} 美元（美東 ${au.d}）`:''}
@@ -450,6 +451,7 @@ ${r?'已經持有：\n'+line(r):`還沒有 ${n}`}${P?`\n- ${n} 收盤價 ${P} �
  if(q.q=='earn'){const r=T.rows.find(x=>x.n==q.n)||R0[0];if(!r)return'還沒有美股持股。';const e=((USDT.ev&&USDT.ev.earn)||{})[r.n];
   return`【任務】${r.n}${r.name?' '+r.name:''} 財報後檢查${e?`（財報日 ${e.d}）`:'（請用最近一次財報）'}。今天 ${TODAY}。
 請上網查這次財報與法說會，每一項附來源與日期；查不到就寫「查不到」，不要猜。
+${typeof aaSrcRule=='function'?aaSrcRule(1):''}
 
 【我的部位】
 ${line(r)}
@@ -467,6 +469,7 @@ ${line(r)}
 【回答格式】繁體中文、適合手機閱讀。第一行先寫結論。不要給目標價，也不要叫我買或賣，只說理由有沒有變。`}
  return`【任務】每週美股與總經檢查。今天 ${TODAY}。
 我是長期持有、很少交易的投資人，不需要每日操作建議。請上網查證後回答，每一項附來源與日期；查不到就寫「查不到」，不要猜。
+${typeof aaSrcRule=='function'?aaSrcRule(1):''}
 
 【我的美股持股】
 ${R0.map(line).join('\n')}${al.cashP>=1?`\n美元現金占美股帳戶 ${al.cashP.toFixed(0)}%`:''}${th}

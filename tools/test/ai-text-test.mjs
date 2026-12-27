@@ -62,4 +62,12 @@ run(`S=__S0;AA_CTX=null;for(const k in CKM)delete CKM[k]`);
  T(run(`asTdNext('2026-11-11').t`)==='今天 11/12 週四','下一個交易日：還沒收盤（資料是昨天）時是今天');
  run(`HOL={tw:['2026-11-13','2026-11-16']}`);T(run(`asTdNext('2026-11-12').t`)==='下一個交易日 11/17 週二','下一個交易日：休市日（holidays.json）跳過');
  run(`HOL=null;delete PXL['9999'];delete PXL['2454'];S=__S0;AA_CTX=null;for(const k in CKM)delete CKM[k]`)}
+// 消息來源分級（2026-12-27）：讀到 data/sources.json 才列名單；策略檢討不查新聞，不放
+{const T=(cond,msg)=>{console.log(`${cond?'✓':'✗'} ${msg}`);if(!cond)bad++};const J=JSON.parse(fs.readFileSync(path.join(ROOT,'data/sources.json'),'utf8'));ctx.__SR=J;
+ const r0=run('aaSrcRule()');run('AA_SRC=__SR');const r=run('aaSrcRule()'),u=run('aaSrcRule(1)');
+ T(/公告/.test(r0)&&!/①/.test(r0)&&/①官方與公司（公開資訊觀測站、/.test(r)&&/②財經媒體（經濟日報、.*CNBC/.test(r)&&/③/.test(r)&&/論壇.*不用。/.test(r),'來源分級：讀到名單後三級都列出來');
+ T(!/經濟日報|公開資訊觀測站/.test(u)&&/CNBC、Bloomberg/.test(u)&&/SEC/.test(u),'來源分級：美股只列美股和共用的');T(r.length<420,`來源分級：不超過 420 字（${r.length}）`);
+ run(`AA_CTX=null;aaInit({q:'exit',codes:['2330']})`);T(run('aaText()').includes(r),'出場討論有來源分級');run(`aaInit({q:'strat'})`);T(!run('aaText()').includes('來源分級'),'策略檢討沒有');run(`aaInit({q:'co',codes:['2330'],from:'eval'})`);T(run('aaText()').includes('- '+r),'先看公司有來源分級');
+ const nm=J.s.flatMap(x=>[x.n,...(x.a||[])]),dm=J.s.flatMap(x=>x.d||[]);T(new Set(nm).size===nm.length&&new Set(dm).size===dm.length&&J.s.every(x=>[0,1,2,3].includes(x.t)),'名單：名稱、別名、網域都沒有重複');
+ T(Object.values(J.search).flat().every(d=>J.s.some(x=>(x.t===1||x.t===2)&&(x.d||[]).includes(d))),'名單：限定搜尋的網域都是官方或財經媒體');run('AA_SRC=null')}
 if(bad){console.log(`\n${bad} 項不一致。刻意改了文字並確認正確後：node tools/test/ai-text-test.mjs --update`);process.exit(1)}

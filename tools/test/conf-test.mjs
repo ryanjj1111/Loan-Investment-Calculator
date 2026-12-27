@@ -1,6 +1,6 @@
 // 法說會行事曆解析測試（tools/fetch-conf.mjs）：用虛構公告確認日期、時間、主辦、更正與取消
 // 用法：node tools/test/conf-test.mjs
-import { parseConf, mergeConf, rocIso } from '../fetch-conf.mjs';
+import { parseConf, mergeConf, rocIso, annRow, mergeAnn } from '../fetch-conf.mjs';
 let n = 0, bad = 0;
 const eq = (name, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log(`✗ ${name}\n  得到 ${g}\n  應為 ${w}`) } };
 const ann = (c, nm, subj, body, extra = {}) => ({ '出表日期': '1151204', '發言日期': '1151127', '發言時間': '151900', '公司代號': c, '公司名稱': nm, '主旨 ': subj, '符合條款': '第四條第XX款', '事實發生日': '1151203', '說明': body, ...extra });
@@ -51,6 +51,15 @@ eq('取消的拿掉', L.some(x => x.c === '2454'), false);
 const old = [{ c: '2412', n: '舊', d: '2026-11-20', t: '', host: '公司自辦' }, { c: '1101', n: '近', d: '2026-11-25', t: '', host: '公司自辦' }];
 old.push({ c: '1102', n: '第 10 天', d: '2026-11-21', t: '', host: '公司自辦' });
 eq('只留過去 10 天', mergeConf(old, [], today).map(x => x.c), ['1102', '1101']);
+
+// 重大訊息存檔（2026-12-27）：上市、上櫃的欄位名稱不一樣，都要讀得到
+const r1 = annRow(ann('2330', '台積電', '公告  本公司\n董事會決議', 'x')), r2 = annRow({ 'Date': '1151225', '發言日期': '1151224', '發言時間': '73005', 'SecuritiesCompanyCode': '9999', 'CompanyName': '範例上櫃', '主旨': '澄清媒體報導' });
+eq('存檔：上市', r1, ['2330', '台積電', '2026-11-27', '15:19', '公告 本公司 董事會決議']);
+eq('存檔：上櫃（英文欄名、時間五碼）', r2, ['9999', '範例上櫃', '2026-12-24', '07:30', '澄清媒體報導']);
+eq('存檔：沒有代號', annRow({ '主旨': 'x' }), null);
+const A0 = { tse: { d: '2026-12-23', list: [['2330', '台積電', '2026-12-23', '15:00', '舊']] }, otc: undefined };
+eq('存檔：新的發言日蓋掉舊的，另一個市場不動', [mergeAnn(A0, '上櫃', [r2]).otc.d, mergeAnn(A0, '上櫃', [r2]).tse.d], ['2026-12-24', '2026-12-23']);
+eq('存檔：抓到比較舊的、空的，留原本的', [mergeAnn(A0, '上市', [r1]).tse.d, mergeAnn(A0, '上市', [null]).tse.list.length], ['2026-12-23', 1]);
 
 console.log(bad ? `法說行事曆測試：${bad}/${n} 項失敗` : `法說行事曆測試：${n} 項全部通過`);
 process.exit(bad ? 1 : 0);
