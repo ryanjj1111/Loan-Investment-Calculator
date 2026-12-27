@@ -117,4 +117,14 @@ async function main() {
   fs.mkdirSync('data/mkt', { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out) + '\n');
   console.log(`已寫入 ${OUT}：${list.length} 場（今天以後 ${list.filter(x => x.d >= today).length} 場）${bad.length ? `；${bad.join('、')}讀不到，保留舊的` : ''}`) }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) await main();
+// 試抓（暫時）
+async function probe() {
+  const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; Loan-Investment-Calculator data bot)' };
+  for (const [y, m, d] of [['115', '12', '24'], ['115', '12', '26'], ['115', '12', '25']]) for (const ty of ['all', 'otc']) {
+    try { const r = await fetch('https://mopsov.twse.com.tw/mops/web/ajax_t05st02', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `encodeURIComponent=1&step=1&step00=0&firstin=1&off=1&TYPEK=${ty}&year=${y}&month=${m}&day=${d}`, signal: AbortSignal.timeout(60000) });
+      const t = await r.text(); const tr = (t.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || []); console.log(`t05st02 ${y}/${m}/${d} ${ty}：HTTP ${r.status}，${t.length} 字，${tr.length} 列`); console.log('  ' + tr.slice(0, 4).map(x => x.replace(/<[^>]+>/g, '|').replace(/\s+/g, ' ').replace(/(\| ?)+/g, '|').slice(0, 260)).join('\n  ')); if (tr.length < 3) console.log('  ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)) }
+    catch (e) { console.log(`t05st02 失敗：${e.message}`) }
+    await new Promise(r => setTimeout(r, 4000)) }
+  try { const r = await fetch('https://mops.twse.com.tw/mops/api/t05st02', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/json' }, body: JSON.stringify({ year: '115', month: '12', day: '24' }), signal: AbortSignal.timeout(60000) }); const t = await r.text(); console.log(`新站 t05st02：HTTP ${r.status}，${t.length} 字 ${t.slice(0, 700)}`) } catch (e) { console.log(`新站失敗：${e.message}`) }
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) { await main(); if (process.env.MKT_DEBUG) await probe() }
