@@ -29,6 +29,8 @@ const chk=(wf,name,have,want)=>{const bad=!have||have<want;note.push(`${bad?'⚠
  // 排程時間點後 40 分鐘內還在等排程，不算過期
  const due=slot&&(Date.parse(tw.t.replace(' ','T')+'Z')-Date.parse(slot.replace(' ','T')+'Z'))>=40*6e4;
  const have=String(M.upd||'');note.push(`${due&&have<slot?'⚠️':'✓'} 台股市場面：更新於 ${have||'無'}，最近排程 ${slot||'—'}`);if(due&&have<slot)out.push('mkt.yml')}
+// 重大訊息存檔（2026-12-27；同一個流程抓）：交易日 06:30 以後要有今天早上抓的。週一早上沒有「市場面資料」的排程，靠這裡補
+{const have=String((rd('data/mkt/ann.json')||{}).upd||''),due=isTd(tw.d,TW)&&tw.m>=6*60+30,bad=due&&have<tw.d+' 05:00';note.push(`${bad?'⚠️':'✓'} 重大訊息存檔：更新於 ${have||'無'}${due?`，應該要 ${tw.d} 早上`:''}`);if(bad&&!out.includes('mkt.yml'))out.push('mkt.yml')}
 // 匯率（排程 16:37、18:07；2026-12-14 加：排程整天沒跑時匯率停在前一個營業日）：臺灣銀行營業日 17:20 以後要有當天
 {const F=rd('data/fx/usdtwd.json')||{};chk('fx.yml','匯率',F.d||'',twExp(17*60+20))}
 // 美股收盤價
