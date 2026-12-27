@@ -33,6 +33,7 @@ jobs:
         # 重大訊息一次只有一個發言日，每次執行都併進舊清單；抓不到不影響上面的資料存檔
         run: node tools/fetch-conf.mjs
         continue-on-error: true
+        timeout-minutes: 6   # 長假要查很多天，網站又沒回應時，不要拖到夜盤資料存不了
         env:
           MKT_DEBUG: ${{ github.event_name == 'push' && '1' || '' }}
       - name: 存檔

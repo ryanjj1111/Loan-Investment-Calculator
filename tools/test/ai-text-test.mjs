@@ -69,5 +69,9 @@ run(`S=__S0;AA_CTX=null;for(const k in CKM)delete CKM[k]`);
  T(!/經濟日報|公開資訊觀測站/.test(u)&&/CNBC、Bloomberg/.test(u)&&/SEC/.test(u),'來源分級：美股只列美股和共用的');T(r.length<420,`來源分級：不超過 420 字（${r.length}）`);
  run(`AA_CTX=null;aaInit({q:'exit',codes:['2330']})`);T(run('aaText()').includes(r),'出場討論有來源分級');run(`aaInit({q:'strat'})`);T(!run('aaText()').includes('來源分級'),'策略檢討沒有');run(`aaInit({q:'co',codes:['2330'],from:'eval'})`);T(run('aaText()').includes('- '+r),'先看公司有來源分級');
  const nm=J.s.flatMap(x=>[x.n,...(x.a||[])]),dm=J.s.flatMap(x=>x.d||[]);T(new Set(nm).size===nm.length&&new Set(dm).size===dm.length&&J.s.every(x=>[0,1,2,3].includes(x.t)),'名單：名稱、別名、網域都沒有重複');
- T(Object.values(J.search).flat().every(d=>J.s.some(x=>(x.t===1||x.t===2)&&(x.d||[]).includes(d))),'名單：限定搜尋的網域都是官方或新聞媒體');run('AA_SRC=null')}
+ T(Object.values(J.search).flat().every(d=>J.s.some(x=>(x.t===1||x.t===2)&&(x.d||[]).includes(d))),'名單：限定搜尋的網域都是官方或新聞媒體');run('AA_SRC=null');
+ // 接線：讀的檔名真的存在；讀到後會重畫；正在打字時不重畫
+ ctx.__P=[];ctx.__N=0;run(`pxGet=p=>{__P.push(p);return{then:f=>f(__SR)}};AA_SRL=0;aaSrcLoad(()=>{__N++})`);
+ T(ctx.__P.length===1&&fs.existsSync(path.join(ROOT,'data',ctx.__P[0]))&&run('!!AA_SRC')&&ctx.__N===1,'來源分級：讀的是 data/sources.json，讀到後通知重畫');
+ run(`__N=0;__R=aaRender;aaRender=()=>{__N++};__D=document;__E={tagName:'INPUT'};__B={contains:x=>x===__E};document={activeElement:__E,getElementById:()=>__B};aaSrcDone()`);const n1=ctx.__N;run(`document={activeElement:null,getElementById:()=>__B};aaSrcDone();document=__D;aaRender=__R;AA_SRC=null`);T(n1===0&&ctx.__N===1,'來源分級：正在打字時不重畫')}
 if(bad){console.log(`\n${bad} 項不一致。刻意改了文字並確認正確後：node tools/test/ai-text-test.mjs --update`);process.exit(1)}

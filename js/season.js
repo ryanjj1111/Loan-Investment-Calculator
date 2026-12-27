@@ -46,6 +46,7 @@ function ssText(){const A=stAlerts(S),ids=[...new Set(ssFin(A).map(a=>a.th))],L=
    ex.length?'  出場條件（App 今天的判斷）：\n'+ex.map(x=>`   - ${ssCl(x.cond||x.lb)} → ${stt(x)}${x.r&&x.r.why?'（'+x.r.why+'）':''}`).join('\n'):'  （這個論點沒有可以自動判斷的出場條件）'].filter(Boolean).join('\n'))}
  return`【投資帳本｜財報季檢查】${TODAY}
 最新一季財報（或月營收）已經公布。請上網查每一檔最新的財報與法說內容，判斷我當初的買進理由還成不成立。每一檔都要附來源與日期；查不到就寫「查不到」，不要猜。不要給買賣建議或目標價。
+${typeof aaSrcRule=='function'?aaSrcRule():''}
 
 ${L.join('\n\n')}
 
@@ -59,7 +60,7 @@ ${L.join('\n\n')}
 {"format":"投資帳本 v1","ai":"你的名稱","q":"season","season":[{"thesis":"T001","view":"仍成立","why":"一句話","src":"來源，日期"}]}`}
 
 // ---------- 視窗：複製 → 貼上回覆 → 預覽 → 記到各檔旁邊
-window.ssOpen=txt=>{SSP={txt:txt||'',L:null,err:''};asOvOpen(ssHtml());if(txt)ssRun()};
+window.ssOpen=txt=>{if(typeof aaSrcLoad=='function')aaSrcLoad();SSP={txt:txt||'',L:null,err:''};asOvOpen(ssHtml());if(txt)ssRun()};
 function ssHtml(){const p=SSP,t=ssText(),n=new Set(ssFin(stAlerts(S)).map(a=>a.th)).size;
  return`<div class=ovh><button onclick="asClose()">✕</button><b>🤖 財報季檢查</b></div>
  <div class=h>① 複製下面的文字，貼給<b>能上網搜尋</b>的 AI ② 把 AI 的回覆整段貼回來 ③ AI 的看法會顯示在每一檔旁邊，你看過再按「仍成立」或「有疑慮」。AI 不會替你按。</div>

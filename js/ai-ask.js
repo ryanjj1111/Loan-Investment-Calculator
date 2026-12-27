@@ -127,6 +127,8 @@ ${sk.length?sk.join('\n'):'（這個月沒有）'}
 // 消息來源分級（2026-12-27）：名單在 data/sources.json，其他讀公開資料的工具也用同一份；讀不到時只給一句大原則
 let AA_SRC=null,AA_SRL=0;
 function aaSrcLoad(cb){if(AA_SRC||AA_SRL||typeof pxGet!='function')return;AA_SRL=1;pxGet('sources.json').then(j=>{AA_SRL=0;if(j&&Array.isArray(j.tiers)&&Array.isArray(j.s)){AA_SRC=j;if(cb)cb()}},()=>{AA_SRL=0})}
+// 讀到名單後重畫預覽；正在打字就不重畫（會吃掉還沒存的字），複製時本來就會重新產生文字
+function aaSrcDone(){const el=$('aiAsk'),a=document.activeElement;if(!el||a&&el.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;aaRender()}
 // us：美股的問題只列美股和共用的來源
 function aaSrcRule(us){const J=AA_SRC;if(!J)return'來源以公告、交易所、公司新聞稿和主要財經媒體為主；評論、券商文章只當線索；論壇、社群不用。';
  const nm=t=>J.s.filter(x=>x.t==t&&x.p&&(!us||x.m!='tw')).map(x=>x.n).join('、'),mk='①②③';
@@ -216,8 +218,8 @@ function aaInit(o){o=o||{};if(o.th&&o.rule)AA_CTX={from:'exit',th:o.th,rule:o.ru
  const q=o.q||(al.length?'exit':'review');AA=Object.assign({},AA,{q,th:o.th||'',rule:o.rule||'',sid:o.sid||'',free:'',codes,scope:q=='eval'||q=='co'?'pick':codes.length?(codes.length==1?'one':'pick'):q=='review'?'all':q=='exit'&&al.length?'alert':'all'})}
 window.aaSet=(k,v)=>{AA[k]=v;if(k=='q'){if(v=='review'&&AA.scope!='pick')AA.scope='all';if(v!='exit')AA.rule='';if(v=='eval'&&!stStrat(S,AA.sid))AA.sid=(evOn()[0]||{}).id||'';if(v=='co'){AA.codes=AA.codes.slice(0,3);coLoad()}}if(k=='scope'&&v=='pick'&&!AA.codes.length)AA.codes=aaAlertCodes();aaRender()};
 window.aaPick=(c,on)=>{AA.codes=AA.codes.filter(x=>x!=c);if(on)AA.codes.push(c);aaRender()};
-function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined'&&AIMK=='us'&&aiUs()){aaSrcLoad(aaRender);el.innerHTML=usAskHtml();return}
- aaSrcLoad(aaRender);if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
+function aaRender(){const el=$('aiAsk');if(!el)return;if(typeof AIMK!='undefined'&&AIMK=='us'&&aiUs()){aaSrcLoad(aaSrcDone);el.innerHTML=usAskHtml();return}
+ aaSrcLoad(aaSrcDone);if(typeof scNeed=='function'&&scNeed(AA.q))scLoad().then(()=>{if(scData())aaRender()});const t=aaText(),al=aaAlertCodes(),nm=c=>esc(c+' '+nameOf(c));
  const T=AA.th?stThesis(S,AA.th):null,x=T&&AA.rule?exRules(stStrat(S,T.sid)).find(z=>z.key==AA.rule):null;
  const scs=Object.entries(AA_SC).filter(([k])=>k!='one'||AA.codes.length==1).map(([k,v])=>`<option value="${k}" ${AA.scope==k?'selected':''}>${v}${k=='alert'?'（'+al.length+' 檔）':k=='all'?'（'+aaActive().length+' 檔）':k=='one'?'：'+nm(AA.codes[0]):''}</option>`).join('');
  el.innerHTML=`${AA_CTX&&AA_CTX.from=='trade'&&AT_DRAFT?`<div class=stal style="margin-bottom:6px">從交易表單來的（${esc(cU(AT_DRAFT.c))} ${esc(nameOf(AT_DRAFT.c))}）<button class=lk onclick="aaBackTrade()">↩ 不匯入，回到交易表單</button></div>`:''}<div class=h>按「📋 複製」後貼到任何 AI 對話（Claude、Gemini…）。AI 用「投資帳本 v1」回覆後，切到「📥 貼上回覆」匯入；匯入前都會先預覽。</div>

@@ -145,4 +145,6 @@ async function main() {
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   const open = await main();
   // 法說行事曆存好才做這個；失敗不影響行事曆
+  // 分支試跑時多查兩天：個位數月份、週日（公告很少），確認網站的格式沒變
+  if (process.env.MKT_DEBUG) for (const d of ['2026-03-05', '2026-12-13', '2026-02-17']) { const L = await mopsDay(d); console.log(`試查 ${d}：${L ? L.length + ' 則' : '讀不到'}`) }
   try { await saveAnn(open, new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)) } catch (e) { console.log(`重大訊息存檔失敗：${e.message}`) } }
