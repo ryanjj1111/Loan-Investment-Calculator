@@ -5,7 +5,7 @@
 // 2026-12-27 起另存一份重大訊息主旨 → data/mkt/ann.json（全市場上市、上櫃，從前一個交易日到今天；說明全文不存）
 //   主要來源是公開資訊觀測站「當日重大訊息」：上市、上櫃都有，前一晚和週末發言的也有。櫃買中心的 OpenAPI 會晚一天，和證交所的一起當備援。
 // 用法：node tools/fetch-conf.mjs（MKT_DEBUG=1 印欄位與解析結果）
-// 測試：node tools/test/conf-test.mjs（parseConf、mergeConf、annRow、mopsRow、mergeAnn）
+// 測試：node tools/test/conf-test.mjs（parseConf、mergeConf、annRow、mopsRow、mergeAnn、annStale）
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -95,6 +95,11 @@ async function mopsDay(d) {
     await new Promise(r => setTimeout(r, 3000 * (k + 1))) }
   return null }
 
+// 要不要重寫：內容、起始日、讀取狀況有變；或現在過了今天 05:00、存檔還是 05:00 以前的
+export function annStale(old, out) {
+  const m = out.upd.slice(0, 10) + ' 05:00';
+  return !old || !old.upd || old.from !== out.from || old.ok !== out.ok || JSON.stringify(old.list) !== JSON.stringify(out.list) || (out.upd >= m && old.upd < m) }
+
 async function saveAnn(open, today) {
   const F = 'data/mkt/ann.json', old = (() => { try { return JSON.parse(fs.readFileSync(F, 'utf8')) } catch (e) { return {} } })();
   let hol = []; try { hol = JSON.parse(fs.readFileSync('data/mkt/holidays.json', 'utf8')).tw || [] } catch (e) { }
@@ -105,7 +110,8 @@ async function saveAnn(open, today) {
   // ok：主要來源這幾天都讀到了；讀的工具用它判斷完不完整
   const out = { upd: new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' '), from, ok: bad.length ? 0 : 1,
     note: '公開資料。重大訊息主旨（公開資訊觀測站；證交所、櫃買中心 OpenAPI 當備援），從前一個交易日到今天。list 每則是［代號, 名稱, 發言日, 時間, 主旨, tse 上市／otc 上櫃］。', list };
-  // 內容一樣也要更新時間（一天只有幾次），讀的工具才知道是今天早上抓的
+  // 內容一樣就不寫（同一個流程一天會跑好幾次），但每天 05:00 後第一次一定寫：讀的工具用 upd 判斷是不是今天早上抓的
+  if (!annStale(old, out)) { console.log('重大訊息沒有變'); return }
   fs.mkdirSync('data/mkt', { recursive: true }); fs.writeFileSync(F, JSON.stringify(out).replace('"list":[', '"list":[\n').replace(/\],\[/g, '],\n[') + '\n') }
 
 async function main() {

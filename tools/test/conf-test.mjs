@@ -1,6 +1,6 @@
 // 法說會行事曆解析測試（tools/fetch-conf.mjs）：用虛構公告確認日期、時間、主辦、更正與取消
 // 用法：node tools/test/conf-test.mjs
-import { parseConf, mergeConf, rocIso, annRow, mopsRow, mergeAnn, prevTd } from '../fetch-conf.mjs';
+import { parseConf, mergeConf, rocIso, annRow, mopsRow, mergeAnn, annStale, prevTd } from '../fetch-conf.mjs';
 let n = 0, bad = 0;
 const eq = (name, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log(`✗ ${name}\n  得到 ${g}\n  應為 ${w}`) } };
 const ann = (c, nm, subj, body, extra = {}) => ({ '出表日期': '1151204', '發言日期': '1151127', '發言時間': '151900', '公司代號': c, '公司名稱': nm, '主旨 ': subj, '符合條款': '第四條第XX款', '事實發生日': '1151203', '說明': body, ...extra });
@@ -63,6 +63,9 @@ eq('存檔：興櫃不存', mp('115/12/24', '07:30:05', '9998', 'x', 'rotc'), nu
 const M = mergeAnn([[['2330', '台積電', '2026-12-22', '150000', '太舊', 'tse']], [r2], [mp('115/12/24', '07:30:05', '9999', '澄清媒體報導', 'otc'), mp('115/12/24', '07:30:05', '9999', '另一則公告', 'otc'), mp('115/12/26', '10:00:00', '2454', '週六發言', 'sii')]], '2026-12-23');
 eq('存檔：合併（同一則只留一筆、同時間不同主旨都留、太舊的拿掉、照時間排）', M.map(x => x[0] + x[4]), ['9999澄清媒體報導', '9999另一則公告', '2454週六發言']);
 eq('前一個交易日：跳過週末和休市日', [prevTd('2026-12-28', ['2026-12-25']), prevTd('2026-12-24', [])], ['2026-12-24', '2026-12-23']);
+
+const O = (upd, list = [1], o = {}) => ({ upd, from: '2026-12-24', ok: 1, list, ...o });
+eq('存檔：內容一樣不重寫；早上 05:00 後第一次、內容或讀取狀況有變要寫', [annStale(O('2026-12-28 06:00'), O('2026-12-28 07:50')), annStale(O('2026-12-28 00:06'), O('2026-12-28 07:50')), annStale(O('2026-12-27 22:20'), O('2026-12-28 00:06')), annStale(O('2026-12-28 06:00'), O('2026-12-28 07:50', [1, 2])), annStale(O('2026-12-28 06:00', [1], { ok: 0 }), O('2026-12-28 07:50')), annStale({}, O('2026-12-28 07:50'))], [false, true, false, true, true, true]);
 
 console.log(bad ? `法說行事曆測試：${bad}/${n} 項失敗` : `法說行事曆測試：${n} 項全部通過`);
 process.exit(bad ? 1 : 0);
