@@ -70,3 +70,5 @@ export function tpexCut(html) { const t = String(html ?? '').replace(/<[^>]+>|&n
   return n > 0 ? { fs: 1000 / n, ret: c > 0 } : null }
 export function cashCutFs(pr, rf, name) { const r = (rf - pr) / (rf - 10); return !/\*/.test(name || '') && rf > 10 && pr > 10 && r > 0.005 && r < 0.9 ? 1 / (1 - r) : rf / pr }
 export const shToFs = sh => 1 / (1 + (sh || 0) / 1000);
+// 事件的第 5 欄：每股現金股利；權息都有但明細還沒查到的寫 '?'（網頁才不會當成沒有配息）；減資寫 'c'＝退還股款；沒有的不寫
+export const evTail = o => o.kd === 'r' ? (o.ret ? 'c' : null) : o.cash > 0 ? +o.cash.toFixed(4) : o.need && o.cash == null ? '?' : null;

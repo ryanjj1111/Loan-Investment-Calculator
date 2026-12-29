@@ -23,9 +23,10 @@ function msDivTodo(){const AE=MSADJ||(typeof ADJ!='undefined'?ADJ:null);if(!AE)r
  for(const k in sharesAt(S,TODAY))codes.add(k.split('|')[1]);for(const x of S.trades||[])if(x.dt>=from)codes.add(cU(x.n));
  for(const c of codes)for(const e of AE[c]||[]){const d=e[0];if(e[3]!='x'||d<from||d>TODAY)continue;const before=new Date(Date.parse(d)-864e5).toISOString().slice(0,10),Q=sharesAt(S,before);
   for(const ac of ['p','a']){const q=Q[ac+'|'+c]||0;if(q<=0)continue;const near=k=>(S.trades||[]).some(x=>x.k==k&&cU(x.n)==c&&(x.ac=='a'?'a':'p')==ac&&x.dt&&Math.abs(msDays(x.dt,d))<=5);
-   const cash=+e[1]<0.9999,stk=+e[2]&&Math.abs(+e[2]-1)>1e-6;
-   const dps=+e[4]>0?+e[4]:null;  // 每股現金股利（證交所、櫃買中心公告；2026-11-30 起資料才有）
-   if(cash&&!near('div')&&!stk)out.push({c,ac,d,q,k:'div',dps});else if(stk&&!near('sdiv'))out.push({c,ac,d,q,k:'sdiv',also:cash&&!near('div'),dps})}}
+   // e[4]：每股現金股利（證交所、櫃買中心公告）；沒有這欄＝這次沒有配現金（只配股，或只有現金增資），'?'＝權息都有、金額還沒查到
+   const dps=+e[4]>0?+e[4]:null,cash=dps!=null||e[4]=='?',stk=+e[2]&&Math.abs(+e[2]-1)>1e-6;
+   // 兩種都有時先提醒配股；配股記好了，現金那筆還沒記就接著提醒
+   if(stk&&!near('sdiv'))out.push({c,ac,d,q,k:'sdiv',also:cash&&!near('div'),dps});else if(cash&&!near('div'))out.push({c,ac,d,q,k:'div',dps})}}
  return out.sort((a,b)=>a.d<b.d?-1:1)}
 
 // ---------- 每一步的狀態（auto＝App 自己看得出來；其餘手動打勾）

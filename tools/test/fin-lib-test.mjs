@@ -1,6 +1,6 @@
 // 財報補抓的判斷、配股後的每股數字（tools/fin-lib.mjs）：數字都是虛構的
 //   node tools/test/fin-lib-test.mjs
-import { colIx, finGap, gapDue, mergeFin, finDue, epsBasis, quarterEps, twseEx, twseExDetail, tpexCut, cashCutFs, shToFs } from '../fin-lib.mjs';
+import { colIx, finGap, gapDue, mergeFin, finDue, epsBasis, quarterEps, twseEx, twseExDetail, tpexCut, cashCutFs, shToFs, evTail } from '../fin-lib.mjs';
 let bad = 0; const T = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) bad++ };
 T(colIx(['公司代號', '基本每股盈餘（元）'], ['基本每股盈餘（元）', /^基本每股/]) === 1 && colIx(['公司代號', '淨利', '基本每股盈餘'], ['基本每股盈餘（元）', /^基本每股/]) === 2 && colIx(['公司代號'], ['基本每股盈餘（元）', /^基本每股/]) === -1, '欄位：先找一樣的，再用規則找，找不到回 −1');
 const live = new Set(['2330', '2454', '9001', '9002', '9004']);
@@ -48,4 +48,5 @@ T(twseExDetail({ stat: 'ok', fields: [], data: [] }) === null && twseExDetail(nu
 const H = (n, c) => `<table><tr><th>每壹仟股換發新股票:</th><td>${n}&nbsp股</td></tr><tr><th>每股退還股款:</th><td>${c}&nbsp元/股</td></tr></table>`;
 { const a = tpexCut(H('750.00000000', '2.50000000')), b = tpexCut(H('500.00000000', '0.00000000')); T(near(a.fs, 4 / 3, 1e-9) && a.ret && b.fs === 2 && !b.ret && tpexCut('') === null, '櫃買減資明細：換股比例、有沒有退錢'); }
 T(near(cashCutFs(50, (50 - 2.5) / .75, '虛構'), 4 / 3, 1e-9) && near(cashCutFs(50, 60, '虛構*'), 1.2, 1e-9) && near(cashCutFs(11, 10.9, '虛構'), 10.9 / 11, 1e-9), '證交所退還股款的減資：從參考價倒推比例；面額不是 10 元、算不合理的用價格係數');
+T(evTail({ kd: 'x', cash: 1.23456 }) === 1.2346 && evTail({ kd: 'x', cash: 0 }) === null && evTail({ kd: 'x', need: 1, cash: null }) === '?' && evTail({ kd: 'x', need: 1, cash: 2 }) === 2 && evTail({ kd: 'r', ret: true }) === 'c' && evTail({ kd: 'r', ret: false }) === null && evTail({ kd: 'p' }) === null, '事件第 5 欄：現金股利、還沒查到、退還股款、沒有');
 console.log(bad ? `${bad} 項沒過` : '全部通過'); process.exit(bad ? 1 : 0);
