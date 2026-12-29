@@ -48,7 +48,6 @@ const INFO={
  sjob:'選定情境開始後收入完全中斷，最多可以撐幾個月：左＝完全不用賣股；右＝只賣被動、不用賣主動與撥款前原有持股。期間先用口袋緩衝與帳戶現金。其他條件照選定情境。',
  spk:'情境開始前一個月，口袋緩衝（帳戶以外可動用的錢）累積到多少。勾選「每月結餘累積」時，收入扣掉固定支出與月付後的結餘會存進來。',
  srate:'情境開始月起利率加上設定的百分點後，信貸月付（依剩餘本金與期數重算）的變化。',
- rb:'被動占股票（被動＋主動）的比例，與目標比較；目標＝（撥款前被動＋信貸配置的被動）÷（撥款前股票＋信貸配置的被動與主動）。偏離超過容許百分點時提醒再平衡。',
  dq:'對照基準 ETF（預設 0050）現價相對近期高點（在風險分頁填寫）的回落幅度；達到管理規則設定的幅度時，提示可動用的帳戶現金金額。',
  real:'追蹤帳戶（股票＋現金）扣掉信貸剩餘本金、已繳月付、開辦費、淨入金與外部費用後的淨值，並與撥款前比較。',
  nle:'假設沒有借錢：逐檔明細時＝期初股數 × 各檔現價＋期初持股的配息＋撥款前現金；直接填總額時＝撥款前股票照同期對照基準 ETF 漲跌＋撥款前現金。Alpha 就是真實淨資產減去這個值。',
@@ -132,7 +131,7 @@ function build(){
  $('scEd').innerHTML=`<label style="margin-top:6px">情境名稱${inp('scen.'+si+'.n',sc.n,'s')}</label>`+SCF.map(([g,fs])=>`<div class=sub>${g}</div><div class=g>${fs.map(([k,l])=>`<label>${l}${inp('scen.'+si+'.'+k,sc[k])}</label>`).join('')}</div>`).join('')+`<div class=h id=scNote style="margin-top:4px"></div><div style="margin-top:6px"><button onclick="resetScen()">↺ 還原四個預設情境</button></div>`;
  $('rulesEd').innerHTML=S.rules.map((r,i)=>{const d=RULES[r.k]||[r.k,''];return`<div class=ru id="ru_${r.k}"><div class=hd><label class=ck><input type=checkbox data-p="rules.${i}.on" data-t="b" ${r.on?'checked':''}><b>${d[0]}</b></label><span id="rn_${r.k}"></span></div><div class="row r-ru" style="margin-top:4px"><span class=h>${d[1]}</span>${inp('rules.'+i+'.th',r.th)}</div>${r.k=='dip'?`<label>基準 ETF 近期高點(元)：自行填寫${inp('hi50',S.hi50,'o')}</label>`:''}${r.k=='rebuy'?`<div class=h>買回時機 ${tipI(`觸發 ②～④ 賣出後，${bmC(S)} 收盤站上這條均線就提醒買回。買回後按下面的按鈕，虧損上限從那天的狀態重新起算。\n整個信貸期間最多重新起算的次數由你設定（2026-11-10 起預設 1 次：回測 v6 只在 2015、2018 起算的 7 年期觸發，兩次都比不設規則少賺，樣本裡也沒有長空頭，所以不讓它無限重來）。`,'買回')}</div><label>整個信貸期間最多重新起算幾次${inp('lossRebuyMax',S.lossRebuyMax,'n')}</label><div style="margin-top:4px">${lossLog().map(x=>`<div class=h>${esc(x.d||'')} 已重新起算（當時信貸淨效益 ${W2(num(x.ref))} 萬）</div>`).join('')}<span class=h>已用 ${lossLog().length}／${lossRbMax()} 次</span> ${lossLog().length?`<button class=lk onclick="lossRefSet(0)">取消最近一次</button>`:''}${lossLog().length<lossRbMax()?` <button class=lk onclick="lossRefSet(1)">已買回，重新起算</button>`:''}</div>`:''}${r.k=='liq'?`<div class=h>月數怎麼算 ${tipI('現金＋你選的「停損時轉入的低風險標的」÷ 每月信貸月付金。信貸沒有追繳，真正會逼你賣股的是現金流中斷；低於門檻時先補現金、不再加碼。','月付金保留')}</div>`:''}<label>應對動作${inp('rules.'+i+'.a',r.a,'s')}</label><div class=h id="rs_${r.k}"></div></div>`}).join('');
  $('slIn').innerHTML=fld(['loss','虧損上限：貸款金額的(%)'])+fld(['lossZ','② 減碼試算：假設股市再跌(%)'])+`<label style="grid-column:span 2">停損時轉入的低風險標的（由你選擇）<select data-p="lossTo" data-t="s"><option value="" ${!S.lossTo?'selected':''}>請選擇</option>${S.etfs.map(e=>`<option value="${esc(e.n)}" ${String(S.lossTo)==String(e.n)?'selected':''}>${esc(e.n)}（被動清單）</option>`).join('')}<option value="__cash" ${S.lossTo=='__cash'?'selected':''}>帳戶現金</option></select></label>`;
- $('rbw').innerHTML=fld(['rb','再平衡：被動比例容許偏離(百分點)'])+fld(['du','逢低加碼時動用帳戶現金比例(%)']);
+ $('rbw').innerHTML=fld(['du','逢低加碼時動用帳戶現金比例(%)']);
  applyUi();if(typeof stBuild=='function')stBuild();if(typeof asBuild=='function')asBuild();
  $('cvA').className=S.cv=='re'?'':'on';$('cvR').className=S.cv=='re'?'on':'';
 }
@@ -393,8 +392,7 @@ function calc(){
  const sdv=(lst)=>{let pd=null,t=0;for(const s of lst){const dt=sDate(s);t+=num(s.d)??netBuy(S,pd,dt).d;pd=dt}return t},pdC=prev.length?sDate(prev[prev.length-1]):null,nbC=sDate(S.cur)?netBuy(S,pdC,sDate(S.cur)):{p:0,a:0,d:0},dCur=num(S.cur.d)??nbC.d,dsum=sdv(prev)+dCur;
  {const ph=(k,v)=>{const el=document.querySelector('[data-p="cur.'+k+'"]');if(el)el.placeholder=sDate(S.cur)?'自動 '+v.toFixed(2):''};ph('bp',nbC.p);ph('ba',nbC.a);ph('d',nbC.d)}
  let extra='';
- if(r){const tgt=((+S.sv0p||0)+(+S.Wp||0))/(((+S.sv0)+(+S.Wp||0)+(+S.Wa||0))||1)*100,act=(r.p+r.a)>0?r.p/(r.p+r.a)*100:0,off=act-tgt;
-  extra+=cd('rb','再平衡（被動占股票比例）',act.toFixed(1)+'%<br><small>目標 '+tgt.toFixed(1)+'% ±'+S.rb+'｜'+(Math.abs(off)>S.rb?(off>0?'被動偏高，考慮轉入主動':'被動偏低，考慮補被動'):'在容許範圍內')+'</small>',Math.abs(off)>S.rb?'wn':'ok');
+ if(r){
   const x5=num(ce.x50),h5=num(S.hi50)??num(S.cur.hi50);
   const dR=rule(S,'dip'),l1_=rule(S,'loss1'),lossOn=l1_.on&&lossB(S)>0&&Math.max(0,-r.af)/lossB(S)*100>=l1_.th;if(x5!=null&&h5&&dR.on){const dw=(1-x5/h5)*100,hit=dw>=dR.th&&!lossOn;extra+=cd('dq','保留現金動用（'+bmC(S)+' 回落）',dw.toFixed(1)+'%<br><small>'+(lossOn&&dw>=dR.th?'已達 '+dR.th+'%，但虧損上限 ① 已觸發，依規則暫停加碼':hit?'已達 '+dR.th+'%：建議動用 '+(r.c*S.du/100).toFixed(2)+' 萬（帳戶現金 × '+S.du+'%）':'未達 '+dR.th+'% 動用條件')+'</small>',hit?'wn':'')}
   {const cfc=cf[Math.max(1,Math.min(H,r.ts))]||f1,nd=cfc.lv+cfc.lp,em2=nd>0?(r.p+r.c)*1e4/nd:Infinity,lv2=r.scope>0?r.rem/r.scope*100:0;
