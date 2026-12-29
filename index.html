@@ -559,14 +559,14 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <h3>🛡️ 風險</h3>
 <ul><li><b>虧損上限（停損）</b>：最多能虧貸款金額的幾 %（預設 20%）。虧損＝A 為負的金額（已含已付利息、開辦費、交易成本與股利稅）。<b>分段</b>（2026-11-10 依回測 v5 改）：① 用掉 50% 停止加碼 → ② 75% 主動部位減半 → ③ 100% 主動全出（被動先不動）→ ④ 150% 被動也出。<b>買回時機</b>：觸發 ②～④ 賣出後，0050 收盤站上半年線就提醒買回；買回後按「已買回，重新起算」，虧損上限從那天的狀態重新算。回測（2013～2019 每年起算的 7 年期）：舊的「用完一次全出、不買回」有 2 次最後鎖在 −60 萬；分段＋買回最差的一次和不設規則一樣。</li>
 <li><b>壓力情境</b>：輕度（跌 20%）、中度（跌 35%、配息縮水、升息 0.5、減薪 10%）、嚴重（類 2008：跌 45%、升息 1、失業 6 個月）、自訂。可調跌幅、下跌與回升月數、主動與債券倍數、升息、收入中斷、減薪、突發支出。現金不夠時依序動用：口袋緩衝 → 帳戶現金 → 被動 → 主動 → 撥款前持股（被迫賣股）。情境比較表列出最低真實淨資產、最大回撤、被迫賣股金額、何時觸及停損線等；安全邊際列出最大可承受跌幅與最長可承受收入中斷。</li>
-<li><b>應對規則</b>：虧損上限 ①②③、帳戶回撤、安全存量不足、負債比過高、比定投連續為負、XIRR 低於信貸成本、逢低加碼時機（基準 ETF 近期高點在這裡填）、利率上升；每條都可開關、改門檻、改應對動作。再平衡容許偏離也在這裡設定。</li></ul>
+<li><b>應對規則</b>：虧損上限 ①②③、帳戶回撤、安全存量不足、負債比過高、比定投連續為負、XIRR 低於信貸成本、逢低加碼時機（基準 ETF 近期高點在這裡填）、利率上升；每條都可開關、改門檻、改應對動作。</li></ul>
 <h3>📚 結算紀錄（哪天都可以結算，同一個月可以多次）</h3>
 <ol><li><b>平常用「🗓️ 月結精靈」</b>（每月 11 日起，「📊 資產 → 今日」或「📚 結算紀錄」都能開）：依序對股數、現金、配息，最後一步存結算。月中想臨時看一次，在「📚 結算紀錄」按「📋 現在結算一次」，下面 1～5 是那裡的欄位。</li>
 <li><b>結算日期自動跟著今天</b>；要結過去的日期（例如月底）就手動改，會標「📌 固定」，按「回到今天」恢復。現金如果是在結算日之前填的，會用之後的買賣、配息推算到結算日，並在結果區提醒你照 App 今天的餘額更新。</li>
 <li><b>主動帳戶現金、被動帳戶現金</b>在「📊 資產」頁的「更新交割帳戶餘額」填（照券商 App 的交割帳戶餘額，合計就是追蹤帳戶現金），結算用的是同一組。現價已自動帶入（要改到 📊 資產的持股明細表），被動、主動市值自動計算。</li>
 <li>自動處理：還沒交割的買賣（T+2，跳過週末和證交所休市日；春節前「只辦交割」的兩天照算）、已除息還沒發放的股利、還沒退回的手續費折讓（選每月退回時）；有發生時結果區會列出金額。</li>
 <li>「修正（通常不用填）」：剩餘本金（以銀行為準時）、市值覆寫、本期淨買進覆寫（沒記交易時）。口袋轉入、提領、外部費用記在「出入金紀錄」。</li>
-<li>看結果（比定投、比不投資、年化報酬、被動／主動 vs 0050、再平衡、應對規則），按「💾 儲存本次結算」，圖上出現結算點。</li>
+<li>看結果（比定投、比不投資、年化報酬、被動／主動 vs 0050、應對規則），按「💾 儲存本次結算」，圖上出現結算點。</li>
 <li>匯出設定檔備份。歷次結算可匯出 CSV；每個月的剩餘本金在「📅 還款明細」點開年度看。</li></ol>
 <h3>怎麼看結果</h3>
 <ul><li><b>划算門檻</b>：所有部位每年含息報酬至少要多少，到期「比定投」才打平（刻度尺上的「定期定額線」，主要看這個）；「不投資線」＝「比不投資」打平；「你的假設」在定期定額線右邊越遠越安全。門檻可能比信貸利率低，因為本金每月在還。</li>
@@ -606,43 +606,43 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div class="asfab asw" id="asFab"><button class="pri" onclick="asNew()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20261229b"></script>
-<script src="data/stocks.js?v=20261229b"></script>
-<script src="js/theme.js?v=20261229b"></script>
-<script src="js/icons.js?v=20261229b"></script>
-<script src="js/tip.js?v=20261229b"></script>
-<script src="js/engine.js?v=20261229b"></script>
-<script src="js/ui.js?v=20261229b"></script>
-<script src="js/strategy-engine.js?v=20261229b"></script>
-<script src="js/thlog.js?v=20261229b"></script>
-<script src="js/asset-engine.js?v=20261229b"></script>
-<script src="js/us-engine.js?v=20261229b"></script>
-<script src="js/fut-engine.js?v=20261229b"></script>
-<script src="js/prices.js?v=20261229b"></script>
-<script src="js/check.js?v=20261229b"></script>
-<script src="js/outlook.js?v=20261229b"></script>
-<script src="js/strategy-ui.js?v=20261229b"></script>
-<script src="js/order.js?v=20261229b"></script>
-<script src="js/trend-ui.js?v=20261229b"></script>
-<script src="js/asset-ui.js?v=20261229b"></script>
-<script src="js/us-ui.js?v=20261229b"></script>
-<script src="js/fut-ui.js?v=20261229b"></script>
-<script src="js/fut-ai.js?v=20261229b"></script>
-<script src="js/eval.js?v=20261229b"></script>
-<script src="js/quick.js?v=20261229b"></script>
-<script src="js/ai-import.js?v=20261229b"></script>
-<script src="js/ai-ask.js?v=20261229b"></script>
-<script src="js/back.js?v=20261229b"></script>
-<script src="js/watch.js?v=20261229b"></script>
-<script src="js/company.js?v=20261229b"></script>
-<script src="js/season.js?v=20261229b"></script>
-<script src="js/month.js?v=20261229b"></script>
-<script src="js/brief-sync.js?v=20261229b"></script>
-<script src="js/cloud.js?v=20261229b"></script>
-<script src="js/wk-cand.js?v=20261229b"></script>
-<script src="js/shadow-view.js?v=20261229b"></script>
-<script src="js/scen.js?v=20261229b"></script>
-<script src="js/pie.js?v=20261229b"></script>
-<script src="js/setup.js?v=20261229b"></script>
-<script src="js/main.js?v=20261229b"></script>
+<script src="data/etf-ref.js?v=20261229c"></script>
+<script src="data/stocks.js?v=20261229c"></script>
+<script src="js/theme.js?v=20261229c"></script>
+<script src="js/icons.js?v=20261229c"></script>
+<script src="js/tip.js?v=20261229c"></script>
+<script src="js/engine.js?v=20261229c"></script>
+<script src="js/ui.js?v=20261229c"></script>
+<script src="js/strategy-engine.js?v=20261229c"></script>
+<script src="js/thlog.js?v=20261229c"></script>
+<script src="js/asset-engine.js?v=20261229c"></script>
+<script src="js/us-engine.js?v=20261229c"></script>
+<script src="js/fut-engine.js?v=20261229c"></script>
+<script src="js/prices.js?v=20261229c"></script>
+<script src="js/check.js?v=20261229c"></script>
+<script src="js/outlook.js?v=20261229c"></script>
+<script src="js/strategy-ui.js?v=20261229c"></script>
+<script src="js/order.js?v=20261229c"></script>
+<script src="js/trend-ui.js?v=20261229c"></script>
+<script src="js/asset-ui.js?v=20261229c"></script>
+<script src="js/us-ui.js?v=20261229c"></script>
+<script src="js/fut-ui.js?v=20261229c"></script>
+<script src="js/fut-ai.js?v=20261229c"></script>
+<script src="js/eval.js?v=20261229c"></script>
+<script src="js/quick.js?v=20261229c"></script>
+<script src="js/ai-import.js?v=20261229c"></script>
+<script src="js/ai-ask.js?v=20261229c"></script>
+<script src="js/back.js?v=20261229c"></script>
+<script src="js/watch.js?v=20261229c"></script>
+<script src="js/company.js?v=20261229c"></script>
+<script src="js/season.js?v=20261229c"></script>
+<script src="js/month.js?v=20261229c"></script>
+<script src="js/brief-sync.js?v=20261229c"></script>
+<script src="js/cloud.js?v=20261229c"></script>
+<script src="js/wk-cand.js?v=20261229c"></script>
+<script src="js/shadow-view.js?v=20261229c"></script>
+<script src="js/scen.js?v=20261229c"></script>
+<script src="js/pie.js?v=20261229c"></script>
+<script src="js/setup.js?v=20261229c"></script>
+<script src="js/main.js?v=20261229c"></script>
 </body></html>
