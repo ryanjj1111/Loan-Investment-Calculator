@@ -4,19 +4,20 @@ import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLT
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),D=path.join(ROOT,'tools/test/ai'),CAL=JSON.parse(fs.readFileSync(path.join(ROOT,'data/mkt/holidays.json'),'utf8'));
 const files=[...fs.readFileSync(path.join(ROOT,'index.html'),'utf8').matchAll(/<script src="((?:data|js)\/[^"?]+)/g)].map(m=>m[1]).filter(f=>!/main\.js|back\.js|theme\.js|icons\.js|tip\.js|cloud\.js|brief-sync\.js/.test(f));
 const RAW=files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n;\n');
+const FILES={};
 function app(TODAY){const src=RAW.replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`var TODAY='${TODAY}';`);if(!src.includes(`var TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
  const el=()=>new Proxy(function(){},{get:(t,k)=>k==='style'||k==='dataset'||k==='classList'?new Proxy({},{get:()=>()=>{}}):k==='value'||k==='innerHTML'||k==='textContent'?'':k==='children'||k==='options'?[]:k===Symbol.toPrimitive?()=>'':el(),set:()=>true,apply:()=>el()});
- const LS={};const ctx=vm.createContext({console,Math,JSON,Date,Intl,Promise,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:new Proxy({},{get:(t,k)=>k==='activeElement'?{tagName:'BODY'}:k==='querySelectorAll'||k==='getElementsByClassName'?()=>[]:k==='getElementById'||k==='querySelector'?()=>el():k==='addEventListener'?()=>{}:el()}),
-  localStorage:{getItem:k=>LS[k]??null,setItem(k,v){LS[k]=String(v)},removeItem(k){delete LS[k]}},navigator:{userAgent:''},location:{href:'',protocol:'file:',search:''},addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),indexedDB:{open(){return{}}},fetch:async()=>({ok:false,json:async()=>({}),text:async()=>''}),requestAnimationFrame:()=>0,getComputedStyle:()=>({getPropertyValue:()=>''}),alert(){},confirm:()=>true,ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}},TextEncoder,TextDecoder,crypto:globalThis.crypto,URL,Blob,performance});
+ const LS={},TM=[],DOM={busy:'BODY',ov:{style:{display:'none'}},b:{dataset:{},innerHTML:'',scrollTop:0}};const ctx=vm.createContext({console,Math,JSON,Date,Intl,Promise,setTimeout:(f,ms)=>{TM.push({f,ms});return TM.length},clearTimeout(i){if(TM[i-1])TM[i-1].f=null},setInterval:()=>0,document:new Proxy({},{get:(t,k)=>k==='activeElement'?{tagName:DOM.busy}:k==='querySelectorAll'||k==='getElementsByClassName'?()=>[]:k==='getElementById'?id=>id=='asOv'?DOM.ov:id=='asOvB'?DOM.b:el():k==='querySelector'?()=>el():k==='addEventListener'?()=>{}:el()}),
+  localStorage:{getItem:k=>LS[k]??null,setItem(k,v){LS[k]=String(v)},removeItem(k){delete LS[k]}},navigator:{userAgent:''},location:{href:'',protocol:'https:',search:''},addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),indexedDB:{open(){return{}}},fetch:async u=>{const k=Object.keys(FILES).find(k=>String(u).includes(k));return{ok:!!k,json:async()=>JSON.parse(JSON.stringify(FILES[k])),text:async()=>''}},requestAnimationFrame:()=>0,getComputedStyle:()=>({getPropertyValue:()=>''}),alert(){},confirm:()=>true,ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}},TextEncoder,TextDecoder,crypto:globalThis.crypto,URL,Blob,performance});
  ctx.window=ctx;ctx.globalThis=ctx;vm.runInContext(src,ctx,{filename:'app.js'});ctx.__S=JSON.parse(fs.readFileSync(path.join(D,'settings.json'),'utf8'));ctx.__H=CAL;
- vm.runInContext(`HOL=__H;S=migrate(__S).o;for(const k of['stBuild','renderTrades','asCalc','asStock','asOvOpen','toast','pxApply','build','calc','bkUpd'])try{eval(k+'=()=>{}')}catch(e){}window.asStock=()=>{};window.asClose=()=>{};asCur=null;`,ctx);
- const run=c=>vm.runInContext(c,ctx);return{ctx,run,J:c=>JSON.parse(run(`JSON.stringify(${c})`)??'null')}}
+ vm.runInContext(`HOL=__H;S=migrate(__S).o;for(const k of['stBuild','renderTrades','asCalc','asOvOpen','toast','pxApply','build','calc','bkUpd'])try{eval(k+'=()=>{}')}catch(e){}window.asStock=()=>{};window.asClose=()=>{};asCur=null;`,ctx);
+ const run=c=>vm.runInContext(c,ctx);return{ctx,run,TM,DOM,fire:()=>{for(let k=0;k<20&&TM.some(t=>t.f);k++)for(const t of TM.slice()){const f=t.f;t.f=null;if(f)f()}},J:c=>JSON.parse(run(`JSON.stringify(${c})`)??'null')}}
 let bad=0,n=0;const T=(c,m,x)=>{n++;if(!c){bad++;console.log('✗ '+m+(x!==undefined?'：'+JSON.stringify(x):''))}else console.log('✓ '+m)},eq=(a,b,m)=>T(JSON.stringify(a)===JSON.stringify(b),m,{得到:a,預期:b});
 
 // 除權息事件：[除息日, 價格係數, 股數倍數, 'x', 每股現金股利]
 const EV={'9001':[['2026-10-01',.98,1,'x',1],['2026-10-05',.97,1,'x',3],['2026-12-21',.97,1,'x',2]],'9002':[['2026-10-06',.98,1,'x']],'9003':[['2026-10-07',.9,.9,'x']],'9004':[['2026-10-08',.85,.9,'x',5]],'9005':[['2026-10-09',.88,1,'x','?']],'9006':[['2026-10-12',1.3,1.3,'r','c']]};
 const PAY={'9001':[['2026-10-05','2026-10-28']]};
-const A=app('2026-11-12'),{run,J,ctx}=A;ctx.__EV=EV;ctx.__PAY=PAY;
+const A=app('2026-11-12'),{run,J,ctx,DOM,fire}=A;ctx.__EV=EV;ctx.__PAY=PAY;
 const B=(id,dt,c,q,o)=>Object.assign({id,dt,k:'buy',n:c,q,px:100,fee:0,tax:0,ac:'a',note:'',thesisId:'',rs:''},o||{});
 const set=(tr,o)=>{ctx.__T=tr;ctx.__O=o||{};run(`PAY=JSON.parse(JSON.stringify(__PAY));S.trades=JSON.parse(JSON.stringify(__T));S.init=[];S.initMode='none';S.dd='2026-10-01';S.snaps=[];delete S.divAu;delete S.divNo;delete S.cashE;delete S.cashW;Object.assign(S,JSON.parse(JSON.stringify(__O)))`)};
 const sync=(t='2026-11-12')=>{const r=J(`divSync(S,__EV,'${t}','')`);return[r.add.length,r.upd,r.del]},AU=()=>J(`S.trades.filter(x=>x.au).map(x=>[x.n,x.ac,x.dt,x.dps,x.pdt,x.pe||0])`),DV=()=>J(`S.trades.filter(x=>x.k=='div').map(x=>[x.n,x.dt,x.dps,x.au?1:0])`);
@@ -44,12 +45,18 @@ set(base.concat(B('d','2026-10-08','9001','',{k:'div',px:'',dps:3,pdt:''})));syn
 set(base);sync();run(`S.trades.push(${JSON.stringify(B('d','2026-10-05','9001','',{k:'div',px:'',dps:3,pdt:'2026-10-28',src:'ai'}))})`);eq([sync(),DV().filter(x=>x[0]=='9001')],[[0,0,1],[['9001','2026-10-05',3,0]]],'之後又手動（或 AI 匯入）記了同一次：拿掉自動那筆');
 run(`S.trades=S.trades.filter(x=>x.id!='d')`);eq(sync(),[1,0,0],'AI 匯入整批復原：自動的再補回來');
 set(base);sync();run(`S.trades.find(x=>x.n=='9001'&&x.au).pdt='2026-10-30';save()`);eq([J(`S.trades.filter(x=>x.n=='9001'&&x.k=='div').map(x=>[x.pdt,!!x.au])`),sync()],[[['2026-10-30',false]],[0,0,0]],'改過發放日：變手動，不再被公開資料蓋掉');
-set(base);sync();run(`S.trades.find(x=>x.n=='9004'&&x.au).out=1;save()`);T(run(`(x=>!x.au&&!x.pe)(S.trades.find(x=>x.n=='9004'&&x.k=='div'))`),'勾「匯到追蹤範圍以外」：變手動，待查的標記也拿掉');
+set(base);sync();{const g0=run('sig()');run(`{const x=S.trades.find(x=>x.n=='9004'&&x.au);x.out=1;x.note='寫個備註'}save()`);T(run('sig()')!==g0,'勾匯出、寫備註：算有修改，會備份');run(`PAY['9004']=[['2026-10-08','2026-11-20']]`);
+ eq([sync(),J(`(x=>[!!x.au,x.out,x.note,x.pdt,x.pe||0])(S.trades.find(x=>x.n=='9004'&&x.k=='div'))`)],[[0,1,0],[true,1,'寫個備註','2026-11-20',0]],'勾匯出、寫備註的還是自動：查到發放日照樣換掉，勾的和備註留著')}
+set(base);sync();run(`S.trades.find(x=>x.n=='9004'&&x.au).dps=4.9;save();PAY['9004']=[['2026-10-08','2026-11-20']]`);eq([sync(),J(`(x=>[!!x.au,x.dps,x.pdt,x.pe||0])(S.trades.find(x=>x.n=='9004'&&x.k=='div'))`)],[[0,1,0],[false,4.9,'2026-11-20',0]],'只改每股：變手動、金額不動，但估的發放日查到後仍會換掉');
+set(base);sync();run(`S.trades.find(x=>x.n=='9004'&&x.au).pdt='2026-11-10';save();PAY['9004']=[['2026-10-08','2026-11-20']]`);eq([sync(),J(`(x=>[!!x.au,x.pdt,x.pe||0])(S.trades.find(x=>x.n=='9004'&&x.k=='div'))`)],[[0,0,0],[false,'2026-11-10',0]],'自己填過發放日：不再被蓋掉');
+// 以前記成入帳日的
+for(const[d,m]of[['2026-10-28','剛好是發放日'],['2026-10-30','發放日過兩天'],['2026-11-04','沒查到發放日的時候（之後 60 天內）']]){set(base.concat(B('d',d,'9001','',{k:'div',px:'',dps:3,pdt:''})));if(d=='2026-11-04')run('PAY={}');sync();eq(DV().filter(x=>x[0]=='9001').length,1,'以前把日期記成入帳日：不重複記（'+m+'）')}
+ctx.__EVM={'9001':[['2026-10-05',.97,1,'x',3],['2026-11-05',.97,1,'x',3]]};set([base[0],B('d','2026-11-02','9001','',{k:'div',px:'',dps:3,pdt:''})]);run(`PAY={'9001':[['2026-10-05','2026-11-02']]}`);eq(J(`divSync(S,__EVM,'2026-11-12','').add.map(x=>x.dt)`),['2026-11-05'],'月配息、記成入帳日而且靠近下一次除息：認得出是上一次的');
 
 // ---- 4) 刪掉、復原
 const del=c=>run(`{const i=S.trades.findIndex(x=>x.k=='div'&&x.n=='${c}');delRow('trades',i)}`);
 set(base);sync();run('save()');del('9001');eq([sync(),J('S.divNo'),DV().filter(x=>x[0]=='9001')],[[0,0,0],['a|9001|2026-10-05'],[]],'刪掉自動記的：不會再長回來');
-T(!J('(MSADJ=__EV,msDivTodo())').some(x=>x.c=='9001'),'刪掉的也不會在月結列成「還沒記」');
+T(!J('(MSADJ=__EV,msDivTodo())').some(x=>x.c=='9001'&&x.d>'2026-10-01'),'刪掉的也不會在月結列成「還沒記」');
 run('undo()');eq([sync(),J('S.divNo||[]'),DV().filter(x=>x[0]=='9001').length],[[0,0,0],[],1],'按復原：回來，而且之後照常更新');
 run(`S.trades.find(x=>x.n=='9001'&&x.au).note='改過';save()`);del('9001');eq([sync(),DV().filter(x=>x[0]=='9001')],[[0,0,0],[]],'改成手動之後再刪：一樣不會長回來');
 set(base);sync();run(`cpTr(S.trades.findIndex(x=>x.au&&x.n=='9001'))`);T(run(`S.trades.filter(x=>x.n=='9001'&&x.k=='div'&&x.au).length`)===1,'複製一筆：複製出來的是手動');
@@ -58,8 +65,11 @@ set(base);sync();run(`cpTr(S.trades.findIndex(x=>x.au&&x.n=='9001'))`);T(run(`S.
 set(base);sync();run(`S.trades=S.trades.filter(x=>x.id!='b0');save()`);eq([sync(),J('S.divAu')],[[0,0,1],['a|9004|2026-10-08']],'把那筆買進刪掉（記錯了）：自動的配息一起拿掉');
 run(`S.trades.push(${JSON.stringify(base[0])});save()`);eq(sync(),[1,0,0],'買進補回來：配息也補回來');
 
-// ---- 6) 配息匯到別的地方
-set(base.concat(B('d0','2026-07-01','9001','',{k:'div',px:'',dps:1,pdt:'2026-07-20',out:1})),{dd:'2026-06-01'});sync();T(J(`S.trades.filter(x=>x.au).map(x=>x.out)`).every(v=>v===1),'這個帳戶上一筆配息匯到追蹤範圍以外：照上一筆');
+// ---- 6) 存過的結算不能被改到
+{const o={init:[{ac:'p',n:'9001',q:10000,px:90}],initMode:'detail',snaps:[{dt:'2026-10-20',m:'2026-10',p:100,a:0,ca:5,cp:5,c:10,nleS:100}]},st=()=>J(`settle(S,S.snaps[0])`);set([],o);const s0=st();
+ eq([sync(),st()],[[0,0,0],s0],'最近一次結算以前除息的不自動補記，存過的結算每個數字不變');T(J('(MSADJ=__EV,msDivTodo())').some(x=>x.c=='9001'&&x.d=='2026-10-05'),'那一筆留在月結的「還沒記」，由使用者決定');
+ eq(J(`divSync(S,__EV,'2026-12-25','').add.map(x=>x.dt)`),['2026-12-21'],'結算以後除息的照常自動記')}
+set(base,{dd:'2027-01-05'});eq(sync(),[3,0,0],'撥款日還沒到（只是先試算）：照公開資料開始的日子記');
 
 // ---- 7) 不算「有修改」；存檔、載入後一樣
 {const old=`(()=>{const o=Object.assign({},S);delete o.trG;delete o.trOpen;delete o.rng;delete o.pin;delete o.edited;const s=JSON.stringify(o);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)})()`;
@@ -75,11 +85,28 @@ set(base.concat(B('d0','2026-07-01','9001','',{k:'div',px:'',dps:1,pdt:'2026-07-
 
 // ---- 9) 畫面文字
 set(base);sync();T(/自動/.test(run(`trRow(S.trades.findIndex(x=>x.au))`))&&/每股 3 × 1,000/.test(run(`trRow(S.trades.findIndex(x=>x.au))`)),'交易紀錄：收成一行，寫每股 × 股數、標自動');
-T(/待查/.test(run('divRecentHtml()'))&&/10\/28 發放/.test(run('divRecentHtml()'))&&/3,000 元/.test(run('divRecentHtml()')),'月結：列出自動記的、發放日、金額');
+T(/9004[^]*沒查到（用約 11\/05）/.test(run('divRecentHtml()'))&&/10\/28 發放/.test(run('divRecentHtml()'))&&/3,000 元/.test(run('divRecentHtml()')),'月結：列出自動記的、發放日、金額');
 run(`S.events=[{id:'e1',code:'9001',type:'除息',date:'2026-10-05'},{id:'e2',code:'9002',type:'除息',date:'2026-10-06'}]`);eq([run(`divGot('e1')`),run(`divGot('e2')`)],[true,false],'除息提醒：記過的不再叫你記');
 eq([run(`payOf('9001','2026-10-05')`),run(`payOf('9001','2026-10-06')`),run(`payOf('8888','2026-10-05')`)],['2026-10-28','',''],'查發放日：除息日要一樣');
 
-// ---- 10) 隨機模擬：照真實帳戶每天記帳，App 推算的現金要等於「交割帳戶餘額＋還沒入帳的」
+{ctx.__EV['9001'].push(['2026-11-10',.99,1,'x',1]);set([base[0]],{dd:'2026-11-01'});sync();T(/待查（先用約 12\/08）/.test(run('divRecentHtml()')),'月結：還沒到的估計日期標待查');T(/日期是估的/.test(run('cashPend()')),'還沒入帳的錢：估的日期有標');run(`S.trades.find(x=>x.au).pdt='2026-12-01';delete S.trades.find(x=>x.k=='div').pe;save()`);T(!/日期是估的/.test(run('cashPend()')),'自己填過日期就不標');ctx.__EV['9001'].pop()}
+set(base);sync();eq(run('NEW.trades().ac'),'a','新增交易的預設部位不看自動記的配息');
+
+// ---- 10) 真的會自己跑：讀公開資料 → 記帳；畫面跟著更新
+{const B2=app('2026-11-12'),C=B2.ctx,run2=B2.run,D2=B2.DOM,J2=B2.J;Object.assign(FILES,{'ck/adj.json':{ev:EV,mon:{'tse-x|2025-10':3}},'mkt/pay.json':{ev:PAY}});C.__T=base;C.__log=[];
+ run2(`S.trades=JSON.parse(JSON.stringify(__T));S.init=[];S.initMode='none';S.dd='2026-10-01';S.snaps=[];toast=t=>__log.push(t);renderTrades=()=>__log.push('重畫交易');stBuild=()=>{};msRender=()=>{};asTradeHtml=()=>'';asTh=()=>{};asPrev=()=>{};asStockHtml=(c,ac)=>'個股頁:'+S.trades.filter(x=>x.k=='div'&&x.n==c).map(x=>x.id).join(',')`);
+ await run2('adjLoad()');T(J2('PAY')&&J2('PAY')['9001'],'發放日跟著除權息資料一起讀');B2.fire();
+ eq(J2(`S.trades.filter(x=>x.au).map(x=>[x.n,x.pdt])`),[['9001','2026-10-28'],['9004','2026-11-05']],'資料讀到就自己記，不用按任何東西');T(C.__log.includes('重畫交易')&&C.__log.some(t=>/自動記了 2 筆配息/.test(t)),'交易紀錄重畫、跳提示');
+ // 打字時不動，離開欄位後補上
+ run2(`S.trades.push(${JSON.stringify(B('z','2026-09-01','9001',100,{ac:'p'}))})`);D2.busy='INPUT';run2('upd()');B2.fire();eq(run2(`S.trades.filter(x=>x.au&&x.ac=='p').length`),0,'游標在欄位裡：先不動');D2.busy='BODY';B2.fire();run2('upd()');B2.fire();eq(run2(`S.trades.filter(x=>x.au&&x.ac=='p').length`),1,'離開欄位、有變動時：補記');
+ // 個股頁開著時自己又記一筆：自動那筆拿掉、個股頁重畫；✎ 用 id 找，不會開到別筆
+ D2.ov.style.display='flex';D2.b.dataset.v='stk';run2(`asCur={c:'9001',ac:'a'};S.trades.unshift(${JSON.stringify(B('mine','2026-10-05','9001','',{k:'div',px:'',dps:3,pdt:'2026-10-28'}))});upd()`);B2.fire();
+ T(D2.b.innerHTML.startsWith('個股頁:mine')&&!run2(`S.trades.some(x=>x.au&&x.ac=='a'&&x.n=='9001')`),'個股頁跟著重畫，不留已經拿掉的那筆',D2.b.innerHTML);
+ run2(`asTradeOpen({id:'b3'})`);eq(run2('S.trades[AT.i].id'),'b3','✎ 用交易編號找，位置變了也不會開到別筆');run2(`AT=null;__log.length=0;asTradeOpen({id:'沒有'})`);eq([run2('AT'),C.__log[0]],[null,'這筆已經不在了'],'那筆已經不在：說明，不開別筆');
+ // 剛刪掉東西、還能按復原時不蓋掉提示
+ run2(`AT=null;asCur=null;__log.length=0;S.trades=S.trades.filter(x=>x.id!='mine');trash={l:'trades',i:0,item:{}};upd()`);B2.fire();T(run2(`S.trades.some(x=>x.au&&x.ac=='a'&&x.n=='9001')`)&&!C.__log.some(t=>/自動記了/.test(t)),'還能按「復原」時不跳提示，照樣記')}
+
+// ---- 11) 隨機模擬：照真實帳戶每天記帳，App 推算的現金要等於「交割帳戶餘額＋還沒入帳的」
 {let seed=20261229;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff,ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)),add=(d,k)=>new Date(Date.parse(d)+k*864e5).toISOString().slice(0,10),D0='2026-06-01';let worst=0,N=0,nd=0,miss=0;
  for(let t=0;t<1500;t++){const C=['9101','9102','9103'],ev={},pay={};for(const c of C){ev[c]=[];pay[c]=[];let d=add(D0,ri(1,40));while(d<'2026-11-12'){const p=add(d,ri(15,40));ev[c].push([d,.98,1,'x',ri(1,40)/10]);if(rnd()<.8)pay[c].push([d,p]);d=add(d,ri(28,90))}}
   const tr=[],q={};for(let k=0;k<ri(1,14);k++){const c=C[ri(0,2)],ac=rnd()<.5?'a':'p',dt=add(D0,ri(0,160));tr.push(B('t'+k,dt,c,ri(1,20)*100,{ac,k:'buy',px:ri(20,200)}))}

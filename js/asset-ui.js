@@ -125,7 +125,7 @@ window.asCashSet=(k,v)=>{cashFill(S,k,v);cashSync();document.querySelectorAll('[
 window.asCashWarn=(ac,ok)=>{cashWarnFix(S,ac,!ok);cashSync();document.querySelectorAll('[data-cash=c'+ac+']').forEach(e=>e.value=S.cur['c'+ac]??'');upd();if($('msBody'))msRender()};
 const cashDTxt=L=>L.old||(L.da==L.dp&&L.ha&&L.hp)?`${asD(L.d)}：${asAcL('a')} ${L.a.toFixed(1)}、${asAcL('p')} ${L.p.toFixed(1)} 萬`:['a','p'].map(k=>L['h'+k]?`${asAcL(k)} ${asD(L['d'+k])} ${L[k].toFixed(1)} 萬`:`${asAcL(k)}還沒填`).join('、');
 // 餘額下面的說明（資產頁、月結共用；ms＝月結）：填的數字有沒有多算、哪一格還是舊的、還沒入帳的錢哪天會進來
-const cashW2=v=>W2(Math.abs(v)),cashPend=()=>pendList(S,TODAY).L.map(o=>`${asD(o.d)} ${asAcL(o.ac)}${o.v>0?'收':'付'} <b>${cashW2(o.v)}</b> 萬${o.div?'（配息）':''}`).join('、');
+const cashW2=v=>W2(Math.abs(v)),cashPend=()=>pendList(S,TODAY).L.map(o=>`${asD(o.d)} ${asAcL(o.ac)}${o.v>0?'收':'付'} <b>${cashW2(o.v)}</b> 萬${o.div?o.pe?'（配息，日期是估的）':'（配息）':''}`).join('、');
 function cashNote(ms){const P=pendList(S,TODAY),L=cashLast(S),h=[],AC=['a','p'],fd=cashFillD(S);
  if(L&&!L.old){
   if(fd<TODAY)h.push(`<div class=wn>⚠️ 結算日固定在 ${esc(asD(fd))}，這裡填的會當成 ${esc(asD(fd))} 的餘額。要填今天的，先按 <button onclick="curToday();if($('msBody'))msRender()">回到今天</button></div>`);
@@ -181,7 +181,7 @@ function asPostSplit(S){const o={n1:0,v1:0,n0:0,v0:0,miss:0},DV={};for(const e o
  for(const r of asRows(S)){const dv=DV[r.ac+'|'+r.c]||0,v=(r.un||0)+(r.real||0)+dv;r.div=dv;if(r.open&&r.un==null)o.miss++;if(asHasPost(r)){o.n1++;o.v1+=v}else if(r.open||r.real||r.div){o.n0++;o.v0+=v}}return o}
 
 // ---------- 個股頁
-function asOvOpen(h){$('asOvB').innerHTML=h;$('asOv').style.display='flex';$('asOvB').scrollTop=0;document.body.style.overflow='hidden'}
+function asOvOpen(h,v){$('asOvB').innerHTML=h;$('asOvB').dataset.v=v||'';$('asOv').style.display='flex';$('asOvB').scrollTop=0;document.body.style.overflow='hidden'}
 window.asClose=()=>{$('asOv').style.display='none';document.body.style.overflow='';asCur=null;AT=null;asCalc()};
 window.asStockTh=id=>{const T=stThesis(S,id);if(T)asStock(cU(T.code),'a')};
 // ---------- 合併同一檔的論點（2026-11-12）：讓使用者選留哪一個，列出會留下／搬過去／丟掉的東西；合併前自動存還原點
@@ -203,7 +203,7 @@ window.asConvOpen=(id,sid)=>{const O=stThesis(S,id);if(!O)return;const c=cU(O.co
  ${sid&&px!=null?`<div class=asbtn><button class=pri onclick="asConvGo('${O.id}','${sid}')">轉換到 ${esc(sid)}</button><button onclick="asStock('${c}','a')">取消</button></div>`:px==null?'<div class=wn>還沒有現價，不能轉換</div>':''}`)};
 window.asConvGo=async(id,sid)=>{const O=stThesis(S,id);if(!O)return;const c=cU(O.code),px=num((S.px||{})[c]);try{if(typeof rpSave=='function')await rpSave(`${id} 轉換前`)}catch(e){}
  const N=stConvert(S,id,sid,px,TODAY);if(!N){toast('轉換失敗：沒有持股或沒有現價',1);return}stBuild();renderTrades();upd();toast(`${id} 已轉換結案，新論點 ${N.id}（${sid}），起算價 ${px}`,0);asStock(c,'a')};
-window.asStock=(c,ac)=>{asCur={c,ac};AT=null;asOvOpen(asStockHtml(c,ac));asCalc()};
+window.asStock=(c,ac)=>{asCur={c,ac};AT=null;asOvOpen(asStockHtml(c,ac),'stk');asCalc()};
 // 按「有疑慮」時問一句原因（2026-12-25）：可以不填；按取消＝不記這一筆
 const AS_RVQ='哪裡有疑慮？寫一句，之後復盤會用到（可不填）。';
 window.asRev=(id,kind,ok)=>{const T=stThesis(S,id);if(!T)return;let note='';if(!ok){note=prompt(`${T.id} ${cU(T.code)} ${nameOf(T.code)}\n${AS_RVQ}按取消就不記這一筆。`,'');if(note===null){toast('沒有記下（要記的話，也可以到「完整論點」新增檢查）',0);return}note=note.trim()}
@@ -246,13 +246,13 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
  ${r.noC0?`<div class=h>這檔是撥款前就有的持股，還沒填券商成本，成本暫用撥款日收盤價；到「💰 信貸 → 撥款前狀態」填券商 App 上的付出成本。</div>`:''}
  <div class=asbtn><button class=pri onclick="asTradeOpen({c:'${c}',ac:'${ac}',k:'buy'})">＋買進</button><button onclick="asTradeOpen({c:'${c}',ac:'${ac}',k:'sell'})">－賣出</button><button onclick="asTradeOpen({c:'${c}',ac:'${ac}',k:'div'})">💰 配息</button></div>
  <div class=sub>交易時間軸</div>
- ${tl.map(({x,i})=>{const m=tradeAmt(S,x),Tn=x.thesisId?stThesis(S,x.thesisId):null;return`<div class=astl><span>${esc(x.dt||'（未填日期）')}</span><span><b>${asKN(x.k)}</b> ${x.k=='div'?(x.dps?'每股 '+esc(x.dps)+' 元｜':'')+R(m.cash)+' 元'+(x.au?' '+divTag(x)+' <small class=h>'+divPdT(x)+'</small>':''):x.k=='sdiv'?R(num(x.q)||0)+' 股':R(num(x.q)||0)+' 股 @'+esc(x.px??'')}${x.rs?` <span class=rsc>${asRsN(x.rs)}</span>`:''}${Tn?` <span class="thc on">${Tn.id}</span>`:''}${x.src=='ai'?' <small title="從 AI 對話匯入">🤖</small>':''}${x.note?' <small class=h>'+esc(x.note)+'</small>':''}</span><button onclick="asTradeOpen({i:${i}})">✎</button></div>`}).join('')}
+ ${tl.map(({x,i})=>{const m=tradeAmt(S,x),Tn=x.thesisId?stThesis(S,x.thesisId):null;return`<div class=astl><span>${esc(x.dt||'（未填日期）')}</span><span><b>${asKN(x.k)}</b> ${x.k=='div'?(x.dps?'每股 '+esc(x.dps)+' 元｜':'')+R(m.cash)+' 元'+(x.au||x.pe?' '+divTag(x)+' <small class=h>'+divPdT(x)+'</small>':''):x.k=='sdiv'?R(num(x.q)||0)+' 股':R(num(x.q)||0)+' 股 @'+esc(x.px??'')}${x.rs?` <span class=rsc>${asRsN(x.rs)}</span>`:''}${Tn?` <span class="thc on">${Tn.id}</span>`:''}${x.src=='ai'?' <small title="從 AI 對話匯入">🤖</small>':''}${x.note?' <small class=h>'+esc(x.note)+'</small>':''}</span><button onclick="asTradeOpen({id:'${esc(x.id)}'})">✎</button></div>`}).join('')}
  ${ini.map(z=>`<div class=astl><span>${esc(S.dd)}</span><span><b>期初持股</b> ${R(+z.q)} 股 @${esc(z.px)} <small class=h>撥款前就有</small></span><span></span></div>`).join('')}
  ${!tl.length&&!ini.length?'<div class=h>還沒有交易。</div>':''}
  ${past.length?`<div class=sub>過去的論點</div>${past.map(t=>{const pp=stPerf(S,t);return`<div class=astl><span>${t.id}</span><span>${esc(t.exit.date||'')} 出場｜${esc((ST_EXIT.find(e=>e[0]==t.exit.reason)||['','未填原因'])[1])}｜報酬 ${asPct(pp.ret)}｜照規則：${t.exit.followed===''||t.exit.followed==null?'未填':+t.exit.followed?'是':'否'}</span><span></span></div>`}).join('')}`:''}`}
 
 // ---------- 快速記交易（買進點策略自動建論點；賣出顯示當初理由；股數歸零自動出場）
-window.asTradeOpen=o=>{o=o||{};if(typeof qtReset=='function')qtReset();if(o.i!=null){const x=S.trades[o.i];AT={i:o.i,k:x.k,dt:x.dt||TODAY,c:cU(x.n),ac:x.ac=='a'?'a':'p',q:x.q??'',px:x.px??'',dps:x.dps??'',pdt:x.pdt??'',rs:x.rs||'',note:x.note||'',sid:'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur,sig:x.sig||'',rule:x.sig?x.sig.split('|')[1]:'',ruleEd:x.sig?1:0}}
+window.asTradeOpen=o=>{o=o||{};if(o.id!=null){const i=(S.trades||[]).findIndex(x=>x.id==o.id);if(i<0){toast('這筆已經不在了',0);return}o={i}}if(typeof qtReset=='function')qtReset();if(o.i!=null){const x=S.trades[o.i];AT={i:o.i,k:x.k,dt:x.dt||TODAY,c:cU(x.n),ac:x.ac=='a'?'a':'p',q:x.q??'',px:x.px??'',dps:x.dps??'',pdt:x.pdt??'',rs:x.rs||'',note:x.note||'',sid:'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur,sig:x.sig||'',rule:x.sig?x.sig.split('|')[1]:'',ruleEd:x.sig?1:0}}
  else{const c=cU(o.c||''),h=c?holdings(S).find(z=>cU(z.n)==c&&(!o.ac||z.ac==o.ac)):null;AT={i:null,k:o.k||'buy',dt:o.dt||TODAY,c,ac:o.ac||(h?h.ac:(c?(/^00/.test(c)?'p':'a'):'a')),q:o.q!=null?String(o.q):'',px:c?String(num((S.px||{})[c])??(typeof PXL!='undefined'&&PXL[c]?PXL[c].v:'')):'',dps:o.dps!=null?String(o.dps):'',pdt:o.k=='div'&&o.dt&&typeof payOf=='function'?payOf(c,o.dt):'',rs:'',note:'',sid:o.sid||'',why:'',stop:'',stopEd:0,fol:'1',met:[],from:asCur}}
  asOvOpen(asTradeHtml());asTh();asPrev()};
 const asAtIn=(f,t,ph,x)=>`<input ${t?'type='+t:''} ${t=='number'?'step=any':''} data-at="${f}" value="${esc(AT[f]??'')}" placeholder="${esc(ph||'')}" ${x||''}>`;

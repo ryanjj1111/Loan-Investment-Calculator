@@ -307,7 +307,7 @@ function cashAt(S,asOf){asOf=asOf||TODAY;const L=cashLast(S);if(!L)return null;c
 const xfers=S=>Array.isArray(S&&S.xfer)?S.xfer.filter(f=>f&&f.dt&&num(f.amt)>0&&(f.from=='a'||f.from=='p')):[];
 // 還沒入帳（或還沒扣款）的買賣和配息，照日期、帳戶加總。v＞0 收、＜0 付（元）；a、p＝兩個帳戶各自合計。匯到追蹤範圍以外的配息不列
 function pendList(S,dt){const M={};for(const x of S.trades||[]){if(!x.dt||x.dt>dt||!cU(x.n)||(x.k=='div'&&+x.out))continue;const tr=x.k=='buy'||x.k=='sell',d=tr?addBD(x.dt,2):x.k=='div'?(x.pdt||x.dt):'';if(!d||dt>=d)continue;
-  const v=tradeAmt(S,x).cash;if(!v)continue;const ac=x.ac=='a'?'a':'p',k=d+'|'+ac+'|'+(tr?0:1),o=M[k]||(M[k]={d,ac,div:tr?0:1,v:0,n:0});o.v+=v;o.n++}
+  const v=tradeAmt(S,x).cash;if(!v)continue;const ac=x.ac=='a'?'a':'p',k=d+'|'+ac+'|'+(tr?0:1),o=M[k]||(M[k]={d,ac,div:tr?0:1,v:0,n:0});o.v+=v;o.n++;if(x.pe)o.pe=1}
  const L=Object.keys(M).sort().map(k=>M[k]),t=ac=>L.reduce((s,o)=>s+(o.ac==ac?o.v:0),0);return{L,a:t('a'),p:t('p')}}
 // 交割帳戶 dt 那天的實際餘額（萬，推算）：推算的現金扣掉還沒入帳的
 function cashBal(S,k,dt){const N=cashAt(S,dt);return N?+((N[k]-pendAt(S,dt,k).due)/1e4).toFixed(4):null}

@@ -9,7 +9,7 @@ async function rpAll(){try{const db=await rpDB();return await new Promise(ok=>{c
 async function rpSave(label){const data=JSON.stringify(S),n=(S.trades||[]).length;try{const L=await rpAll();if(L[0]&&L[0].data===data)return 1;const db=await rpDB();
  const put=keep=>new Promise(ok=>{const tx=db.transaction('rp','readwrite'),st=tx.objectStore('rp');st.put({id:Date.now(),at:new Date().toISOString(),label,data,n});L.slice(keep).forEach(o=>st.delete(o.id));tx.oncomplete=()=>ok(1);tx.onerror=tx.onabort=()=>ok(0)});
  if(await put(RP_MAX-1))return 1;return await put(Math.max(0,Math.floor((RP_MAX-1)/2)))}catch(e){return 0}}   // 空間不夠時少存幾份
-window.rpRestore=async id=>{const L=await rpAll(),o=L.find(x=>x.id==id);if(!o)return;if(!confirm(`還原到「${o.label}」（${aiT(o.at)}，${o.n} 筆交易）？目前的資料會先存成還原點。`))return;await rpSave('還原前');S=migrate(JSON.parse(o.data)).o;fixCur();ls('lce',sigE());save();build();toast('已還原',0);aiOpen()};
+window.rpRestore=async id=>{const L=await rpAll(),o=L.find(x=>x.id==id);if(!o)return;if(!confirm(`還原到「${o.label}」（${aiT(o.at)}，${o.n} 筆交易）？目前的資料會先存成還原點。`))return;await rpSave('還原前');S=migrate(JSON.parse(o.data)).o;fixCur();ls('lce',sigE());save();build();toast('已還原',0);aiOpen();if(typeof divQueue=='function')divQueue()};
 const aiT=s=>{try{const d=new Date(s);return d.toLocaleDateString('sv-SE')+' '+d.toTimeString().slice(0,5)}catch(e){return s}};
 // 「⬆️ 匯入 JSON」之前：檔案比瀏覽器裡的舊就先警告，並存還原點
 function rpGuard(j){const has=(S.trades||[]).length||(S.snaps||[]).length;let m='';
