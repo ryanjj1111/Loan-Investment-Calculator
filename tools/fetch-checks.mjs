@@ -4,7 +4,7 @@
 // 歷史資料存在 data/ck/（每月一個檔案），第一次會往回補抓；每次執行有時間上限，沒抓完的下次接著抓
 // 用法：node tools/fetch-checks.mjs [分鐘上限，預設 12]
 import fs from 'node:fs';
-import { colIx, finGap, gapDue, mergeFin } from './fin-lib.mjs';
+import { colIx, finGap, gapDue, mergeFin, finDue as repDue, quarterEps, twseEx, twseExDetail, tpexCut, cashCutFs, shToFs } from './fin-lib.mjs';
 const T0=Date.now(),BUDGET=(+process.argv[2]||12)*60e3,left=()=>BUDGET-(Date.now()-T0);
 const UA={'User-Agent':'Mozilla/5.0 (compatible; Loan-Investment-Calculator data bot; +https://github.com/ryanjj1111/Loan-Investment-Calculator)'};
 const keep=c=>/^(\d{4}|00\d{2,4}[A-Z]?)$/.test(c);
@@ -88,12 +88,17 @@ saveArcs();say(`每日資料：${nReq} 次請求${stop?'（時間到，下次繼
 // ---------- 還原事件（2026-11-11）：除權息、減資、面額變更、ETF 分割的「前一日收盤 → 參考價」
 // 證交所 TWT49U（除權除息計算結果）、TWTAUU（減資恢復買賣）、TWTB8U（變更面額恢復買賣）、TWTCAU（ETF 分割）；
 // 櫃買中心 bulletin/exDailyQ（除權除息計算結果）、bulletin/revivt（減資）。每月一次請求，最近 2 個月每次重抓。
+// 櫃買中心 bulletin/pvChgRslt（變更面額，2026-12-29 加；以前沒抓，變更面額的上櫃股票價格和 EPS 都接不起來）
 // f＝參考價 ÷ 前一日收盤（之前的股價乘上 f 就是還原價，含現金股利）；fs＝只算股數變動的部分（配股、減資、分割），每股數字（EPS、股利）用這個換算
+//   現金增資不算 fs：沒認購的人股數沒變。2026-12-29 以前上市的配股都沒有算到（fs 一律 1），權息同時除的現金股利也把配股的價值算進去了
 // 抓不到的事件由跳動保險（jp）擋住
-// 每股現金股利（2026-11-30）：事件第 5 欄（元），給月結的「記一筆配息」自動帶入。證交所：只除息用「權值+息值」，除權息用 前一日收盤 − 減除股利參考價；
-// 櫃買中心用「息值」。舊月份抓的時候還沒有這欄，mon 標 2 的才有；除權息（x）的月份會重抓一次補上
-const DPS_V=2;
-const ADJ=rd('data/ck/adj.json')||{ev:{},mon:{}};ADJ.ev=ADJ.ev||{};ADJ.mon=ADJ.mon||{};
+// 每股現金股利（2026-11-30）：事件第 5 欄（元），給月結的「記一筆配息」自動帶入。證交所：只除息用「權值+息值」，權息都有的查明細頁（TWT49UDetail，結果存在 ADJ.dt，只查一次）；
+// 櫃買中心用「息值」。減資（r）的第 5 欄是 'c' 表示退還股款（不是彌補虧損）
+// mon 是每個來源、月份抓過的版本；規則改了就把 ADJ_V 加 1，舊月份會重抓一次
+const ADJ_V=3;
+const ADJ=rd('data/ck/adj.json')||{ev:{},mon:{}};ADJ.ev=ADJ.ev||{};ADJ.mon=ADJ.mon||{};ADJ.dt=ADJ.dt||{};
+// 2025-10 以前的股數變動：只給每股數字換算用（近 8 季 EPS、近 3 年股利），和上面的分開放——網頁用 mon 判斷配息資料從哪個月開始有，不能混進去
+const OLD=ADJ.old=ADJ.old||{ev:{},mon:{}};
 const anyIso=s=>{s=String(s??'').trim();let m=s.match(/^(\d{4})[-/]?(\d{2})[-/]?(\d{2})$/);if(m&&+m[1]>1990)return`${m[1]}-${m[2]}-${m[3]}`;
  m=s.match(/^(\d{2,3})\D+(\d{1,2})\D+(\d{1,2})/);if(m)return(+m[1]+1911)+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/^(\d{3})(\d{2})(\d{2})$/);return m?(+m[1]+1911)+'-'+m[2]+'-'+m[3]:''};
 const lastDay=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
@@ -104,30 +109,40 @@ const col=(F,re,def)=>{const i=F.findIndex(f=>re.test(f));return i>=0?i:def};
 const ADJ_SRC=[
  {k:'tse-x',u:m=>`https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate=${ymd(m,1)}&endDate=${ymd(m,lastDay(m))}`,
   row:(F,a)=>{const pr=nz(a[col(F,/除權息前收盤價/,3)]),rf=nz(a[col(F,/^除權息參考價$/,4)]),kd=String(a[col(F,/權\/息/,6)]||''),xd=nz(a[col(F,/減除股利參考價/,10)]),vv=nz(a[col(F,/權值.*息值/,5)]);
-   const dps=!/息/.test(kd)?0:!/權/.test(kd)?vv:(pr>0&&xd>0?pr-xd:null);
-   return{d:anyIso(a[col(F,/資料日期/,0)]),c:String(a[col(F,/股票代號/,1)]).trim(),pr,rf,fs:/權/.test(kd)&&xd>0&&rf>0?rf/xd:1,kd:'x',dps}}},
+   const d=anyIso(a[col(F,/資料日期/,0)]),c=String(a[col(F,/股票代號/,1)]).trim();return{d,c,pr,rf,kd:'x',...(pr>0&&rf>0?twseEx({pr,rf,kd,xd,vv}):{})}}},
  {k:'tse-r',u:m=>`https://www.twse.com.tw/rwd/zh/reducation/TWTAUU?response=json&startDate=${ymd(m,1)}&endDate=${ymd(m,lastDay(m))}`,
-  row:(F,a)=>({d:anyIso(a[0]),c:String(a[1]).trim(),pr:nz(a[3]),rf:nz(a[4]),kd:'r'})},
+  row:(F,a)=>{const pr=nz(a[3]),rf=nz(a[4]),ret=/退還/.test(String(a[col(F,/減資原因/,9)]||''));return{d:anyIso(a[0]),c:String(a[1]).trim(),pr,rf,kd:'r',ret,fs:ret&&pr>0&&rf>0?cashCutFs(pr,rf,a[2]):null}}},
  {k:'tse-p',u:m=>`https://www.twse.com.tw/rwd/zh/change/TWTB8U?response=json&startDate=${ymd(m,1)}&endDate=${ymd(m,lastDay(m))}`,
   row:(F,a)=>({d:anyIso(a[0]),c:String(a[1]).trim(),pr:nz(a[3]),rf:nz(a[4]),kd:'p'})},
  {k:'tse-e',u:m=>`https://www.twse.com.tw/rwd/zh/split/TWTCAU?response=json&startDate=${ymd(m,1)}&endDate=${ymd(m,lastDay(m))}`,
   row:(F,a)=>({d:anyIso(a[0]),c:String(a[1]).trim(),pr:nz(a[4]),rf:nz(a[5]),kd:'p'})},
  {k:'otc-x',u:m=>`https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=${slash(m,1)}&endDate=${slash(m,lastDay(m))}&response=json`,
-  row:(F,a)=>{const pr=nz(a[col(F,/除權息前收盤價/,3)]),rf=nz(a[col(F,/^除權息參考價$/,4)]),kd=String(a[col(F,/權\/息/,8)]||''),dv=nz(a[col(F,/^息值$/,6)])||0;
-   return{d:anyIso(a[col(F,/除權息日期/,0)]),c:String(a[col(F,/^代號$/,1)]).trim(),pr,rf,fs:/權/.test(kd)&&pr-dv>0&&rf>0?rf/(pr-dv):1,kd:'x',dps:/息/.test(kd)?dv:0}}},
+  row:(F,a)=>{const pr=nz(a[col(F,/除權息前收盤價/,3)]),rf=nz(a[col(F,/^除權息參考價$/,4)]),kd=String(a[col(F,/權\/息/,8)]||''),dv=nz(a[col(F,/^息值$/,6)])||0,sh=nz(a[col(F,/無償配股/,14)]);
+   return{d:anyIso(a[col(F,/除權息日期/,0)]),c:String(a[col(F,/^代號$/,1)]).trim(),pr,rf,fs:shToFs(sh),kd:'x',cash:/息/.test(kd)?dv:0}}},
  {k:'otc-r',u:m=>`https://www.tpex.org.tw/www/zh-tw/bulletin/revivt?startDate=${slash(m,1)}&endDate=${slash(m,lastDay(m))}&response=json`,
-  row:(F,a)=>({d:anyIso(a[0]),c:String(a[1]).trim(),pr:nz(a[3]),rf:nz(a[4]),kd:'r'})}];
-{let nA=0,got={};const MS=monthsBack(13).filter(m=>m>='2025-10'),recent=new Set(MS.slice(-2));
- for(const m of MS)for(const S0 of ADJ_SRC){const key=S0.k+'|'+m,isX=/-x$/.test(S0.k);if(ADJ.mon[key]&&!recent.has(m)&&!(isX&&ADJ.mon[key]<DPS_V))continue;if(left()<50e3)break;
-  const j=await get(S0.u(m));nA++;const R0=adjRows(j);if(!R0){say(`還原事件 ${key}：抓不到`);continue}
+  row:(F,a)=>({d:anyIso(a[0]),c:String(a[1]).trim(),pr:nz(a[3]),rf:nz(a[4]),kd:'r',...(tpexCut(a[col(F,/詳細資料/,10)])||{ret:/退還/.test(String(a[col(F,/減資原因/,9)]||''))})})},
+ {k:'otc-p',u:m=>`https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate=${slash(m,1)}&endDate=${slash(m,lastDay(m))}&response=json`,
+  row:(F,a)=>({d:anyIso(a[0]),c:String(a[1]).trim(),pr:nz(a[3]),rf:nz(a[4]),kd:'p'})}];
+{let nA=0,nD=0,bad=0,got={};const ALL=monthsBack(60),MS=ALL.filter(m=>m>='2025-10').reverse(),recent=new Set(MS.slice(0,2)),OM=ALL.filter(m=>m>='2024-04'&&m<'2025-10').reverse();
+ // 補舊月份（版本更新、2025-10 以前）只用多出來的時間，留 5 分鐘給後面的月營收、估值、財報，沒做完下次繼續
+ async function one(S0,m,old){const j=await get(S0.u(m));nA++;const R0=adjRows(j),key=S0.k+'|'+m;if(!R0){say(`還原事件 ${key}：抓不到`);return}
   const st=String(j.stat||'');if(!R0.data.length&&!/ok|沒有符合|查無/i.test(st)&&st){say(`還原事件 ${key}：${st}`)}
-  let n=0;for(const a of R0.data){const o=S0.row(R0.F,a);if(!o||!o.d||!keep(o.c)||!(o.pr>0)||!(o.rf>0))continue;const f=o.rf/o.pr,fs=o.fs!=null?o.fs:f;if(Math.abs(f-1)<5e-4&&Math.abs(fs-1)<5e-4)continue;
-   const L=ADJ.ev[o.c]=ADJ.ev[o.c]||[];const i=L.findIndex(e=>e[0]==o.d&&e[3]==o.kd);const e=[o.d,+f.toFixed(6),+fs.toFixed(6),o.kd];if(o.dps>0)e.push(+o.dps.toFixed(4));if(i>=0)L[i]=e;else L.push(e);n++}
-  ADJ.mon[key]=isX?DPS_V:1;got[S0.k]=(got[S0.k]||0)+n}
+  let n=0,wait=0;for(const a of R0.data){const o=S0.row(R0.F,a);if(!o||!o.d||!keep(o.c)||!(o.pr>0)||!(o.rf>0))continue;
+   if(o.need){const k=o.c+'|'+o.d;let d=ADJ.dt[k];if(!d&&bad<3&&left()>300e3){nD++;const x=twseExDetail(await get(`https://www.twse.com.tw/rwd/zh/exRight/TWT49UDetail?STK_NO=${o.c}&T1=${o.d.replace(/-/g,'')}&response=json`));if(x){bad=0;d=ADJ.dt[k]=[x.cash,x.sh]}else bad++}// 連 3 個抓不到就當網站有問題，這次不再試，時間留給舊月份
+    if(d){o.cash=d[0];o.fs=shToFs(d[1])}else{wait++;const e0=(ADJ.ev[o.c]||[]).find(e=>e[0]==o.d&&e[3]=='x');if(old||e0)continue;o.fs=1;o.cash=null}}// 明細還沒查到：已經有的先不動，沒有的先只記價格
+   const f=o.rf/o.pr,fs=o.fs!=null?o.fs:f;if(old){if(Math.abs(fs-1)<1e-3)continue}else if(Math.abs(f-1)<5e-4&&Math.abs(fs-1)<5e-4)continue;
+   const B=old?OLD.ev:ADJ.ev,L=B[o.c]=B[o.c]||[],kd=old?S0.k:o.kd,i=L.findIndex(e=>e[0]==o.d&&e[old?2:3]==kd);
+   const e=old?[o.d,+fs.toFixed(6),kd]:[o.d,+f.toFixed(6),+fs.toFixed(6),o.kd];if(o.kd=='r'?o.ret:o.cash>0)e.push(o.kd=='r'?'c':+o.cash.toFixed(4));if(i>=0)L[i]=e;else L.push(e);n++}
+  // 還有明細沒查到就不標抓完，下次再補
+  if(!wait)(old?OLD.mon:ADJ.mon)[key]=ADJ_V;else say(`還原事件 ${key}：${wait} 筆還沒查到配股明細，下次再補`);got[(old?'舊 ':'')+S0.k]=(got[(old?'舊 ':'')+S0.k]||0)+n}
+ for(const m of MS)for(const S0 of ADJ_SRC){const v=ADJ.mon[S0.k+'|'+m];if(v>=ADJ_V&&!recent.has(m)||left()<(v&&!recent.has(m)?300e3:50e3))continue;await one(S0,m,0)}
+ for(const m of OM)for(const S0 of ADJ_SRC){if(OLD.mon[S0.k+'|'+m]>=ADJ_V)continue;if(left()<300e3)break;await one(S0,m,1)}
+ for(const c in OLD.ev)OLD.ev[c].sort((a,b)=>a[0]<b[0]?-1:1);
  for(const c in ADJ.ev)ADJ.ev[c].sort((a,b)=>a[0]<b[0]?-1:1);ADJ.upd=today;
  {const X=Object.values(ADJ.ev).flat().filter(e=>e[3]=='x'),D=X.filter(e=>e[4]>0),ex=['2330','0050','2454'].map(c=>{const e=(ADJ.ev[c]||[]).filter(e=>e[3]=='x').at(-1);return e?`${c} ${e[0]} ${e[4]??'—'}`:''}).filter(Boolean);
   say(`每股現金股利：除權息 ${X.length} 筆，有息值 ${D.length} 筆；例 ${ex.join('、')}`)}
- fs.writeFileSync('data/ck/adj.json',JSON.stringify(ADJ));say(`還原事件：${nA} 次請求；這次新增或更新 ${Object.entries(got).map(([k,v])=>k+' '+v).join('、')||'0'}；共 ${Object.values(ADJ.ev).reduce((a,L)=>a+L.length,0)} 筆、${Object.keys(ADJ.ev).length} 檔`)}
+ {const miss=OM.length*ADJ_SRC.length-Object.values(OLD.mon).filter(v=>v>=ADJ_V).length;if(miss)say(`2025-10 以前的股數變動：還有 ${miss} 個月份來源沒抓，下次繼續`)}
+ fs.writeFileSync('data/ck/adj.json',JSON.stringify(ADJ));say(`還原事件：${nA} 次請求、${nD} 個明細；這次新增或更新 ${Object.entries(got).map(([k,v])=>k+' '+v).join('、')||'0'}；共 ${Object.values(ADJ.ev).reduce((a,L)=>a+L.length,0)} 筆、${Object.keys(ADJ.ev).length} 檔`)}
 
 // ---------- 月營收（公開資訊觀測站，每月一個檔案；最近 2 個月每次重抓，因為公司陸續公布）
 const RV=rd('data/ck/rev.json')||{};// {'2026-09':{code:[營收（千元）, 年增率 %]}}
@@ -226,20 +241,23 @@ const VM=fs.existsSync('data/ck/val')?fs.readdirSync('data/ck/val').filter(f=>/\
 const med=a=>{a=a.slice().sort((x,y)=>x-y);if(!a.length)return null;const k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2};
 const FK=Object.keys(FIN).filter(k=>FIN[k].sb04).sort((a,b)=>{const[p,q]=a.split('-').map(Number),[r,s]=b.split('-').map(Number);return p-r||q-s});
 const fv=(k,c,i)=>{const t=FIN[k]&&FIN[k].sb04&&FIN[k].sb04[c];return t?t[i]:null};
+// 股數變動的事件（配股、減資、分割）：[日期, 倍數, 種類]（種類見 fin-lib.mjs 的 epsBasis）；只取今天以前的
+const shK=(kd,x)=>!/r$/.test(kd)?0:x=='c'?1:2,shEv=c=>[...(OLD.ev[c]||[]).map(e=>[e[0],e[1],shK(e[2],e[3])]),...(ADJ.ev[c]||[]).map(e=>[e[0],e[2],shK(e[3],e[4])])].filter(e=>Math.abs(e[1]-1)>1e-3&&e[0]<=today);
+const INDF=rd('data/industry.json'),isFin=c=>!!INDF&&/金融|保險/.test(INDF.ind[c]||'');
 function finOf(c){// 季資料：每季的營收、毛利（累計數相減）
- const Q=[];for(const k of FK){const[y,s]=k.split('-').map(Number);const r=fv(k,c,0),g=fv(k,c,1),e=fv(k,c,2);if(r==null&&e==null)continue;let rq=r,gq=g,eq=e;
-  if(s>1){const p=y+'-'+(s-1);const r0=fv(p,c,0),g0=fv(p,c,1),e0=fv(p,c,2);if(!FIN[p]||(r!=null&&r0==null)){rq=gq=null;eq=e0==null?null:eq}else{rq=r!=null&&r0!=null?r-r0:null;gq=g!=null&&g0!=null?g-g0:null;eq=e!=null&&e0!=null?e-e0:null}}
-  Q.push({k,y,s,rq,gq,eq,cum:e})}
+ const Q=[];for(const k of FK){const[y,s]=k.split('-').map(Number);const r=fv(k,c,0),g=fv(k,c,1),e=fv(k,c,2);if(r==null&&e==null)continue;let rq=r,gq=g;
+  if(s>1){const p=y+'-'+(s-1);const r0=fv(p,c,0),g0=fv(p,c,1);if(!FIN[p]||(r!=null&&r0==null))rq=gq=null;else{rq=r!=null&&r0!=null?r-r0:null;gq=g!=null&&g0!=null?g-g0:null}}
+  Q.push({k,y,s,rq,gq,cum:e,due:repDue(y,s,isFin(c))})}
  const gQ=Q.filter(q=>q.rq>0&&q.gq!=null).slice(-4),gm=gQ.map(q=>r1(q.gq/q.rq*100)),gmQ=gQ.length?gQ[gQ.length-1].k:null;// gmQ：毛利率最新一季（例如 115-3），App 用來標季別、判斷新一季有沒有抓到（2026-11-23）
- // 近 4 季 EPS：最新一季累計＋去年年報－去年同季累計
- let eps4=null;const L=Q.filter(q=>q.cum!=null).slice(-1)[0];if(L){if(L.s==4)eps4=L.cum;else{const a=fv((L.y-1)+'-4',c,2),b=fv((L.y-1)+'-'+L.s,c,2);if(a!=null&&b!=null)eps4=r2(L.cum+a-b)}}
- const Y4=FK.filter(k=>k.endsWith('-4')).map(k=>+k.split('-')[0]).sort((a,b)=>a-b).slice(-3),epsY=Y4.length==3?Y4.map(y=>fv(y+'-4',c,2)):null;
+ // 單季、近 4 季 EPS：先換成最新的股數再相減（fin-lib.mjs 的 quarterEps）；近 4 季＝最新一季累計＋去年年報－去年同季累計
+ const E=quarterEps(Q,shEv(c)),eps4=r2(E.e4);
+ const Y4=FK.filter(k=>k.endsWith('-4')).map(k=>+k.split('-')[0]).sort((a,b)=>a-b).slice(-3),epsY=Y4.length==3?Y4.map(y=>fv(y+'-4',c,2)):null,kY=Y4.map(y=>{const i=Q.findIndex(q=>q.y==y&&q.s==4);return i<0?1:E.K[i]*E.C[i]});
  let debt=null;for(const k of FK.slice().reverse()){const b=FIN[k].sb05&&FIN[k].sb05[c];if(b&&b[0]){debt=r1(b[1]/b[0]*100);break}}
  let fcf=null;for(const k of FK.slice().reverse()){const t=FIN[k].sb20&&FIN[k].sb20[c];if(!t)continue;const[y,s]=k.split('-').map(Number),cf=x=>x?(x[0]??0)+(x[1]??0):null,now=cf(t);
   if(s==4){fcf=now;break}const a=FIN[(y-1)+'-4'],b=FIN[(y-1)+'-'+s];const A=a&&a.sb20&&a.sb20[c],B=b&&b.sb20&&b.sb20[c];if(A&&B){fcf=now+cf(A)-cf(B);break}}
  // 近 8 季單季 EPS（出場條件「EPS 連 N 季年減」用）
- const epsQ=Q.slice(-8).map(q=>q.eq==null?null:r2(q.eq)),qk=Q.slice(-8).map(q=>q.k);
- return{gm:gm.length?gm:null,gmQ,eps4,epsY:epsY&&epsY.every(v=>v!=null)?epsY:null,debt,fcf,Y4,epsQ:epsQ.length>=6&&epsQ.some(v=>v!=null)?epsQ:null,qk}}
+ const epsQ=E.q.slice(-8).map(v=>v==null?null:r2(v)),qk=Q.slice(-8).map(q=>q.k);
+ return{gm:gm.length?gm:null,gmQ,eps4,epsY:epsY&&epsY.every(v=>v!=null)?epsY:null,debt,fcf,Y4,kY,epsQ:epsQ.length>=6&&epsQ.some(v=>v!=null)?epsQ:null,qk}}
 function valOf(c,f){const cur=VL&&VL.s[c];const pe=cur?cur[0]:null,pb=cur?cur[1]:null;
  const P5=VM.slice(-61,-1).map(v=>v.s[c]&&v.s[c][0]).filter(x=>x>0),B10=VM.slice(-121).map(v=>v.s[c]&&v.s[c][1]).filter(x=>x>0);
  const pct=(a,p)=>{a=a.slice().sort((x,y)=>x-y);if(!a.length)return null;const i=(a.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo)};
@@ -254,15 +272,12 @@ function valOf(c,f){const cur=VL&&VL.s[c];const pe=cur?cur[0]:null,pb=cur?cur[1]
  let pbQ=null;if(B10.length>=36){const s=B10.slice().sort((x,y)=>x-y),n=s.length,k=Math.ceil(0.665*n-1e-9),j=Math.ceil(0.335*n-1e-9)-1;pbQ=[j>=0&&j<n?s[j]:null,k>=1&&k<=n?s[k-1]:null]}
  return{pe,pb,peMed5,pbPct10,dps3,pay3,peHi5,dy,D,pbQ}}
 // 同產業月營收年增率中位數（近 4 個月）
-const INDF=rd('data/industry.json'),IND2=INDF?INDF.ind:{},INDM={};{const ms=Object.keys(RV).sort().slice(-4),G={};for(const c in IND2){(G[IND2[c]]=G[IND2[c]]||[]).push(c)}
+const IND2=INDF?INDF.ind:{},INDM={};{const ms=Object.keys(RV).sort().slice(-4),G={};for(const c in IND2){(G[IND2[c]]=G[IND2[c]]||[]).push(c)}
  for(const g in G){const a=ms.map(m=>{const L=G[g].map(c=>RV[m][c]&&RV[m][c][1]).filter(x=>x!=null);return L.length>=5?r1(med(L)):null});if(a.every(x=>x!=null))INDM[g]=a}}
-// 每股數字換算成最新的股數單位：事件日之後才公布的不用換（季報用法定期限估公布日）
-const qDue=(y,s)=>{y=+y+1911;return s==1?`${y}-05-15`:s==2?`${y}-08-14`:s==3?`${y}-11-14`:`${y+1}-03-31`};
-const shareK=(c,d)=>{let k=1;for(const e of ADJ.ev[c]||[])if(e[0]>d&&e[0]<=today)k*=e[2];return k};
-function perShare(c,fn,fd){if(!(ADJ.ev[c]||[]).some(e=>Math.abs(e[2]-1)>0.02))return;const r2_=v=>v==null?v:Math.round(v*100)/100;
- if(fn.epsQ&&fn.qk)fn.epsQ=fn.epsQ.map((v,i)=>v==null?v:r2_(v*shareK(c,qDue(...fn.qk[i].split('-')))));
- if(fn.eps4!=null&&fn.qk&&fn.qk.length){const[y,s]=fn.qk[fn.qk.length-1].split('-');fn.eps4=r2_(fn.eps4*shareK(c,qDue(y,s)))}
- if(fn.epsY&&fn.Y4)fn.epsY=fn.epsY.map((v,i)=>v==null?v:r2_(v*shareK(c,qDue(fn.Y4[i],4))));
+// 每股數字換算成最新的股數單位：單季、近 4 季 EPS 在 finOf 就換好了；這裡換近 3 個年度 EPS 和近 3 年平均股利
+const shareK=(c,d)=>shEv(c).reduce((k,e)=>e[0]>d?k*e[1]:k,1);
+function perShare(c,fn,fd){if(!shEv(c).length)return;const r2_=v=>v==null?v:Math.round(v*100)/100;
+ if(fn.epsY&&fn.Y4)fn.epsY=fn.epsY.map((v,i)=>v==null?v:r2_(v*fn.kY[i]));
  if(fd.dps3!=null&&fd.dy)fd.dps3=r2_(fd.dy.reduce((a,y)=>a+fd.D[y]*shareK(c,(+y+1912)+'-07-01'),0)/3)}
 // 給網頁的事件（近一年多）：［日期, f, fs］
 const adjOut=c=>{const L=(ADJ.ev[c]||[]).filter(e=>e[0]>=PD[0]).map(e=>[e[0],e[1],e[2]]);return L.length?L:null};
@@ -287,6 +302,8 @@ for(const c of codes){const raw=pxS(c).slice(0,iP+1),vv=vS(c).slice(0,iP+1),cl=[
   fi.some(x=>x!=null)&&!shIn(11)?fi:null,it.some(x=>x!=null)&&!shIn(11)?it:null,mgA.length&&!shIn(21)?[mgV(0),mgV(10),mgV(20)]:null,ry,rHi,rN,bh&&bh.some(x=>x!=null)?bh:null,rLag,
   n>1?Math.min(...cl.slice(Math.max(0,n-21),n-1)):null,n>1?Math.max(...cl.slice(Math.max(0,n-21),n-1)):null,Math.min(...cl.slice(-250)),dNL(cl),
   fd.pe,fd.pb,fd.peMed5,fd.pbPct10,fd.dps3,fd.pay3,fn.gm,fn.eps4,fn.epsY,fn.debt,fn.fcf,fd.peHi5,fn.epsQ,jumpOf(cl,cd),adjOut(c),fd.pbQ,fn.gmQ,r2(sma(cl,120,n-5)),fn.epsQ&&fn.qk.length?fn.qk[fn.qk.length-1]:null]}
+// 對帳：近 4 季 EPS 和「收盤 ÷ 本益比」反推的差 25% 以上、而且差 0.5 元以上，多半是股數沒換算好（或公司有特別的調整）
+{const i=k=>F.indexOf(k),B=Object.entries(out).filter(([c,a])=>{const p=a[i('pe')],e=a[i('eps4')];if(!(p>0)||e==null)return false;const w=a[0]/p;return Math.abs(e-w)>0.5&&Math.abs(e-w)>0.25*Math.max(Math.abs(e),w)}).map(([c,a])=>`${c} ${a[i('eps4')]}／${r2(a[0]/a[i('pe')])}`);say(`EPS 對帳：${B.length} 檔近 4 季 EPS 和本益比反推的差很多${B.length?`（自己算／反推）：${B.slice(0,25).join('、')}${B.length>25?'…':''}`:''}`)}
 {const iJ=F.indexOf('jp'),J=Object.entries(out).filter(([c,a])=>a[iJ]).map(([c,a])=>c+' '+a[iJ].join(' '));if(J.length)say(`跳動保險：${J.length} 檔近一年有單日漲跌超過 10.5%（價格相關條件標 ❔）：${J.slice(0,20).join('、')}${J.length>20?'…':''}`)}
 const tx=CAL.filter(d=>d<=today).map(d=>MK.taiex[d]),fxD=Object.keys(MK.fx).sort(),fxL=fxD.slice(-250).map(d=>MK.fx[d]),fxT=fxL[fxL.length-1];
 const mkt={d:CAL.filter(d=>d<=today).slice(-1)[0],taiex:{c:tx[tx.length-1],m20:r2(sma(tx,20)),m60:r2(sma(tx,60)),hi250:Math.max(...tx.slice(-250)),n:tx.length},
