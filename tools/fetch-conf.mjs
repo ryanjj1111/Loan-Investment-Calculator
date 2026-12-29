@@ -14,7 +14,7 @@ const KEEP_PAST = 10;   // 開完之後再留幾天（法說的報導常晚幾�
 
 // 欄位名稱兩家不一定一樣、還可能有空白（證交所「主旨 」），用多個名稱找
 const ent = t => t.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
-const pick = (o, ...names) => { for (const [k, v] of Object.entries(o)) { const kk = k.replace(/\s/g, ''); if (names.some(n => kk === n || (n instanceof RegExp && n.test(kk)))) return ent(String(v ?? '')).trim() } return '' };
+export const pick = (o, ...names) => { for (const [k, v] of Object.entries(o)) { const kk = k.replace(/\s/g, ''); if (names.some(n => kk === n || (n instanceof RegExp && n.test(kk)))) return ent(String(v ?? '')).trim() } return '' };
 // 民國或西元日期 → YYYY-MM-DD（115/12/03、1151203、2026-12-03、20261203）
 export function rocIso(v) {
   const s = String(v || '').trim(); let m = /(\d{2,4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/.exec(s);
@@ -24,7 +24,7 @@ export function rocIso(v) {
   return `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}` }
 
 // 發言日：櫃買的「Date」是出表日，排在「發言日期」前面，要先找中文欄名
-const annDate = o => rocIso(pick(o, '發言日期') || pick(o, 'Date', 'AnnouncementDate')) || '';
+export const annDate = o => rocIso(pick(o, '發言日期') || pick(o, 'Date', 'AnnouncementDate')) || '';
 
 const IS_CONF = /法人說明會|法說會|業績發表會|投資人說明會/;
 const NOT_CONF = /股東會|股東常會|公開說明書|董事會/;   // 「法人說明會」以外常一起出現的字，只出現這些的不算

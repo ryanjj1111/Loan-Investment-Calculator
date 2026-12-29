@@ -241,7 +241,7 @@ function migrate(j){j=j||{};const v=+j.v||0,m=migrate0(v>=7?Object.assign({},j,{
  // 舊檔沒有的新欄位：維持原本的行為
  if(j.initMode==null)m.o.initMode=(j.init&&j.init.length)?'detail':'total';if(j.feeSame==null)m.o.feeSame=0;if(j.bm==null)m.o.bm='0050';if(j.hi50==null)m.o.hi50=(j.cur&&j.cur.hi50)||'';up9(m.o);m.o.v=10;norm(m.o);return m}
 // v9：策略日誌（strategies、theses、tags），每筆交易加 id 與 thesisId（空白＝未分類）；不影響任何信貸計算
-const newTid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let tidN=0;const newTid=()=>'t'+Date.now().toString(36)+(tidN++%1296).toString(36).padStart(2,'0')+Math.random().toString(36).slice(2,6);   // 加流水號：同一毫秒產生好幾筆也不會重複
 function up9(o){o.strategies=o.strategies||[];o.theses=o.theses||[];o.tags=o.tags||{};o.pxa=o.pxa||{};(o.trades||[]).forEach(x=>{if(x.thesisId==null)x.thesisId='';if(!x.id)x.id=newTid();if(x.rs==null)x.rs=''});
  // v10：策略加「預設停損 %」「每筆風險 %」；舊版本快照補空白欄位，避免被誤判成有未存的修改
  o.events=o.events||[];o.imports=o.imports||[];o.attr=o.attr||{};o.outlook=o.outlook||{};o.themes=o.themes||{};if(o.feeMode==null)o.feeMode='now';if(o.feeDay==null)o.feeDay=10;(o.theses||[]).forEach(T=>{if(T.status=='build')T.status='hold';if(!T.met)T.met=[]});
@@ -307,7 +307,7 @@ function cashAt(S,asOf){asOf=asOf||TODAY;const L=cashLast(S);if(!L)return null;c
 const xfers=S=>Array.isArray(S&&S.xfer)?S.xfer.filter(f=>f&&f.dt&&num(f.amt)>0&&(f.from=='a'||f.from=='p')):[];
 // 還沒入帳（或還沒扣款）的買賣和配息，照日期、帳戶加總。v＞0 收、＜0 付（元）；a、p＝兩個帳戶各自合計。匯到追蹤範圍以外的配息不列
 function pendList(S,dt){const M={};for(const x of S.trades||[]){if(!x.dt||x.dt>dt||!cU(x.n)||(x.k=='div'&&+x.out))continue;const tr=x.k=='buy'||x.k=='sell',d=tr?addBD(x.dt,2):x.k=='div'?(x.pdt||x.dt):'';if(!d||dt>=d)continue;
-  const v=tradeAmt(S,x).cash;if(!v)continue;const ac=x.ac=='a'?'a':'p',k=d+'|'+ac+'|'+(tr?0:1),o=M[k]||(M[k]={d,ac,div:tr?0:1,v:0,n:0});o.v+=v;o.n++}
+  const v=tradeAmt(S,x).cash;if(!v)continue;const ac=x.ac=='a'?'a':'p',k=d+'|'+ac+'|'+(tr?0:1),o=M[k]||(M[k]={d,ac,div:tr?0:1,v:0,n:0});o.v+=v;o.n++;if(x.pe)o.pe=1}
  const L=Object.keys(M).sort().map(k=>M[k]),t=ac=>L.reduce((s,o)=>s+(o.ac==ac?o.v:0),0);return{L,a:t('a'),p:t('p')}}
 // 交割帳戶 dt 那天的實際餘額（萬，推算）：推算的現金扣掉還沒入帳的
 function cashBal(S,k,dt){const N=cashAt(S,dt);return N?+((N[k]-pendAt(S,dt,k).due)/1e4).toFixed(4):null}

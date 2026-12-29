@@ -9,7 +9,7 @@ async function rpAll(){try{const db=await rpDB();return await new Promise(ok=>{c
 async function rpSave(label){const data=JSON.stringify(S),n=(S.trades||[]).length;try{const L=await rpAll();if(L[0]&&L[0].data===data)return 1;const db=await rpDB();
  const put=keep=>new Promise(ok=>{const tx=db.transaction('rp','readwrite'),st=tx.objectStore('rp');st.put({id:Date.now(),at:new Date().toISOString(),label,data,n});L.slice(keep).forEach(o=>st.delete(o.id));tx.oncomplete=()=>ok(1);tx.onerror=tx.onabort=()=>ok(0)});
  if(await put(RP_MAX-1))return 1;return await put(Math.max(0,Math.floor((RP_MAX-1)/2)))}catch(e){return 0}}   // 空間不夠時少存幾份
-window.rpRestore=async id=>{const L=await rpAll(),o=L.find(x=>x.id==id);if(!o)return;if(!confirm(`還原到「${o.label}」（${aiT(o.at)}，${o.n} 筆交易）？目前的資料會先存成還原點。`))return;await rpSave('還原前');S=migrate(JSON.parse(o.data)).o;fixCur();ls('lce',sigE());save();build();toast('已還原',0);aiOpen()};
+window.rpRestore=async id=>{const L=await rpAll(),o=L.find(x=>x.id==id);if(!o)return;if(!confirm(`還原到「${o.label}」（${aiT(o.at)}，${o.n} 筆交易）？目前的資料會先存成還原點。`))return;await rpSave('還原前');S=migrate(JSON.parse(o.data)).o;fixCur();ls('lce',sigE());save();build();toast('已還原',0);aiOpen();if(typeof divQueue=='function')divQueue()};
 const aiT=s=>{try{const d=new Date(s);return d.toLocaleDateString('sv-SE')+' '+d.toTimeString().slice(0,5)}catch(e){return s}};
 // 「⬆️ 匯入 JSON」之前：檔案比瀏覽器裡的舊就先警告，並存還原點
 function rpGuard(j){const has=(S.trades||[]).length||(S.snaps||[]).length;let m='';
@@ -93,7 +93,7 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
   if(k&&k!='div'&&!(q>0))it.err.push(`${lb} 缺 qty（股數）`);if((k=='buy'||k=='sell')&&!(px>0))it.err.push(`${lb} 缺 price（成交價）`);if(k=='div'&&dps==null)it.err.push(`${lb} 缺 dps（每股配息）`);
   const rs=aiRs(o.reason);if(rs===null){it.warn.push(`reason「${o.reason}」看不懂，已略過`)}
   if(c&&!STK[c])it.warn.push(`找不到 ${c} 的名稱，請確認代號`);
-  it.x={dt,ac,k,n:c,q:k=='div'?'':q,px:(k=='buy'||k=='sell')?px:'',dps:k=='div'?dps:'',pdt:aiDate(o.payDate)||'',rs:rs||'',note:String(o.note||'')};
+  it.x={dt,ac,k,n:c,q:k=='div'?'':q,px:(k=='buy'||k=='sell')?px:'',dps:k=='div'?dps:'',pdt:aiDate(o.payDate)||(k=='div'&&typeof payOf=='function'?payOf(c,dt):''),rs:rs||'',note:String(o.note||'')};
   if(!it.err.length){const key=aiKey(it.x);if(keys.has(key)){it.dup=1;it.on=0;it.warn.push('⚠️ 可能重複：已經有同日期、代號、買賣、股數、價格的一筆，預設不匯入')}keys.add(key);
    const near=(S.trades||[]).filter(x=>x.dt==dt&&cU(x.n)==c&&x.k==k&&aiKey(x)!=key);if(near.length&&!it.dup)it.info.push(`同一天已經有 ${near.length} 筆 ${c} 的${asKN(k)}（股數或價格不同），確認不是同一筆`);
    if(k=='buy'||k=='sell'){const m=tradeAmt(S,it.x);it.m=m;const pv=aiPrev(c,dt);if(pv&&Math.abs(px/pv.v-1)>0.1)it.warn.push(`成交價 ${px} 和前一個交易日收盤 ${pv.v}（${asD(pv.d)}）差 ${((px/pv.v-1)*100).toFixed(1)}%，超過漲跌停 10%，請確認有沒有打錯`)}
