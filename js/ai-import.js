@@ -93,7 +93,7 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
   if(k&&k!='div'&&!(q>0))it.err.push(`${lb} 缺 qty（股數）`);if((k=='buy'||k=='sell')&&!(px>0))it.err.push(`${lb} 缺 price（成交價）`);if(k=='div'&&dps==null)it.err.push(`${lb} 缺 dps（每股配息）`);
   const rs=aiRs(o.reason);if(rs===null){it.warn.push(`reason「${o.reason}」看不懂，已略過`)}
   if(c&&!STK[c])it.warn.push(`找不到 ${c} 的名稱，請確認代號`);
-  it.x={dt,ac,k,n:c,q:k=='div'?'':q,px:(k=='buy'||k=='sell')?px:'',dps:k=='div'?dps:'',pdt:aiDate(o.payDate)||'',rs:rs||'',note:String(o.note||'')};
+  it.x={dt,ac,k,n:c,q:k=='div'?'':q,px:(k=='buy'||k=='sell')?px:'',dps:k=='div'?dps:'',pdt:aiDate(o.payDate)||(k=='div'&&typeof payOf=='function'?payOf(c,dt):''),rs:rs||'',note:String(o.note||'')};
   if(!it.err.length){const key=aiKey(it.x);if(keys.has(key)){it.dup=1;it.on=0;it.warn.push('⚠️ 可能重複：已經有同日期、代號、買賣、股數、價格的一筆，預設不匯入')}keys.add(key);
    const near=(S.trades||[]).filter(x=>x.dt==dt&&cU(x.n)==c&&x.k==k&&aiKey(x)!=key);if(near.length&&!it.dup)it.info.push(`同一天已經有 ${near.length} 筆 ${c} 的${asKN(k)}（股數或價格不同），確認不是同一筆`);
    if(k=='buy'||k=='sell'){const m=tradeAmt(S,it.x);it.m=m;const pv=aiPrev(c,dt);if(pv&&Math.abs(px/pv.v-1)>0.1)it.warn.push(`成交價 ${px} 和前一個交易日收盤 ${pv.v}（${asD(pv.d)}）差 ${((px/pv.v-1)*100).toFixed(1)}%，超過漲跌停 10%，請確認有沒有打錯`)}

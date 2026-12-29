@@ -1,5 +1,6 @@
 # 投資晨報用的台股市場面資料：台指期夜盤、集中市場融資餘額 → data/mkt/tw.json（公開資料，不含任何個人持股）
 # 台股法說會行事曆（全市場）→ data/mkt/tw-conf.json（2026-12-04）；同一次抓到的重大訊息主旨 → data/mkt/ann.json（2026-12-27）
+# 現金股利發放日（全市場）→ data/mkt/pay.json（2026-12-29）
 # 美股指數與財報後盤後價格由「美股收盤價」流程一起抓（data/mkt/us.json）
 name: 市場面資料
 on:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['tools/fetch-mkt.mjs', 'tools/fetch-conf.mjs', '.github/workflows/mkt.yml']
+    paths: ['tools/fetch-mkt.mjs', 'tools/fetch-conf.mjs', 'tools/fetch-pay.mjs', '.github/workflows/mkt.yml']
 permissions:
   contents: write
 concurrency:
@@ -34,6 +35,13 @@ jobs:
         run: node tools/fetch-conf.mjs
         continue-on-error: true
         timeout-minutes: 6   # 長假要查很多天，網站又沒回應時，不要拖到夜盤資料存不了
+        env:
+          MKT_DEBUG: ${{ github.event_name == 'push' && '1' || '' }}
+      - name: 抓現金股利發放日
+        # ETF 收益分配清單＋除息公告，併進 data/mkt/pay.json；抓不到不影響上面的資料存檔
+        run: node tools/fetch-pay.mjs
+        continue-on-error: true
+        timeout-minutes: 6
         env:
           MKT_DEBUG: ${{ github.event_name == 'push' && '1' || '' }}
       - name: 存檔

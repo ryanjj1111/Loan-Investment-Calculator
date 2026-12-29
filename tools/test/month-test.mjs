@@ -31,4 +31,5 @@ T(run('asDivMiss().n')===3&&run('asDivMiss().v')===8000,'資產頁「還有 N �
 run(`S.trades.push({id:'d1',dt:'2026-10-05',k:'div',n:'9001',ac:'a',dps:3},{id:'s1',dt:'2026-10-08',k:'sdiv',n:'9004',q:100,ac:'a'})`);L=J('msDivTodo()');
 T(!g('9001'),'記過的不再提醒');T(g('9004')&&g('9004').k==='div'&&g('9004').dps===5,'兩種都有、只記了配股：接著提醒現金那筆');
 run(`S.trades.push({id:'d2',dt:'2026-10-08',k:'div',n:'9004',ac:'a',dps:5})`);L=J('msDivTodo()');T(!g('9004'),'兩筆都記了就不再提醒');
+run(`S.trades=S.trades.filter(x=>x.k=='buy');S.dd='2026-10-05'`);L=J('msDivTodo()');T(!g('9001')&&!!g('9003'),'撥款日（含）以前除息的不列（和資產頁、自動記帳一致）');
 console.log(bad?`${bad} 項失敗`:'全部通過');process.exit(bad?1:0);

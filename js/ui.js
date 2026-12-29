@@ -11,7 +11,7 @@ function niceStep(r){if(!(r>0))return 1;const e=Math.pow(10,Math.floor(Math.log1
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}}
 function load(){try{const j=JSON.parse(ls('lc3'));if(j){S=migrate(j).o;fixCur();return}}catch(e){}S=norm(clone(DEF));if(typeof stSeed=='function')stSeed(S);fixCur()}
 function fixCur(){if(!S.cur.dt){S.cur.dt=TODAY;S.cur.m=TODAY.slice(0,7)}}
-function save(){const e=sigE();if(e!==ls('lce')){if(ls('lce')!=null)S.edited=new Date().toISOString();ls('lce',e)}svOk(lsW('lc3',JSON.stringify(S)));if(typeof bkUpd=='function')bkUpd();if(typeof bsQueue=='function')bsQueue();if(typeof cbQueue=='function')cbQueue()}
+function save(){if(typeof divMark=='function')divMark(S);const e=sigE();if(e!==ls('lce')){if(ls('lce')!=null)S.edited=new Date().toISOString();ls('lce',e)}svOk(lsW('lc3',JSON.stringify(S)));if(typeof bkUpd=='function')bkUpd();if(typeof bsQueue=='function')bsQueue();if(typeof cbQueue=='function')cbQueue()}
 // 存檔失敗（空間滿了、私密瀏覽、瀏覽器不讓存）：畫面最上面一直顯示紅色提醒，直到存成功為止；關掉頁面前也會再問一次
 function lsW(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
 let SVF=0;
@@ -21,9 +21,9 @@ function svOk(ok){const b=$('svF');if(ok){if(SVF){SVF=0;if(b)b.remove();toast('�
  document.body.appendChild(d)}
 addEventListener('beforeunload',e=>{if(SVF){e.preventDefault();e.returnValue=''}});
 // 最後修改時間：只看實際內容（不含現價自動更新、畫面狀態），匯入舊檔時用來警告
-function sigE(){const o=Object.assign({},S);['trG','trOpen','rng','pin','edited','px','pxd','pxa','ui'].forEach(k=>delete o[k]);const s=JSON.stringify(o);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
+function sigE(){const o=Object.assign({},S);['trG','trOpen','rng','pin','edited','px','pxd','pxa','ui'].forEach(k=>delete o[k]);if(typeof sigCore=='function')sigCore(o);const s=JSON.stringify(o);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
 // 備份狀態：以內容指紋判斷是否有尚未匯出的變更
-function sig(){const o=Object.assign({},S);delete o.trG;delete o.trOpen;delete o.rng;delete o.pin;delete o.edited;const s=JSON.stringify(o);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
+function sig(){const o=Object.assign({},S);delete o.trG;delete o.trOpen;delete o.rng;delete o.pin;delete o.edited;if(typeof sigCore=='function')sigCore(o);const s=JSON.stringify(o);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
 const INFO={
  alpha:'最新一次結算的實際數字。比定投＝借錢投資比「不借錢、每月定期定額」多賺多少（主要看這個）；比不投資＝比錢放著不投資多賺多少；定投收益＝月付金如果拿去定期定額能多賺多少，初期接近 0 是正常的：月付金才繳了幾期、還沒時間增值，會隨時間累積。年化報酬（XIRR）＝整個追蹤帳戶平均每年賺幾 %，已考慮你什麼時候放錢進去；高於信貸成本代表借來的錢跑贏利息。未滿 6 個月時年化數字會被放大（例如兩個月賺 7%，換算一年約 50%），所以先顯示期間報酬。',
  alpha0:'最新一次結算的借貸淨效益。比定投＝借錢投資比「不借錢、每月定期定額」多賺多少，主要看這個：大於 0 代表借錢比定期定額好。比不投資＝借錢投資比「不借錢、月付金放著不投資」多賺多少；定投收益＝月付金如果拿去定期定額（以定期定額報酬率計）能多賺多少。比定投＝比不投資−定投收益。',
@@ -140,8 +140,8 @@ const nameOf=c=>{c=String(c||'').trim().toUpperCase();return(S.names||{})[c]||ST
 function trGroups(){const G={};(S.trades||[]).forEach((x,i)=>{const d=x.dt||'';(G[d]=G[d]||[]).push(i)});return Object.keys(G).sort((a,b)=>a==''?1:b==''?-1:(a>b?-1:1)).map(d=>({d,ix:G[d]}))}
 function trRow(i){const x=S.trades[i],dv=x.k=='div',ed=trEd.has(i),nm=nameOf(x.n);
  // 2026-11-15：填好的交易預設收成一行，點了才展開編輯；欄位都還在畫面裡（只是藏起來），其他計算照舊
- const full=ed||!String(x.n||'').trim()||num(x.q)==null,kt=(TK.find(t=>t[0]==x.k)||['','?'])[1];
- const sum=full?'':`<div class=trs onclick="edTr(${i})"><span class="trk k-${esc(x.k||'')}">${kt}</span><b>${esc(cU(x.n))}</b> ${esc(nm)}<span class=trq>${dv?`每股 ${esc(String(x.dps??''))} × ${(+x.q||0).toLocaleString()}`:x.k=='sdiv'?`${(+x.q||0).toLocaleString()} 股`:`${(+x.q||0).toLocaleString()} 股 @ ${esc(String(x.px??''))}`}</span><span class=h>${x.ac=='a'?'主動':'被動'}</span><span class=tre1>✎</span></div>`;
+ const full=ed||!String(x.n||'').trim()||(num(x.q)==null&&!x.au),kt=(TK.find(t=>t[0]==x.k)||['','?'])[1];
+ const sum=full?'':`<div class=trs onclick="edTr(${i})"><span class="trk k-${esc(x.k||'')}">${kt}</span><b>${esc(cU(x.n))}</b> ${esc(nm)}<span class=trq>${dv?`每股 ${esc(String(x.dps??''))} × ${(x.au?tradeAmt(S,x).q:+x.q||0).toLocaleString()}`:x.k=='sdiv'?`${(+x.q||0).toLocaleString()} 股`:`${(+x.q||0).toLocaleString()} 股 @ ${esc(String(x.px??''))}`}</span><span class=h>${x.ac=='a'?'主動':'被動'}</span>${x.au?divTag(x):''}<span class=tre1>✎</span></div>`;
  return`<div class="tr${full?'':' trc1'}">${sum}<div class=trl><select class=w-ac data-p="trades.${i}.ac" data-t="s"><option value=p ${x.ac!='a'?'selected':''}>被動部位</option><option value=a ${x.ac=='a'?'selected':''}>主動部位</option></select><select class=w-k data-p="trades.${i}.k" data-t="s">${TK.map(([v,t])=>`<option value=${v} ${x.k==v?'selected':''}>${t}</option>`).join('')}</select>${inp('trades.'+i+'.n',x.n,'s','class=w-c placeholder="代號或名稱" autocomplete=off')}<span class=w-n id="tn${i}">${esc(nm)||(String(x.n||'').trim()?'<span class=h>（點 ✎ 自訂名稱）</span>':'')}</span>
   ${dv?inp('trades.'+i+'.dps',x.dps,'o','class=w-p placeholder="每股配息"')+inp('trades.'+i+'.q',x.q,'o','class=w-q data-tq="'+i+'" placeholder="股數"')+`${dIn('trades.'+i+'.pdt',x.pdt,'發放日','class=w-p style="width:120px"')}`:x.k=='sdiv'?inp('trades.'+i+'.q',x.q,'o','class=w-q placeholder="配股股數"'):inp('trades.'+i+'.q',x.q,'o','class=w-q placeholder="股數"')+inp('trades.'+i+'.px',x.px,'o','class=w-p placeholder="成交價"')}
   <span class=fe id="tf${i}" onclick="edTr(${i})" title="手續費、證交稅、日期、備註"></span>${typeof stChip=='function'?stChip(i):''}<button onclick="cpTr(${i})" title="複製一筆">⧉</button>${del('trades',i)}</div>
@@ -154,7 +154,7 @@ function renderTrades(){const G=trGroups(),lat=G.length?G[0].d:'';S.trG=S.trG||{
 window.tgMore=()=>{S.trMore=S.trMore?0:1;lastHK='';save();calc()};
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-sec]');if(!t)return;const ac=t.dataset.sec;hsOpen[ac]=hsOpen[ac]===false;lastHK='';calc()});
 window.addTr=d=>{const n=NEW.trades();n.dt=d||TODAY;S.trades.push(n);trGo[n.dt]=1;S.trOpen=1;renderTrades();upd()};
-window.cpTr=i=>{const c=clone(S.trades[i]);c.fee='';c.tax='';c.id=newTid();S.trades.splice(i+1,0,c);trEd.clear();renderTrades();upd()};
+window.cpTr=i=>{const c=clone(S.trades[i]);c.fee='';c.tax='';c.id=newTid();delete c.au;delete c.pe;S.trades.splice(i+1,0,c);trEd.clear();renderTrades();upd()};
 window.edTr=i=>{trEd.has(i)?trEd.delete(i):trEd.add(i);renderTrades();calc()};
 window.pickSt=(i,c)=>{S.trades[i].n=c;const o=(S.trades||[]).find((y,j)=>j!=i&&String(y.n||'').trim().toUpperCase()==c&&y.ac);if(o)S.trades[i].ac=o.ac;renderTrades();upd()};
 function trSug(i){const el=$('ts'+i);if(!el)return;const v=String(S.trades[i].n||'').trim(),V=v.toUpperCase();if(!v||STK[V]||(S.names||{})[V]){el.innerHTML='';return}
@@ -268,7 +268,7 @@ document.addEventListener('input',onIn);document.addEventListener('change',e=>{i
 document.addEventListener('toggle',e=>{if(e.target.id=='erd'){S.er=S.er||{};S.er.open=e.target.open?1:0;save()}else if(e.target.id=='trWrap'){S.trOpen=e.target.open?1:0;save()}else if(e.target.dataset&&e.target.dataset.g!==undefined&&e.target.classList.contains('tgd')){trGo[e.target.dataset.g]=e.target.open?1:0}},true);
 document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('[data-lg]');if(!s)return;const k=s.dataset.lg;if(S.hide[k])delete S.hide[k];else S.hide[k]=1;document.querySelectorAll('[data-h="'+k+'"]').forEach(c=>c.checked=!S.hide[k]);upd()});
 document.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.i;if(!k)return;info.has(k)?info.delete(k):info.add(k);calc()});
-let tmr;function upd(){save();clearTimeout(tmr);tmr=setTimeout(calc,60)}
+let tmr;function upd(){save();if(typeof divQueue=='function')divQueue();clearTimeout(tmr);tmr=setTimeout(calc,60)}
 const hasSettle=()=>(S.snaps||[]).some(s=>settle(S,s));
 function autoPlan(){if(!hasSettle()||!S.plan||!S.plan.af||!S.plan.re){const r=project(S,planInit(S));S.plan={d:(S.plan&&S.plan.d&&hasSettle())?S.plan.d:new Date().toISOString().slice(0,10),af:r.map(x=>Math.round(x.af)),re:r.map(x=>Math.round(x.real))};save()}}
 window.resetPlan=()=>{if(confirm('以目前設定覆蓋「原始計畫」線？')){S.plan=null;autoPlan();calc()}};

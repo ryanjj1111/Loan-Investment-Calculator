@@ -67,7 +67,7 @@ function xirrD(fl){if(fl.length<2)return null;const t0=Date.parse(fl[0].d);const
 // 公開資料涵蓋的月份（ADJC）以前、或還沒讀到公開資料時（離線），照舊用配息紀錄。
 // 信貸計算、「💼 損益總覽」（和券商 App 一樣，實際入帳才算）不受影響，仍用配息紀錄。
 let ADJ=null,ADJC='';
-async function adjLoad(){try{const j=await pxGet('ck/adj.json');if(j&&j.ev){ADJ=j.ev;const m=Object.keys(j.mon||{}).filter(k=>/-x\|/.test(k)).map(k=>k.split('|')[1]).sort();ADJC=m.length?m[0]+'-01':'';if(typeof ckRefresh=='function')ckRefresh()}}catch(e){}}
+async function adjLoad(){try{const[j,p]=await Promise.all([pxGet('ck/adj.json'),pxGet('mkt/pay.json')]);if(p&&p.ev&&typeof PAY!='undefined')PAY=p.ev;if(j&&j.ev){ADJ=j.ev;const m=Object.keys(j.mon||{}).filter(k=>/-x\|/.test(k)).map(k=>k.split('|')[1]).sort();ADJC=m.length?m[0]+'-01':'';if(typeof ckRefresh=='function')ckRefresh();if(typeof divQueue=='function')divQueue(50)}}catch(e){}}
 const adjOn=d=>!!ADJ&&!!ADJC&&!!d&&d>=ADJC;
 // 某檔的現金股利（除息日、每股），只取公開資料涵蓋期間、今天以前
 function adjDivs(c){if(!ADJ)return[];const m={};for(const e of ADJ[cU(c)]||[]){const v=+e[4];if(e[3]=='x'&&v>0&&adjOn(e[0])&&e[0]<=TODAY)m[e[0]]=v}return Object.keys(m).sort().map(d=>({d,dps:m[d]}))}
