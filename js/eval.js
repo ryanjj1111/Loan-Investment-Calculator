@@ -73,7 +73,7 @@ function evRender(){const L=evOn(),c0=EV.codes[0];if(evNS()){EV.view='co';if(EV.
  if(!L.length&&EV.mode!='stock'){asOvOpen(h+stEmptyHtml());return}
  if(EV.mode=='stock'){h+=evCodeIn();
   if(EV.codes.length&&!evNS())h+=`<div class=aiseg style="margin:8px 0"><button class="${EV.view=='co'?'on':''}" onclick="evSet('view','co')">先看公司</button><button class="${EV.view=='st'?'on':''}" onclick="evSet('view','st')">用策略檢核</button></div>`;
-  if(EV.codes.length&&EV.view=='co'){coLoad();h+=EV.codes.map(coCard).join('')}
+  if(EV.codes.length&&EV.view=='co'){coLoad();const n=coAskL().length;h+=(n>1?`<div class=asbtn><button class=pri onclick="coAsk()">🤖 問 AI：這 ${n} 檔一起</button></div>`:'')+EV.codes.map(coCard).join('')}
   else if(EV.codes.length&&!L.length)h+=stEmptyHtml();
   else if(EV.codes.length){const M=evMatrix(c0),fit=M.filter(x=>x.fit),no=M.filter(x=>!x.fit);if(!EV.sid||!L.some(s=>s.id==EV.sid))EV.sid=(fit[0]||M[0]||{st:{}}).st.id||'';
    h+=`<div class=sub>${esc(c0)} ${esc(nameOf(c0))} 適合哪個策略（【選什麼】沒有 ❌；依證據等級排序）</div>${fit.length?fit.map(x=>`<div class=tmr><button class="${EV.sid==x.st.id?'pri':''}" onclick="evSet('sid','${x.st.id}')">${esc(x.st.id+' '+evNm(x.st))}</button> <span class=h>${evGrS(x.st.id)?esc(evGrS(x.st.id))+'｜':''}選什麼 ✅ ${x.r.sel.ok}／${x.r.sel.n}${x.r.sel.pend?`，${x.r.sel.pend} 項要補`:''}</span></div>`).join(''):'<div class=wn>目前沒有策略的【選什麼】適合這檔。</div>'}

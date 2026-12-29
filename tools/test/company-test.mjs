@@ -21,7 +21,7 @@ const F=['c','m20','m60','m120','rsi','hi250','lo250','v','av20','fi','it','mg',
 const mk=o=>F.map(k=>k in o?o[k]:null),base={c:100,m20:98,m60:95,m120:90,rsi:50,hi250:125,lo250:80,v:1000,av20:2000,fi:[10,-5],it:[3,4],mg:[90,95,100],bh:[50,51,52],rLag:0,dps3:2,pay3:40,gmQ:'115-3',eps4:5,epsY:[3,4,5],epsQ:[1,1,1,1,1.2,1.3,1.4,1.5],debt:40,fcf:5e5,eqK:'115-3',peMed5:15,peHi5:25,pbPct10:0.5};
 const s={'9001':mk({...base,pe:20,pb:2,ry:[1,2,3,10,20,30],gm:[30,31,32,33]})};
 [10,12,14,16,18,null].forEach((pe,i)=>s['901'+i]=mk({...base,av20:1000*(i+1),pe,pb:1+i,ry:[0,0,0,i,i,i],gm:[20,20,20,20+i]}));
-for(let i=0;i<6;i++)s['28'+(10+i)]=mk({...base,pe:9+i,pb:1,ry:[30,20,10,5,-5,-9],gm:null,gmQ:null,eqK:'115-1',fcf:-9e6,debt:92});
+for(let i=0;i<6;i++)s['28'+(10+i)]=mk({...base,pe:9+i,eps4:100/(9+i),pb:1,ry:[30,20,10,5,-5,-9],gm:null,gmQ:null,eqK:'115-1',fcf:-9e6,debt:92});
 for(let i=0;i<3;i++)s['950'+i]=mk({...base,pe:10,pb:1,ry:[1,1,1,1,1,1],gm:[10,9,8,7]});
 s['0050']=mk({...base});ctx.__CK={_t:1,d:'2026-11-11',rM:'2026-10',f:F,s,mkt:{taiex:{c:20000,hi250:25000,m20:21000,m60:22000}},ind:{}};
 const G={prim:Object.fromEntries(Object.keys(s).filter(c=>/^9/.test(c)).map(c=>[c,c[1]=='5'?'T02':'T01'])),th:{T01:'測試族群',T02:'小族群'}};ctx.__G=G;
@@ -44,6 +44,23 @@ T(run(`coData('0050')`)===null&&run(`coData('1234')`)===null,'ETF、沒有資料
 run(`__k=CK.s['9001'].slice();const set=(k,v)=>CK.s['9001'][CK.f.indexOf(k)]=v;set('pe',30);set('eps4',-1);set('epsQ',[1,1,1,2,1,1,1,1.5]);set('fcf',-5e6);set('ry',[1,40,30,20,10,5]);set('jp',['2026-11-02',-30]);set('rLag',1);for(const k in CKM)delete CKM[k]`);
 {const W=J(`coData('9001')`).W.join('｜');T(['合計虧損','比去年同季少','連 3 個月變小','高於自己近 5 年上緣','單日漲跌 -30%','還沒公布'].every(x=>W.includes(x)),`要留意的都列出來（${W.split('｜').length} 項）`)}
 T(/9 月 \+5%/.test(run(`JSON.stringify(coData('9001').G)`)),'最新月營收還沒公布時，月份往前推一個月');run(`CK.s['9001']=__k;for(const k in CKM)delete CKM[k]`);
+// 近 4 季 EPS 和本益比反推的對不上（虛構：1 股變 3 股沒換算好）
+{const W=v=>{run(`CK.s['9001']=__k.slice();CK.s['9001'][CK.f.indexOf('eps4')]=${v};for(const k in CKM)delete CKM[k]`);return J(`coData('9001')`).W.filter(x=>/對不上/.test(x))};
+ T(W(15).length===1&&/15 元.*5 元/.test(W(15)[0])&&W(5.8).length===0&&W(3).length===1,'近 4 季 EPS 和本益比反推的差 25% 以上會提醒');
+ run(`CK.s['9001'][CK.f.indexOf('pe')]=1000;CK.s['9001'][CK.f.indexOf('eps4')]=0.4;for(const k in CKM)delete CKM[k]`);T(!J(`coData('9001')`).W.some(x=>/對不上/.test(x)),'EPS 只有幾毛錢、差不到 0.5 元的不提醒');
+ run(`CK.s['9001']=__k;for(const k in CKM)delete CKM[k]`)}
+
+// ---- 選股票：換一檔清掉原本的、再加一檔留著、兩檔以上一起問
+{run(`if(typeof tipI=='undefined')window.tipI=()=>'';__O=[];__E=evOpen;evOpen=o=>__O.push(o);aiOpen=o=>__O.push(o);AA=Object.assign({},AA,{q:'co',codes:['9001']})`);const p1=run('aaCoPick()');run(`AA.codes=['9001','9011','9012']`);const p3=run('aaCoPick()');run('AA.codes=[]');const p0=run('aaCoPick()');
+ T(/evOpen\(\{codes:\[\],[^>]*>🔍 換一檔/.test(p1)&&/evOpen\(\{codes:AA\.codes,[^>]*>＋再加一檔/.test(p1),'換一檔會清掉原本的；再加一檔留著');
+ T(!/再加一檔/.test(p3)&&/換一檔/.test(p3)&&/選股票/.test(p0)&&!/再加一檔/.test(p0),'已經 3 檔不能再加；還沒選時只有「選股票」');
+ run(`EV.codes=['9001','0050','9011'];coAsk();coAsk('9011')`);const O=J('__O');T(O[0].codes.join()==='9001,9011'&&O[1].codes.join()==='9011','一起問：選好的都放進去（ETF 不放）；卡片上的按鈕照舊只問那一檔');
+ const html=(...c)=>{run(`__H='';asOvOpen=h=>{__H=h};EV=Object.assign({},EV,{mode:'stock',view:'co',codes:${JSON.stringify(c)}});evRender()`);return run('__H')};
+ T(/onclick="coAsk\(\)">🤖 問 AI：這 2 檔一起/.test(html('9001','9011'))&&!/一起<\/button>/.test(html('9001'))&&!/一起<\/button>/.test(html('9001','0050')),'評估頁：2 檔個股以上才有「一起問」');
+ T((html('9001','9011').match(/🤖 問 AI：查這家公司/g)||[]).length===2,'每張卡片的按鈕不變');
+ const tx=(...c)=>run(`AA=Object.assign({},AA,{q:'co',codes:${JSON.stringify(c)},free:''});aaCoText('x')`),t2=tx('9001','9011'),t1=tx('9001');
+ T(/這 2 家公司/.test(t2)&&/■ 9001/.test(t2)&&/■ 9011/.test(t2)&&/對照表/.test(t2)&&/不說該選哪一檔/.test(t2)&&/\n4\. 最後最多問我 3 題/.test(t2)&&/這家公司/.test(t1)&&!/對照表/.test(t1)&&/\n3\. 最後最多問我 3 題/.test(t1),'兩檔以上多一張對照表；只問一檔時文字照舊');
+ run(`evOpen=__E;asOvOpen=()=>{};EV.codes=[]`)}
 
 // ---- 2) 不歸類的股數：和策略同一套算法，每筆風險 1.5%，受個股、族群上限和風險上限限制
 run(`S.Wa=100;S.cashA='';S.cashDa='';asHeatCap=()=>({});ST_RG=null;stExposure=()=>({tot:1e6,mv:0,by:{},grp:{},noPx:[],after:()=>1e6})`);

@@ -38,6 +38,8 @@ function coData(c){c=cU(c);const m=typeof ckM=='function'?ckM(c):null,fin=coFin(
   add('籌碼',[fi.length?row('外資',`近 ${fi.length} 日 ${coLots(sum(fi))}`,m.av20?`20 日均量 ${R(m.av20)} 張`:''):null,it.length?row('投信',`近 ${it.length} 日 ${coLots(sum(it))}`):null,k.length>1&&k[k.length-1]?row('融資餘額',`${R(k[0])} 張`,`比 ${k.length>2?20:10} 日前 ${pc((k[0]/k[k.length-1]-1)*100)}`):null,b.length>1?row('千張大戶',`${f1(coLast(b))}%`,`近 ${b.length} 週 ${b.map(v=>f1(v)+'%').join(' → ')}`):null])}
  const dv=x=>x?pc((m.c/x-1)*100):'—';add('價格位置',[row('離 250 日高點',dv(m.hi250),m.lo250?`離 250 日低點 ${dv(m.lo250)}`:''),m.m60?row('離季線',dv(m.m60),m.m120?`離半年線 ${dv(m.m120)}`:'',m.m20?`離月線 ${dv(m.m20)}`:'',m.rsi!=null?`RSI ${f1(m.rsi)}`:''):null]);
  if(m.pe!=null&&m.peHi5!=null&&m.pe>m.peHi5)W.push(`本益比（用近 4 季獲利算）高於自己近 5 年上緣：${f1(m.pe)}／${f1(m.peHi5)} 倍`);
+ // 近 4 季 EPS 應該和「股價 ÷ 本益比」差不多；差很多多半是配股、分割後還沒換算好，或公司有特別的調整
+ if(m.pe>0&&m.c>0&&m.eps4!=null){const w=m.c/m.pe,d=Math.abs(m.eps4-w);if(d>0.5&&d>0.25*Math.max(Math.abs(m.eps4),w))W.push(`近 4 季 EPS ${f2(m.eps4)} 元，和用本益比反推的 ${f2(w)} 元對不上（差 25% 以上）：可能是配股、減資還沒換算好，或交易所用的獲利不同；用之前先查財報`)}
  if(m.jp)W.push(`${ckMD(m.jp[0])} 單日漲跌 ${pc(m.jp[1])}：可能是除權、分割或減資，和過去比的價格數字先不要用`);
  if(m.rLag)W.push(`${+CK.rM.slice(5)} 月營收還沒公布`);
  return{m,G,W,fin,peer:P.n||'',cnt:P.cnt||0,top:P.top||[]}}
@@ -91,8 +93,11 @@ window.coPlanGo=()=>{const p=CO_P;if(!p)return;const px=evPx(p.c),s=num(p.stop);
  toast(`已建立規劃中論點 ${T.id}（${p.c} ${nameOf(p.c)}，不歸類）`,0);evOpen({codes:[p.c],view:'co',mode:'stock'})};
 
 // ---------- 問 AI（q:'co'）
-window.coAsk=c=>{coLoad();AA_CTX={from:'eval',view:'co',src0:EV.src0||'stock'};asClose();aiOpen({q:'co',codes:c?[cU(c)]:EV.codes.slice(),from:'eval'})};
-function aaCoPick(){return`<div class=sub>股票</div>${AA.codes.length?`<div>${AA.codes.map(c=>esc(c+' '+nameOf(c))).join('、')}</div>`:'<div class=wn>還沒選股票。</div>'}<div class=asbtn><button onclick="evOpen({codes:AA.codes,view:'co',mode:'stock'})">🔍 ${AA.codes.length?'換一檔':'選股票'}</button></div>`}
+// 沒指定哪一檔就是選好的一起問（2 檔以上時評估頁最上面的按鈕）；ETF 沒有公司財報，不放進來
+const coAskL=()=>EV.codes.filter(c=>!coEtf(c));
+window.coAsk=c=>{coLoad();AA_CTX={from:'eval',view:'co',src0:EV.src0||'stock'};asClose();aiOpen({q:'co',codes:c?[cU(c)]:coAskL(),from:'eval'})};
+// 換一檔＝清掉原本的重新選；＋再加一檔＝留著原本的（最多 3 檔）
+function aaCoPick(){return`<div class=sub>股票</div>${AA.codes.length?`<div>${AA.codes.map(c=>esc(c+' '+nameOf(c))).join('、')}</div>`:'<div class=wn>還沒選股票。</div>'}<div class=asbtn><button onclick="evOpen({codes:[],view:'co',mode:'stock'})">🔍 ${AA.codes.length?'換一檔':'選股票'}</button>${AA.codes.length&&AA.codes.length<3?`<button onclick="evOpen({codes:AA.codes,view:'co',mode:'stock'})">＋再加一檔</button>`:''}</div>`}
 function aaCoStock(c){const D=coData(c),px=pxNow(c),M=coMine(c),L=[`■ ${c} ${nameOf(c)}${px?`｜現價 ${f2(px.v)}（${px.d?ckMD(px.d)+' ':''}${px.auto?'收盤':'自己填的'}）`:''}`];
  if(!D)L.push(coEtf(c)?'（這是 ETF，App 沒有公司財報）':!CK?'（App 的資料還沒讀到，請自己查並附來源）':'（App 沒有這檔的數字，請自己查並附來源）');else{for(const g of D.G)L.push(`${g.g}：${g.L.map(r=>`${r.t} ${r.v}${r.n.length?`（${r.n.join('；')}）`:''}`).join('｜')}`);if(D.top.length)L.push(`同族群「${D.peer}」${D.cnt} 檔，成交值最大的：${D.top.map(o=>`${o.c} ${nameOf(o.c)}（${[o.pe==null?'':'本益比 '+f1(o.pe),D.fin?'股價淨值比 '+f2(o.pb):'',o.gm==null||D.fin?'':'毛利率 '+f1(o.gm)+'%',o.rev==null||D.fin?'':'近 3 月營收年增 '+pc(o.rev)].filter(Boolean).join('、')||'沒有資料'}）`).join('；')}`);if(D.W.length)L.push(`App 看到要留意的：${D.W.join('；')}`)}
  const o=(S.outlook||{})[c]||{},ep=(o.eps||[]).filter(e=>e.d&&dDays(e.d,TODAY)<=200).sort((a,b)=>a.d<b.d?1:-1);if(ep.length)L.push('之前記下的法人 EPS 預估：'+ep.map(e=>`${e.y} 年 ${e.v}（${e.src||'未註明'}，${e.d}）`).join('；'));
@@ -112,12 +117,12 @@ const CO_Q=['先排雷：近 1 年有沒有現金增資、可轉債、減資、�
  '如果之後要買：3 條可以檢查的理由，每條寫「看哪個數字、什麼時候公布、變成多少代表錯了」。',
  '未來 3 個月會改變看法的日期（法說、財報、除息、新產品）。'];
 function aaCoText(snap){const C=aaCodes(),ex=(AA.free||'').trim(),t=CK&&CK.mkt&&CK.mkt.taiex,c0=C[0]||'2330',D0='<YYYY-MM-DD>',P=[`【投資帳本｜${AA_Q.co}】${TODAY}｜指標是 ${CK?CK.d:'—'} 的檢核資料｜快照 ${snap}`];
- const w=aaStaleW();if(w)P.push(w);P.push('我想了解這家公司，這次不套任何買賣策略。App 給數字，你查資料和挑毛病，決定由我做。');
+ const w=aaStaleW();if(w)P.push(w);const many=C.length>1;P.push(`我想了解這${many?` ${C.length} `:''}家公司，這次不套任何買賣策略。App 給數字，你查資料和挑毛病，決定由我做。`);
  if(!C.length)P.push('（還沒選股票）');for(const c of C)P.push(aaCoStock(c));
  if(t&&t.c)P.push(`大盤：加權指數 ${f2(t.c)}（${ckMD(CK.d)}），離 250 日高點 ${aaPct((t.c/t.hi250-1)*100)}`);
- P.push('【請查】\n'+CO_Q.map((q,i)=>`${i+1}. ${q}`).join('\n')+(ex?`\n補充問題：${ex}`:''));
+ P.push(`【請查】${many?'（每一檔都要）':''}\n`+CO_Q.map((q,i)=>`${i+1}. ${q}`).join('\n')+(ex?`\n補充問題：${ex}`:''));
  P.push(`【規則】
-- App 的數字直接用，不用重查（寫「停在」「還沒公布」的除外）；你查到的差很多再寫出來。
+- App 的數字直接用，不用重查（寫「停在」「還沒公布」「對不上」的除外）；你查到的差很多再寫出來。
 - 你查的每個數字都附來源和日期。查不到就寫「查不到」，不要用記憶裡的數字，也不要推算。
 - ${aaSrcRule()}
 - 事實和你的推論分開，推論前面寫【推論】。
@@ -125,6 +130,7 @@ function aaCoText(snap){const C=aaCodes(),ex=(AA.free||'').trim(),t=CK&&CK.mkt&&
  P.push(`【回答方式】每檔 1,000 字以內（表格不算）
 1. 第一行：「代號 名稱：值得繼續研究／有疑慮／資料不足」選一個，加一句理由。
 2. 接著照題號 1–10 回答，每題 1 到 3 行；只有第 5 題用表格。
-3. 最後最多問我 3 題只有我能回答的（例如想放多久、能接受跌多少），每題附你的建議。`);
+${many?`3. 全部寫完後，加一張對照表：每檔一列，欄位是成長、獲利品質、估值、主要風險，每格一句話加一個數字。只寫差在哪裡，不說該選哪一檔。
+4`:'3'}. 最後最多問我 3 題只有我能回答的（例如想放多久、能接受跌多少），每題附你的建議。`);
  const eg={format:'投資帳本 v1',ai:'<你的名稱>',q:'co',snap,watch:[{code:c0,why:'<一句話：為什麼值得追蹤>',wrongIf:'<什麼情況代表錯了>',risk:'<最大的風險>',pillars:[{t:'<可檢查的理由>',chk:'<看哪個數字、何時、變成多少代表錯了>'}],peers:['<同業代號>'],source:'<主要來源>'}],outlook:[{code:c0,eps:[{year:'<年度>',eps:'<數字>',src:'<機構（引用的媒體）>',date:D0}]}],events:[{date:D0,code:c0,type:'<法說／財報／除息／營收>',note:'<一句重點>'}]};
- P.push(`【匯回 App】最後放一個 \`\`\`json 區塊，照這個格式；< > 換成真實內容，數字不加引號，查不到的整個拿掉，不要加別的欄位。值得繼續研究才放 watch；EPS 沒有機構名稱和日期的不要放：\n${JSON.stringify(eg)}`);return P.join('\n\n')}
+ P.push(`【匯回 App】最後放一個 \`\`\`json 區塊，照這個格式；< > 換成真實內容，數字不加引號，查不到的整個拿掉，不要加別的欄位。值得繼續研究才放 watch${many?'（一檔一筆）':''}；EPS 沒有機構名稱和日期的不要放：\n${JSON.stringify(eg)}`);return P.join('\n\n')}
