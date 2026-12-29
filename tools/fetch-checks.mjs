@@ -4,7 +4,7 @@
 // 歷史資料存在 data/ck/（每月一個檔案），第一次會往回補抓；每次執行有時間上限，沒抓完的下次接著抓
 // 用法：node tools/fetch-checks.mjs [分鐘上限，預設 12]
 import fs from 'node:fs';
-import { colIx, finGap, gapDue, mergeFin, finDue as repDue, quarterEps, twseEx, twseExDetail, tpexCut, cashCutFs, shToFs } from './fin-lib.mjs';
+import { colIx, finGap, gapDue, mergeFin, finDue as repDue, quarterEps, twseEx, twseExDetail, tpexCut, cashCutFs, shToFs, evTail } from './fin-lib.mjs';
 const T0=Date.now(),BUDGET=(+process.argv[2]||12)*60e3,left=()=>BUDGET-(Date.now()-T0);
 const UA={'User-Agent':'Mozilla/5.0 (compatible; Loan-Investment-Calculator data bot; +https://github.com/ryanjj1111/Loan-Investment-Calculator)'};
 const keep=c=>/^(\d{4}|00\d{2,4}[A-Z]?)$/.test(c);
@@ -93,7 +93,7 @@ saveArcs();say(`每日資料：${nReq} 次請求${stop?'（時間到，下次繼
 //   現金增資不算 fs：沒認購的人股數沒變。2026-12-29 以前上市的配股都沒有算到（fs 一律 1），權息同時除的現金股利也把配股的價值算進去了
 // 抓不到的事件由跳動保險（jp）擋住
 // 每股現金股利（2026-11-30）：事件第 5 欄（元），給月結的「記一筆配息」自動帶入。證交所：只除息用「權值+息值」，權息都有的查明細頁（TWT49UDetail，結果存在 ADJ.dt，只查一次）；
-// 櫃買中心用「息值」。減資（r）的第 5 欄是 'c' 表示退還股款（不是彌補虧損）
+// 櫃買中心用「息值」。沒有第 5 欄＝沒有配現金，'?'＝權息都有但明細還沒查到。減資（r）的第 5 欄是 'c' 表示退還股款（不是彌補虧損）
 // mon 是每個來源、月份抓過的版本；規則改了就把 ADJ_V 加 1，舊月份會重抓一次
 const ADJ_V=3;
 const ADJ=rd('data/ck/adj.json')||{ev:{},mon:{}};ADJ.ev=ADJ.ev||{};ADJ.mon=ADJ.mon||{};ADJ.dt=ADJ.dt||{};
@@ -132,7 +132,7 @@ const ADJ_SRC=[
     if(d){o.cash=d[0];o.fs=shToFs(d[1])}else{wait++;const e0=(ADJ.ev[o.c]||[]).find(e=>e[0]==o.d&&e[3]=='x');if(old||e0)continue;o.fs=1;o.cash=null}}// 明細還沒查到：已經有的先不動，沒有的先只記價格
    const f=o.rf/o.pr,fs=o.fs!=null?o.fs:f;if(old){if(Math.abs(fs-1)<1e-3)continue}else if(Math.abs(f-1)<5e-4&&Math.abs(fs-1)<5e-4)continue;
    const B=old?OLD.ev:ADJ.ev,L=B[o.c]=B[o.c]||[],kd=old?S0.k:o.kd,i=L.findIndex(e=>e[0]==o.d&&e[old?2:3]==kd);
-   const e=old?[o.d,+fs.toFixed(6),kd]:[o.d,+f.toFixed(6),+fs.toFixed(6),o.kd];if(o.kd=='r'?o.ret:o.cash>0)e.push(o.kd=='r'?'c':+o.cash.toFixed(4));if(i>=0)L[i]=e;else L.push(e);n++}
+   const e=old?[o.d,+fs.toFixed(6),kd]:[o.d,+f.toFixed(6),+fs.toFixed(6),o.kd];const t5=evTail(o);if(t5!=null)e.push(t5);if(i>=0)L[i]=e;else L.push(e);n++}
   // 還有明細沒查到就不標抓完，下次再補
   if(!wait)(old?OLD.mon:ADJ.mon)[key]=ADJ_V;else say(`還原事件 ${key}：${wait} 筆還沒查到配股明細，下次再補`);got[(old?'舊 ':'')+S0.k]=(got[(old?'舊 ':'')+S0.k]||0)+n}
  for(const m of MS)for(const S0 of ADJ_SRC){const v=ADJ.mon[S0.k+'|'+m];if(v>=ADJ_V&&!recent.has(m)||left()<(v&&!recent.has(m)?300e3:50e3))continue;await one(S0,m,0)}
