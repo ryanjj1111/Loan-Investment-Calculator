@@ -22,7 +22,7 @@ async function msAdjLoad(){if(MSADJ&&Date.now()-MSADJT<36e5)return;try{const j=a
 function msDivTodo(){const AE=MSADJ||(typeof ADJ!='undefined'?ADJ:null);if(!AE)return null;const out=[],from=new Date(Date.parse(TODAY)-100*864e5).toISOString().slice(0,10),codes=new Set();
  for(const k in sharesAt(S,TODAY))codes.add(k.split('|')[1]);for(const x of S.trades||[])if(x.dt>=from)codes.add(cU(x.n));
  for(const c of codes)for(const e of AE[c]||[]){const d=e[0];if(e[3]!='x'||d<from||d>TODAY)continue;const before=new Date(Date.parse(d)-864e5).toISOString().slice(0,10),Q=sharesAt(S,before);
-  for(const ac of ['p','a']){const q=(Q[ac+'|'+c]||0)-(S.dd&&S.dd<=TODAY&&d<=S.dd&&typeof divInit=='function'?divInit(S,ac,c):0);if(q<=0)continue;   // 期初持股是撥款日的庫存，那天以前有沒有這些股數不知道
+  for(const ac of ['p','a']){const q=(Q[ac+'|'+c]||0)-(S.dd&&d<=S.dd&&typeof divInit=='function'?divInit(S,ac,c):0);if(q<=0)continue;   // 期初持股是撥款日的庫存，那天以前有沒有這些股數不知道
    const near=k=>(k=='div'&&typeof divMan=='function'&&((S.divNo||[]).includes(ac+'|'+c+'|'+d)||divMan(S,ac,c,d,AE)))||(S.trades||[]).some(x=>x.k==k&&cU(x.n)==c&&(x.ac=='a'?'a':'p')==ac&&x.dt&&Math.abs(msDays(x.dt,d))<=5);
    // e[4]：每股現金股利（證交所、櫃買中心公告）；沒有這欄＝這次沒有配現金（只配股，或只有現金增資），'?'＝權息都有、金額還沒查到
    const dps=+e[4]>0?+e[4]:null,cash=dps!=null||e[4]=='?',stk=+e[2]&&Math.abs(+e[2]-1)>1e-6;

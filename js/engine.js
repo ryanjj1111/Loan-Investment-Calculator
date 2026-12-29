@@ -241,7 +241,7 @@ function migrate(j){j=j||{};const v=+j.v||0,m=migrate0(v>=7?Object.assign({},j,{
  // 舊檔沒有的新欄位：維持原本的行為
  if(j.initMode==null)m.o.initMode=(j.init&&j.init.length)?'detail':'total';if(j.feeSame==null)m.o.feeSame=0;if(j.bm==null)m.o.bm='0050';if(j.hi50==null)m.o.hi50=(j.cur&&j.cur.hi50)||'';up9(m.o);m.o.v=10;norm(m.o);return m}
 // v9：策略日誌（strategies、theses、tags），每筆交易加 id 與 thesisId（空白＝未分類）；不影響任何信貸計算
-const newTid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let tidN=0;const newTid=()=>'t'+Date.now().toString(36)+(tidN++%1296).toString(36).padStart(2,'0')+Math.random().toString(36).slice(2,6);   // 加流水號：同一毫秒產生好幾筆也不會重複
 function up9(o){o.strategies=o.strategies||[];o.theses=o.theses||[];o.tags=o.tags||{};o.pxa=o.pxa||{};(o.trades||[]).forEach(x=>{if(x.thesisId==null)x.thesisId='';if(!x.id)x.id=newTid();if(x.rs==null)x.rs=''});
  // v10：策略加「預設停損 %」「每筆風險 %」；舊版本快照補空白欄位，避免被誤判成有未存的修改
  o.events=o.events||[];o.imports=o.imports||[];o.attr=o.attr||{};o.outlook=o.outlook||{};o.themes=o.themes||{};if(o.feeMode==null)o.feeMode='now';if(o.feeDay==null)o.feeDay=10;(o.theses||[]).forEach(T=>{if(T.status=='build')T.status='hold';if(!T.met)T.met=[]});

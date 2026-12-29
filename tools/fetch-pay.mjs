@@ -37,11 +37,16 @@ export function parseEtf(html) {
 const DATE = '(?:民國|中華民國|西元)?\\s*(\\d{2,4}\\s*[\\/\\-.年]\\s*\\d{1,2}\\s*[\\/\\-.月]\\s*\\d{1,2}|\\d{7,8}(?!\\d))';
 const EX = '除(?:權|息|[（(][權息][）)]|\\/|、)*\\s*交易日期?', PAYD = '(?:現金股利|現金股息|股息)(?:之)?發放日期?';
 const NOT_OWN = /子公司|孫公司|轉投資|代.{0,60}公告/;   // 代別家公司公告的，不是這檔股票的股利
-const exOf = t => { const m = [...t.matchAll(new RegExp(EX + '\\s*[:：]\\s*' + DATE, 'g'))].pop(); return m ? rocIso(m[1]) : '' };
+// 除息日、發放日都取第一個不是特別股的：制式欄位在前面，後面的「其他事項」可能提到前一次除息
+const first = P => { const L = P.filter(m => !/特別股/.test(m[1])), m = L.find(m => /普通股/.test(m[1])) || L[0]; return m ? rocIso(m[2]) : '' };
+const exOf = t => first([...t.matchAll(new RegExp('(.{0,8}?)' + EX + '\\s*[:：]\\s*' + DATE, 'g'))]);
+const CHG = '(?:更正為|變更為|修正為|調整為|改為|改於|延至|延後至|提前至)';
 function payIn(t) {
-  // 有特別股的公司會把普通股、特別股的發放日分開寫，只要普通股的
-  const P = [...t.matchAll(new RegExp('(.{0,8}?)' + PAYD + '\\s*[:：]\\s*' + DATE, 'g'))].filter(m => !/特別股/.test(m[1]));
-  if (P.length) return rocIso((P.find(m => /普通股/.test(m[1])) || P[0])[2]);
+  // 「現金股利發放日原訂 A 更正為 B」：用 B
+  const g = new RegExp('(?<!特別股)' + PAYD + '(?:(?!特別股|基準日|過戶|交易日)[^。；;]){0,40}?' + CHG + '\\s*[:：]?\\s*' + DATE).exec(t);
+  if (g) return rocIso(g[1]);
+  const d = first([...t.matchAll(new RegExp('(.{0,8}?)' + PAYD + '\\s*[:：]\\s*' + DATE, 'g'))]);
+  if (d) return d;
   // 欄位寫「另行公告」「不適用」，日期寫在其他事項：一定要有「發放」的字樣，基準日、過戶日不算
   const m = new RegExp('(?<!特別股)' + PAYD + '(?:為|訂為|訂於|定於|於|預計為|預計於)\\s*' + DATE).exec(t)
     || new RegExp('(?<!特別股)現金股利(?:(?!基準日|過戶|交易日)[^。；;:：]){0,14}?於\\s*' + DATE + '日?(?:(?!基準日|過戶|交易日)[^。；;:：]){0,10}?(?:發放|匯款|匯撥|撥付|支付|入帳)').exec(t);

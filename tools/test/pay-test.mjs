@@ -1,5 +1,6 @@
 // 現金股利發放日解析測試（tools/fetch-pay.mjs）：公告、數字都是虛構的
 // 用法：node tools/test/pay-test.mjs
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { spawnSync } from 'node:child_process';
 import { parseEtf, parseExDiv, mergePay } from '../fetch-pay.mjs';
 let n = 0, bad = 0;
 const eq = (name, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log(`✗ ${name}\n  得到 ${g}\n  應為 ${w}`) } else console.log(`✓ ${name}`) };
@@ -24,6 +25,10 @@ eq('標準格式、發放日跨年', parseExDiv(ann('公告本公司董事會通
 eq('全形冒號、年月日、七碼', [parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '116/01/15').replace(/:/g, '：'))), parseExDiv(ann('公告本公司除息基準日', STD('民國115年12月18日', '116年1月15日'))), parseExDiv(ann('公告本公司除息基準日', STD('1151218', '1160115')))], [1, 2, 3].map(() => R('2026-12-18', '2027-01-15')));
 eq('除息交易日、除權息交易日的寫法', ['除息交易日', '除權息交易日', '除權（息）交易日'].map(w => (parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '116/01/15').replace('除權(息)交易日', w))) || {}).ex), ['2026-12-18', '2026-12-18', '2026-12-18']);
 eq('普通股、特別股分開寫：只要普通股', parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '116/01/15').replace('12.現金股利發放日期', '11.特別股現金股利發放日期:116/02/20\r\n12.普通股現金股利發放日期'))), R('2026-12-18', '2027-01-15'));
+eq('特別股寫在前面、普通股沒標明：不拿特別股的', parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '116/01/15').replace('4.除權', '4.特別股除息交易日:115/11/30\r\n4.除權').replace('12.現金股利發放日期', '11.特別股現金股利發放日期:116/02/20\r\n12.現金股利發放日期'))), R('2026-12-18', '2027-01-15'));
+eq('普通股在前、特別股在後', parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '116/01/15', '特別股除息交易日:115/12/28；特別股現金股利發放日期:116/02/20'))), R('2026-12-18', '2027-01-15'));
+eq('其他事項提到前一次除息：用制式欄位的', parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '116/01/15', '本年度第一次除息交易日:115/09/17，現金股利發放日期:115/10/08'))), R('2026-12-18', '2027-01-15'));
+eq('「原訂 A 更正為 B」', ['現金股利發放日原公告116/01/15更正為116/01/22', '現金股利發放日期由116年1月15日延後至116年1月22日'].map(t => parseExDiv(ann('更正本公司現金股利發放日', STD('115/12/18', '116/01/15', t)))), [R('2026-12-18', '2027-01-22'), R('2026-12-18', '2027-01-22')]);
 eq('只有特別股的公告不算', parseExDiv(ann('公告本公司甲種特別股除息基準日', STD('115/12/18', '116/01/15'))), null);
 eq('發放日沒填、寫在其他事項', parseExDiv(ann('公告本公司除息基準日', STD('115/12/18', '不適用', '現金股利預計於116年1月15日以匯款發放。'))), R('2026-12-18', '2027-01-15'));
 eq('代子公司公告不算', ['代重要子公司範例二公告董事會決議除息基準日', '本公司代子公司公告現金股利除息基準日', '代範例三股份有限公司公告除息基準日'].map(s => parseExDiv(ann(s, STD('115/12/18', '116/01/15')))), [null, null, null]);
@@ -49,4 +54,15 @@ const M = mergePay({ '2330': [['2025-01-02', '2025-02-03'], ['2026-09-16', '2026
 eq('改發放日以後面的為準、太舊的拿掉、其他留著', M, { '0050': [['2026-07-21', '2026-08-10']], '2330': [['2026-09-16', '2026-10-08'], ['2026-12-18', '2027-01-20']] });
 eq('更正後讀不到發放日：拿掉舊的', mergePay({ '2330': [['2026-12-18', '2027-01-15']], '2454': [['2026-12-18', '2027-01-15']] }, [{ c: '2330', ex: '2026-12-18', pay: '' }], '2025-01-01'), { '2454': [['2026-12-18', '2027-01-15']] });
 eq('沒有舊資料、沒有新資料', [mergePay(null, [], '2025-01-01'), mergePay(M, [], '2025-11-24')], [{}, M]);
+// ---- 整支跑一次（網站用假的回應）：舊資料留著；檔案壞掉就停、不覆蓋；網頁改版會警告
+{ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pay-')), F = path.join(dir, 'data/mkt/pay.json'), tool = fileURLToPath(new URL('../fetch-pay.mjs', import.meta.url)), ex = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10), pd = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10), oldEx = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), oldPd = new Date(Date.now() - 35 * 864e5).toISOString().slice(0, 10);
+  const go = (html, old) => { fs.mkdirSync(path.dirname(F), { recursive: true }); if (old != null) fs.writeFileSync(F, old); else fs.rmSync(F, { force: true });
+    fs.writeFileSync(path.join(dir, 'stub.mjs'), `globalThis.setTimeout=(f=>(g,ms)=>f(g,0))(setTimeout);globalThis.fetch=async u=>{u=String(u);const J=${JSON.stringify([ann('公告本公司除息基準日', STD(ex, pd))])};return{ok:true,status:200,text:async()=>${JSON.stringify(html)},json:async()=>u.includes('twse')?J:[]}};`);
+    const r = spawnSync(process.execPath, ['--import', pathToFileURL(path.join(dir, 'stub.mjs')).href, tool], { cwd: dir, encoding: 'utf8' }); return { code: r.status, out: r.stdout + r.stderr, raw: fs.existsSync(F) ? fs.readFileSync(F, 'utf8') : '' } };
+  const page = TB(H, [['0050', '範例', ex, '', pd, '1', '', '']]), a = go(page, JSON.stringify({ ev: { '2454': [[oldEx, oldPd]] } }));
+  eq('整支跑：ETF、個股都併進去，之前累積的留著', [a.code, a.raw && JSON.parse(a.raw).ev], [0, { '0050': [[ex, pd]], '2330': [[ex, pd]], '2454': [[oldEx, oldPd]] }]);
+  const b = go(page, '{"ev":{"2454"'); eq('整支跑：舊檔案壞掉 → 失敗、不覆蓋', [b.code !== 0, b.raw], [true, '{"ev":{"2454"']);
+  const c = go('<html>改版了</html>', JSON.stringify({ ev: { '0050': [[oldEx, oldPd]] } })); eq('整支跑：網頁改版 → 有警告，舊的留著', [/::warning::.*改版/.test(c.out), JSON.parse(c.raw).ev['0050']], [true, [[oldEx, oldPd]]]);
+  const d = go(page, null); eq('整支跑：第一次、沒有舊檔案', [d.code, Object.keys(JSON.parse(d.raw).ev).sort()], [0, ['0050', '2330']]);
+  fs.rmSync(dir, { recursive: true, force: true }) }
 console.log(`${n - bad}／${n} 項通過`); process.exit(bad ? 1 : 0);

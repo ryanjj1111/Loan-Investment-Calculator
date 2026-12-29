@@ -154,7 +154,7 @@ function renderTrades(){const G=trGroups(),lat=G.length?G[0].d:'';S.trG=S.trG||{
 window.tgMore=()=>{S.trMore=S.trMore?0:1;lastHK='';save();calc()};
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-sec]');if(!t)return;const ac=t.dataset.sec;hsOpen[ac]=hsOpen[ac]===false;lastHK='';calc()});
 window.addTr=d=>{const n=NEW.trades();n.dt=d||TODAY;S.trades.push(n);trGo[n.dt]=1;S.trOpen=1;renderTrades();upd()};
-window.cpTr=i=>{const c=clone(S.trades[i]);c.fee='';c.tax='';c.id=newTid();delete c.au;delete c.pe;S.trades.splice(i+1,0,c);trEd.clear();renderTrades();upd()};
+window.cpTr=i=>{const c=clone(S.trades[i]);c.fee='';c.tax='';c.id=newTid();delete c.au;delete c.pe;delete c.pf;S.trades.splice(i+1,0,c);trEd.clear();renderTrades();upd()};
 window.edTr=i=>{trEd.has(i)?trEd.delete(i):trEd.add(i);renderTrades();calc()};
 window.pickSt=(i,c)=>{S.trades[i].n=c;const o=(S.trades||[]).find((y,j)=>j!=i&&String(y.n||'').trim().toUpperCase()==c&&y.ac);if(o)S.trades[i].ac=o.ac;renderTrades();upd()};
 function trSug(i){const el=$('ts'+i);if(!el)return;const v=String(S.trades[i].n||'').trim(),V=v.toUpperCase();if(!v||STK[V]||(S.names||{})[V]){el.innerHTML='';return}
@@ -504,7 +504,7 @@ const setHi=e=>{if(!CH||!CH.geo)return;const r=cvs.getBoundingClientRect(),{a,b,
 cvs.addEventListener('pointerdown',e=>{drag=true;try{cvs.setPointerCapture(e.pointerId)}catch(_){}setHi(e)});
 cvs.addEventListener('pointermove',e=>{if(drag)setHi(e)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>cvs.addEventListener(n,()=>{drag=false}));
-window.snap=()=>{const ce=curEff(),r=settle(S,ce);if(!r){alert('請先選結算日期（撥款日以後），並填入被動、主動市值與追蹤帳戶現金');return}
+window.snap=()=>{if(typeof divSnap=='function'&&!divSnap())return;const ce=curEff(),r=settle(S,ce);if(!r){alert('請先選結算日期（撥款日以後），並填入被動、主動市值與追蹤帳戶現金');return}
  const first=!hasSettle(),c=clone(ce);delete c.h;delete c._mv;delete c._miss;delete c._fut;delete c.dtFix;delete c._cashEst;if(usePx(S)){if(num(S.cur.p)==null)c.p_auto=1;}
  const dk=sDate(S.cur),i=S.snaps.findIndex(s=>sDate(s)==dk);if(i>=0){if(!confirm(dk+' 已有結算，要覆蓋嗎？'))return;S.snaps[i]=c}else S.snaps.push(c);
  if(first)S.plan.d=TODAY;save();calc();toast('已儲存 '+dk+' 結算',0)};
