@@ -51,10 +51,12 @@ let pxHQ=Promise.resolve(),pxKeep=null;
 function pxHist(){return pxHQ=pxHQ.then(pxHistRun,pxHistRun)}
 function pxHistCodes(){const keep=pxCodes();for(const x of S.trades||[])if(cU(x.n))keep.add(cU(x.n));for(const T of S.theses||[])if(T.status=='hold'){const P=grpPeers(T.code);if(P)for(const x of P.L)keep.add(x)}if(hasInit(S))for(const r of S.init)if(cU(r.n))keep.add(cU(r.n));return keep}
 const pxHistNew=K=>!!pxKeep&&[...(K||pxHistCodes())].some(c=>!pxKeep.has(c));
+// 讀一個月的收盤價：舊月份先看這台裝置有沒有存
+async function pxMonth(m){const old=pxOldM(),c=m<old?await pxcGet(m):null,j=c||await pxGet('px/'+m+'.json');if(!j||!j.codes||!j.d)return null;if(!c&&m<old)pxcPut(m,j);return j}
 async function pxHistRun(){const need=new Set();const add=d=>{if(d&&/^\d{4}-\d{2}/.test(d))need.add(d.slice(0,7))};add(S.dd);for(const x of S.trades||[])if(x.k=='buy'||x.k=='sell')add(x.dt);for(const T of S.theses||[])if(+T.useInit&&num(T.basePx)==null)add(T.baseD||T.created);
  // 資產趨勢、出場條件（持有期間最高收盤）：撥款日到這個月的每個月都讀，包含曾經持有、已出清的股票
  if(S.dd&&/^\d{4}-\d{2}/.test(S.dd)){let m=S.dd.slice(0,7);const e=TODAY.slice(0,7);for(let k=0;k<36&&m<=e;k++){need.add(m);const[y,mo]=m.split('-').map(Number);m=mo==12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0')}}
- const keep=pxHistCodes();if(pxHistNew(keep))pxMon.clear();pxKeep=new Set([...(pxKeep||[]),...keep]);let got=0;const old=pxOldM();for(const m of need){if(pxMon.has(m))continue;pxMon.add(m);const c=m<old?await pxcGet(m):null,j=c||await pxGet('px/'+m+'.json');if(!j||!j.codes||!j.d)continue;if(!c&&m<old)pxcPut(m,j);
+ const keep=pxHistCodes();if(pxHistNew(keep))pxMon.clear();pxKeep=new Set([...(pxKeep||[]),...keep]);let got=0;for(const m of need){if(pxMon.has(m))continue;pxMon.add(m);const j=await pxMonth(m);if(!j)continue;
   const ix=[];j.codes.forEach((c,i)=>{if(keep.has(c))ix.push([c,i])});for(const d in j.d){const a=j.d[d],o=PXH[d]||(PXH[d]={});for(const[c,i]of ix)if(a[i]!=null)o[c]=a[i]}got++}
  if(got)calc()}
 // 直接從證交所網站抓上市收盤價（網站允許網頁直接讀取）
