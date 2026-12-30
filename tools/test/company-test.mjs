@@ -96,11 +96,14 @@ run(`ST_RG={t:Date.now()+1e9,H:{tot:2,cap:1}}`);T(run(`coQty('9001',90).q`)===0&
 {run(`__pm=pxMonth;__px=CO_PX;__n=0;__miss='';pxMonth=async m=>{__n++;return __miss===m?null:{codes:['9001','9011','0050'],d:{[m+'-05']:[10,20,30]}}};CO_PX={K:new Set(),D:{}};CO_MVF={};CO_MVQ=null`);
  run(`__miss='2026-08'`);const a=await run(`coMvLoad(['9001'])`),n=run('__n');T(a===1&&run('CO_PX.K.size')===0&&run(`coMv('9001')`)===null,'中間少一個月：不存、不算，要重畫（把「讀取中」拿掉）');
  T(await run(`coMvLoad(['9001'])`)===0&&run('__n')===n,'剛失敗過：不馬上重試，也不會一直重畫');
- run(`__miss='2026-11';CO_MVF={}`);T(await run(`coMvLoad(['9001'])`)===1&&run('Object.keys(CO_PX.D).length')===13&&run('Object.keys(CO_PX.D[Object.keys(CO_PX.D)[0]]).length')===3,'月初這個月還沒有檔案：用前面 13 個月');
+ run(`__miss='2026-11';CO_MVF={};__d0=CK.d;CK.d='2026-10-30'`);T(await run(`coMvLoad(['9001'])`)===1&&run('Object.keys(CO_PX.D).length')===13&&run('Object.keys(CO_PX.D[Object.keys(CO_PX.D)[0]]).length')===3,'月初這個月還沒有檔案：用前面 13 個月');run('CK.d=__d0');
+ run(`CO_PX={K:new Set(),D:{}};CO_MVF={};__d=CK.d;CK.d='2026-11-11'`);await run(`coMvLoad(['9001'])`);T(run('CO_PX.K.size')===0,'月中讀不到這個月的檔案：當成沒讀到，不拿上個月底的充數');run(`CK.d=__d;CO_MVF={};__miss='';`);await run(`coMvLoad(['9001'])`);
  const n2=run('__n');T(await run(`coMvLoad(['9001'])`)===0&&run('__n')===n2,'讀過的不再下載');run('pxMonth=__pm;CO_PX=__px;CO_MVF={}')}
 // 情境估值的本益比由 App 給
 {const E=J(`coPE('9001')`);T(E.lo[0]===14&&/同族群/.test(E.lo[1])&&E.mid[0]===15&&/自己/.test(E.mid[1])&&E.hi[0]===25&&Math.abs(E.eps-100/15)<1e-9,'低、中、高本益比：同族群中位數、自己中位數、自己上緣');
- T(row(J(`coData('9001')`),'估值','現價相當於').v==='每股賺 6.67 元'&&run(`coPE('2810')`)===null&&run(`coPE('0050')`)===null,'倒推現價相當於賺多少；金融業、ETF 不算');}
+ T(row(J(`coData('9001')`),'估值','現價相當於').v==='每股賺 6.67 元'&&run(`coPE('2810')`)===null&&run(`coPE('0050')`)===null,'倒推現價相當於賺多少；ETF、資料不夠的不算');
+ run(`__m=ckM;ckM=c=>{const o=__m(c);return o&&c=='2810'?Object.assign({},o,{pb:1.25,pbQ:[.9,1.1]}):o&&c=='9001'?Object.assign({},o,__o):o};__o={}`);const F=J(`coPE('2810')`);T(F.k==='pb'&&F.lo[0]===.9&&F.mid[0]===1&&/同族群/.test(F.mid[1])&&F.hi[0]===1.1&&F.bv===80&&/情境表用的股價淨值比：低 0\.9 倍.*每股淨值約 80 元/.test(run(`aaCoStock('2810')`)),'金融業：用股價淨值比，三個數由小到大');
+ run(`__o={peMed5:6,peHi5:9}`);const G=J(`coPE('9001')`);T(G.mid[0]===6&&G.lo===null&&G.hi[0]===9,'同族群超過自己 2 倍：不拿來乘（景氣循環股）');run(`__o={eps4:-1}`);T(run(`coPE('9001')`)===null&&/沒有（近 4 季虧損），不用做情境表/.test(run(`aaCoStock('9001')`)),'近 4 季虧損：不給倍數，文字寫清楚');run('ckM=__m')}
 
 // ---- 我的條件：寫進文字、會記住；亂填的用預設
 {run(`AA=Object.assign({},AA,{q:'co',codes:['9001'],free:''})`);const a=run(`aaCoText('x')`);T(/打算放 3～12 個月/.test(a)&&/最多接受從買價跌 15%/.test(a),'我的條件：預設');run(`coPrefSet('dd',20);coPrefSet('h','1～3 年')`);const b=run(`aaCoText('x')`);T(/打算放 1～3 年/.test(b)&&/最多接受從買價跌 20%/.test(b)&&/能接受的 20%/.test(b)&&J('S.coPref').dd===20,'改了會記住，題目裡的數字一起變');T(/2027 年 EPS/.test(b)&&!/明年/.test(b),'EPS 寫出年份，不寫「明年」');run(`S.coPref={h:'x',dd:999}`);T(J('coPref()').dd===15,'不認得的值用預設');run('delete S.coPref')}
