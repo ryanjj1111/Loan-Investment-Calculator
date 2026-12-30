@@ -82,11 +82,28 @@ run(`ST_RG={t:Date.now()+1e9,H:{tot:2,cap:1}}`);T(run(`coQty('9001',90).q`)===0&
  const x=run(`coMvTxt('9001').join('\\n')`);T(/\| 近 60 個交易日 \| -25\.0% \| -5\.0% \| \+0\.0% \|/.test(x)&&/比同族群多跌最多的日子/.test(x),'問 AI 的文字有表和日期');
  T(/可以盯的價位/.test(x)&&/月線 98｜季線 95｜半年線 90/.test(x),'可以盯的價位是實際價格');const h=run(`coMvHtml('9001')`);T(/<table>/.test(h)&&/class="dn"/.test(h),'畫面也有同一張表');
  for(const d in D)for(let k=0;k<6;k++)delete D[d]['901'+k];const N=J(`coMv('9001')`);T(N.W.every(q=>q.p===null)&&N.X.length>=1&&!/同族群/.test(run(`coMvTxt('9001')[0]`)),'同族群沒有資料：只和 0050 比');
- for(const d in D)if(d<day(5))delete D[d]['9001'];T(run(`coMv('9001')`)===null&&/還沒讀到/.test(run(`coMvTxt('9001')[0]`)),'掛牌不久、天數太少：不硬算');
+ for(const d in D)if(d<day(5))delete D[d]['9001'];T(run(`coMv('9001')`)===null&&/歷史股價太少/.test(run(`coMvTxt('9001')[0]`)),'掛牌不久、天數太少：不硬算，也不說成還沒讀到');
  run(`CO_PX={K:new Set(),D:{},n:0}`);T(run(`coMv('9001')`)===null&&run(`coMv('0050')`)===null,'還沒讀到、ETF：不算');run('ckAdjF=__af;CO_PX=__px')}
+// 高點在 60 日以前、而且跌很多：更早那段也挑日子；這檔自己沒什麼動的日子不列；近 60 日反彈也照跌的方向挑
+{const day=i=>new Date(Date.parse('2026-11-11')-i*864e5).toISOString().slice(0,10),D={};let v=200;
+ for(let i=99;i>=0;i--){if(i===90)v*=.8;if(i===80)v*=.85;if(i===30)v*=.9;if(i<20)v*=1.012;const o=D[day(i)]={'9001':v,'0050':50};for(let k=0;k<6;k++)o['901'+k]=i===50?103:100}
+ ctx.__D=D;run(`__px=CO_PX;CO_PX={K:new Set(coMvCodes('9001')),D:__D}`);const M=J(`coMv('9001')`);
+ T(M.W.find(w=>/^近 60/.test(w.t)).s>0&&M.W[0].s<-20&&M.dn===true&&M.X.map(o=>o.d).join()===day(30),'近 60 日反彈但離高點還很遠：照「跌」的方向挑，只有 1 天符合');
+ T(M.X0.length===(M.W[0].s<=-25?2:0),'更早那段的日子只在跌 25% 以上時列');
+ for(const d in D)if(d>=day(30))D[d]['9001']*=.8;const N=J(`coMv('9001')`);T(N.W[0].s<=-25&&N.X0.map(o=>o.d).join()===[day(80),day(90)].join()&&/更早（高點到 60 個交易日前）/.test(run(`coMvTxt('9001').join()`)),'跌 25% 以上：高點到 60 日前也挑，AI 才查得到主跌段');
+ T(!N.X.some(o=>o.d===day(50)),'同族群漲、這檔沒動的日子不列');run('CO_PX=__px')}
+// 讀月份檔：少一個月就當沒讀到（不能拿缺一段的資料算），5 分鐘內不重試；這個月還沒有檔案沒關係
+{run(`__pm=pxMonth;__px=CO_PX;__n=0;__miss='';pxMonth=async m=>{__n++;return __miss===m?null:{codes:['9001','9011','0050'],d:{[m+'-05']:[10,20,30]}}};CO_PX={K:new Set(),D:{}};CO_MVF={};CO_MVQ=null`);
+ run(`__miss='2026-08'`);const a=await run(`coMvLoad(['9001'])`),n=run('__n');T(a===1&&run('CO_PX.K.size')===0&&run(`coMv('9001')`)===null,'中間少一個月：不存、不算，要重畫（把「讀取中」拿掉）');
+ T(await run(`coMvLoad(['9001'])`)===0&&run('__n')===n,'剛失敗過：不馬上重試，也不會一直重畫');
+ run(`__miss='2026-11';CO_MVF={}`);T(await run(`coMvLoad(['9001'])`)===1&&run('Object.keys(CO_PX.D).length')===13&&run('Object.keys(CO_PX.D[Object.keys(CO_PX.D)[0]]).length')===3,'月初這個月還沒有檔案：用前面 13 個月');
+ const n2=run('__n');T(await run(`coMvLoad(['9001'])`)===0&&run('__n')===n2,'讀過的不再下載');run('pxMonth=__pm;CO_PX=__px;CO_MVF={}')}
+// 情境估值的本益比由 App 給
+{const E=J(`coPE('9001')`);T(E.lo[0]===14&&/同族群/.test(E.lo[1])&&E.mid[0]===15&&/自己/.test(E.mid[1])&&E.hi[0]===25&&Math.abs(E.eps-100/15)<1e-9,'低、中、高本益比：同族群中位數、自己中位數、自己上緣');
+ T(row(J(`coData('9001')`),'估值','現價相當於').v==='每股賺 6.67 元'&&run(`coPE('2810')`)===null&&run(`coPE('0050')`)===null,'倒推現價相當於賺多少；金融業、ETF 不算');}
 
 // ---- 我的條件：寫進文字、會記住；亂填的用預設
-{run(`AA=Object.assign({},AA,{q:'co',codes:['9001'],free:''})`);const a=run(`aaCoText('x')`);T(/打算放 3～12 個月/.test(a)&&/最多接受從買價跌 15%/.test(a),'我的條件：預設');run(`coPrefSet('dd',20);coPrefSet('h','1～3 年')`);const b=run(`aaCoText('x')`);T(/打算放 1～3 年/.test(b)&&/最多接受從買價跌 20%/.test(b)&&/能接受的 20%/.test(b)&&J('S.coPref').dd===20,'改了會記住，題目裡的數字一起變');run(`S.coPref={h:'x',dd:999}`);T(J('coPref()').dd===15,'不認得的值用預設');run('delete S.coPref')}
+{run(`AA=Object.assign({},AA,{q:'co',codes:['9001'],free:''})`);const a=run(`aaCoText('x')`);T(/打算放 3～12 個月/.test(a)&&/最多接受從買價跌 15%/.test(a),'我的條件：預設');run(`coPrefSet('dd',20);coPrefSet('h','1～3 年')`);const b=run(`aaCoText('x')`);T(/打算放 1～3 年/.test(b)&&/最多接受從買價跌 20%/.test(b)&&/能接受的 20%/.test(b)&&J('S.coPref').dd===20,'改了會記住，題目裡的數字一起變');T(/2027 年 EPS/.test(b)&&!/明年/.test(b),'EPS 寫出年份，不寫「明年」');run(`S.coPref={h:'x',dd:999}`);T(J('coPref()').dd===15,'不認得的值用預設');run('delete S.coPref')}
 
 // ---- 3) 加入觀察 → 匯入 AI 回覆更新草稿 → 復原
 run(`wlAdd('9001','X','self')`);T(J('S.watch').length===1&&J('S.watch[0]').src==='self'&&run(`wlSidN('X',S.watch[0])`)==='不套策略'&&run(`wlSidN('X',{src:'ai'})`)==='工具自選','從先看公司加入：顯示不套策略，原本的工具自選不變');
@@ -106,7 +123,7 @@ ctx.__R=rep('');run('__P=aiPlan(__R)');T(run('__P.wl[0].on')==0,'其他來源的
  run('__B=aiApplyTo(__P)');const d=J('S.watch[0].draft');T(d.tag==='等訊號'&&d.tagD===TODAY&&d.tagPx===100&&d.entry.length===2&&d.entry[0].t==='站回月線'&&!d.pillars,'更新標籤、當天日期和價格；進場訊號不混進支柱');
  const h=run('wlHtml()');T(/AI 標籤：<b>等訊號/.test(h)&&/進場訊號：站回月線/.test(h),'觀察名單看得到');
  imp([w('9001',{tag:'等價位'})]);run('aiApplyTo(__P)');T(!J('S.watch[0].draft').entry,'新的回覆沒有進場訊號：舊的不留著');
- imp([w('9001',{tag:'等訊號',entry:en})]);run('aiApplyTo(__P)');run(`coPlan('9001','X');CO_P.stop='90';coPlanGo()`);const t=J('S.theses[S.theses.length-1]');T(t.code==='9001'&&t.entry.length===2&&t.entry[1].chk==='連 3 日'&&!(t.pillars||[]).length,'建成規劃：進場訊號帶過去，支柱不動');run('S.theses=[];S.watch=__w')}
+ imp([w('9001',{tag:'等訊號',entry:en})]);run('aiApplyTo(__P)');run(`coPlan('9001','X');CO_P.stop='90';coPlanGo()`);const t=J('S.theses[S.theses.length-1]');T(t.code==='9001'&&t.entry.length===2&&t.entry[1].chk==='連 3 日'&&!(t.pillars||[]).length&&t.aiTag.tag==='等訊號'&&t.aiTag.d===TODAY&&t.aiTag.px===100,'建成規劃：標籤和進場訊號帶過去，支柱不動');run('S.theses=[];S.watch=__w')}
 
 // ---- 4) 建成不歸類的規劃
 run(`coPlan('9001','X');CO_P.stop='90';CO_P.rev='${TODAY}'`);run('coPlanGo()');T(run('S.theses.length')===0,'重新評估日不能是今天');

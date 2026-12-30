@@ -21,6 +21,7 @@ function coPeer(c){c=cU(c);if(!CK||!CK.s)return null;const t=GRPP&&GRPP.prim[c],
 function coData(c){c=cU(c);const m=typeof ckM=='function'?ckM(c):null,fin=coFin(c);if(!m||coEtf(c))return null;const P=coPeer(c)||{},G=[],W=[],add=(g,L)=>{L=L.filter(Boolean);if(L.length)G.push({g,L})};
  const pn=(x,f)=>x?`同族群中位數 ${f(x.v)}（${x.n} 檔）`:'',row=(t,v,...n)=>({t,v,n:n.filter(Boolean)}),mo=(n,i)=>{const s=ymAdd(CK.rM,-(m.rLag||0)-(n-1-i));return+s.slice(5)+' 月'};
  add('估值',[m.pe!=null?row('本益比',`${f1(m.pe)} 倍`,pn(P.pe,v=>f1(v)+' 倍'),m.peMed5!=null?`自己近 5 年中位數 ${f1(m.peMed5)}${m.peHi5!=null?`、上緣 ${f1(m.peHi5)}（八成的月份比這低）`:''}`:''):row('本益比','沒有資料','近 4 季虧損或還沒有財報時沒有本益比',pn(P.pe,v=>f1(v)+' 倍')),
+  (()=>{const E=coPE(c);return E&&m.eps4!=null?row('現價相當於',`每股賺 ${f2(E.eps)} 元`,`用 ${f1(E.mid[0])} 倍（${E.mid[1]}）倒推；近 4 季實際 ${f2(m.eps4)} 元`):null})(),
   m.pb!=null?row('股價淨值比',`${f2(m.pb)} 倍`,pn(P.pb,v=>f2(v)+' 倍'),m.pbPct10!=null?`${m.live?ckMD(CK.d)+' 時':''}${m.pbPct10<=0.005?'近 10 年最低的一帶':`比近 10 年 ${Math.round(m.pbPct10*100)}% 的月份高`}`:''):null,
   m.dps3!=null&&m.c?row('現金股利',`近 3 年平均 ${f2(m.dps3)} 元`,`換算殖利率 ${f1(m.dps3/m.c*100)}%`,m.pay3!=null?`配息率 ${f1(m.pay3)}%`:''):null]);
  {const r=m.ry||[],q=m.epsQ||[],q0=coLast(q),q4=q.length>=5?q[q.length-5]:null,yq=q0!=null&&q4>0?(q0/q4-1)*100:null,ql=m.eqK?ckQL(m.eqK):'最近一季',qx=m.eqK?ckFinExp():null,rl=r.map((v,i)=>v==null?'':`${mo(r.length,i)} ${pc(v)}`).filter(Boolean).slice(-6);
@@ -46,33 +47,44 @@ function coData(c){c=cU(c);const m=typeof ckM=='function'?ckM(c):null,fin=coFin(
 // ---------- 漲跌拆開看（2026-12-30）：這檔、同族群中位數、基準 ETF 在同一段期間各漲跌多少，和「比同族群差最多的 5 天」
 // 用途：先分清楚是大盤、族群還是公司自己的問題，再請 AI 去對那幾天的公告；AI 自己猜原因很容易編。
 // 收盤價用 data/px/ 的月份檔（舊月份這台裝置有存），只留這檔、同族群、基準 ETF；用還原價（除權息、分割都換算過）
-const CO_MVM=14,CO_WIN=[60,20,10];let CO_PX={K:new Set(),D:{},n:0},CO_MVQ=null,CO_MVF={};
+const CO_MVM=14,CO_WIN=[60,20,10];let CO_PX={K:new Set(),D:{}},CO_MVQ=null,CO_MVF={};
 const coBm=()=>typeof bmC=='function'&&S&&bmC(S)||'0050';
 const coMvCodes=c=>[cU(c),coBm(),'0050',...((coPeer(c)||{}).L||[])];
-// 要讀的股票都有了就不重讀；回傳這次有沒有讀到新的。讀不到（離線）的 5 分鐘內不重試
+// 要讀的股票都有了就不重讀；回傳要不要重畫。讀不到（離線）的 5 分鐘內不重試
 async function coMvLoad(C){if(typeof pxMonth!='function')return 0;if(CO_MVQ){await CO_MVQ;}C=C.map(cU).filter(c=>!coEtf(c));const need=C.filter(c=>coMvCodes(c).some(x=>!CO_PX.K.has(x))&&!(Date.now()-(CO_MVF[c]||0)<3e5));if(!need.length)return 0;
- const run=async()=>{const K=new Set([...CO_PX.K,...need.flatMap(coMvCodes)]),D={};let[y,m]=TODAY.slice(0,7).split('-').map(Number),n=0;const ms=[];for(let i=0;i<CO_MVM;i++){ms.push(y+'-'+String(m).padStart(2,'0'));if(--m<1){m=12;y--}}
-  const J=await Promise.all(ms.map(x=>pxMonth(x).catch(()=>null)));for(const j of J){if(!j)continue;n++;const ix=[];j.codes.forEach((c,i)=>{if(K.has(c))ix.push([c,i])});for(const d in j.d){const a=j.d[d],o=D[d]=D[d]||{};for(const[c,i]of ix)if(a[i]!=null)o[c]=+a[i]}}
-  if(J[0]&&n>=2||n>=3)CO_PX={K,D,n:CO_PX.n+1};else{for(const c of need)CO_MVF[c]=Date.now();return 0}return 1};
+ const run=async()=>{const K=new Set([...CO_PX.K,...need.flatMap(coMvCodes)]),D={};let[y,m]=TODAY.slice(0,7).split('-').map(Number);const ms=[];for(let i=0;i<CO_MVM;i++){ms.push(y+'-'+String(m).padStart(2,'0'));if(--m<1){m=12;y--}}
+  const J=await Promise.all(ms.map(x=>pxMonth(x).catch(()=>null)));
+  // 除了這個月（月初可能還沒有檔案），少任何一個月都當成沒讀到：中間缺一段會把期間算錯，而且看不出來
+  if(!J.slice(1).every(Boolean)){for(const c of need)CO_MVF[c]=Date.now();return 1}
+  for(const j of J){if(!j)continue;const ix=[];j.codes.forEach((c,i)=>{if(K.has(c))ix.push([c,i])});for(const d in j.d){const a=j.d[d],o=D[d]=D[d]||{};for(const[c,i]of ix)if(a[i]!=null)o[c]=+a[i]}}
+  CO_PX={K,D};return 1};
  CO_MVQ=run();try{return await CO_MVQ}finally{CO_MVQ=null}}
 const coMvOk=c=>coMvCodes(c).every(x=>CO_PX.K.has(x));
-// {d 最後一天, bm, W:[{t 期間, d 起點, s 這檔, p 同族群, n 檔數, b 基準}], dn 跌或漲, X:[{d,s,p,b}] 差最多的日子}
+// {d 最後一天, bm, W:[{t 期間, d 起點, s 這檔, p 同族群, n 檔數, b 基準}], dn 跌或漲, X:[{d,s,p,b}] 近 60 日差最多的日子, X0 高點到 60 日前的}
 function coMv(c){c=cU(c);if(coEtf(c)||!coMvOk(c))return null;const D=CO_PX.D,L=(coPeer(c)||{}).L||[],bm=Object.values(D).some(o=>o[coBm()]!=null)?coBm():'0050',T=Object.keys(D).filter(d=>D[d][bm]!=null&&D[d][c]!=null).sort();if(T.length<11)return null;
  const F={},fk=(x,d)=>{const k=x+d;return F[k]??(F[k]=typeof ckAdjF=='function'?ckAdjF(x,d,'f'):1)},px=(x,d)=>D[d]&&D[d][x]!=null?D[d][x]*fk(x,d):null,r=(x,a,b)=>{const u=px(x,a),v=px(x,b);return u>0&&v!=null?(v/u-1)*100:null};
  const pr=(a,b)=>coMed(L.map(x=>r(x,a,b))),e=T[T.length-1],W=[],put=(t,a)=>{const p=pr(a,e);W.push({t,d:a,s:r(c,a,e),p:p?p.v:null,n:p?p.n:0,b:r(bm,a,e)})};
  const Y=T.slice(-250),hi=Y.reduce((m,d)=>px(c,d)>=px(c,m)?d:m,Y[0]),hn=Y.length-1-Y.indexOf(hi);if(hn>=5)put(`高點（${ckMD(hi)}）以來`,hi);for(const n of CO_WIN)if(T.length>n&&n!=hn)put(`近 ${n} 個交易日`,T[T.length-1-n]);
- const dn=(W.find(w=>/^近/.test(w.t))||W[0]||{s:0}).s<0,Z=T.slice(-61),X=[];for(let i=1;i<Z.length;i++){const p=pr(Z[i-1],Z[i]),b=r(bm,Z[i-1],Z[i]),v=r(c,Z[i-1],Z[i]),q=p?p.v:b;if(v==null||q==null)continue;X.push({d:Z[i],s:v,p:p?p.v:null,b,x:v-q})}
- const G=X.filter(o=>dn?o.x<=-2&&o.s<0:o.x>=2&&o.s>0).sort((a,b)=>dn?a.x-b.x:b.x-a.x).slice(0,5).sort((a,b)=>a.d<b.d?1:-1);
- return{d:e,bm,peer:(coPeer(c)||{}).n||'',W,dn,X:G}}
+ // 差最多的日子：近 60 日挑 5 天；高點更早而且跌了 25% 以上的，再從更早那段挑 3 天。這檔自己動不到 3% 的不列（查不到東西）
+ const h0=W[0]&&/^高點/.test(W[0].t)?W[0].s:0,s6=(W.find(w=>/^近/.test(w.t))||{s:0}).s,dn=h0<=-20||s6<0,X=[];const k0=Math.max(1,T.indexOf(hi)+1),k6=Math.max(1,T.length-60);
+ for(let i=Math.min(k0,k6);i<T.length;i++){const v=r(c,T[i-1],T[i]);if(v==null||(dn?v>-3:v<3))continue;const p=pr(T[i-1],T[i]),b=r(bm,T[i-1],T[i]),q=p?p.v:b;if(q==null)continue;const x=v-q;if(dn?x<=-2:x>=2)X.push({i,d:T[i],s:v,p:p?p.v:null,b,x})}
+ const pick=(L,n)=>L.sort((a,b)=>dn?a.x-b.x:b.x-a.x).slice(0,n).sort((a,b)=>a.d<b.d?1:-1),G=pick(X.filter(o=>o.i>=k6),5),G0=h0<=-25&&k0<k6?pick(X.filter(o=>o.i>=k0&&o.i<k6),3):[];
+ return{d:e,bm,peer:(coPeer(c)||{}).n||'',W,dn,X:G,X0:G0}}
 const coP1=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%';
+// 情境估值用的三個本益比由 App 給，不讓 AI 自己挑：低、中＝自己近 5 年中位數和同族群中位數（較低、較高），高＝自己近 5 年上緣（八成的月份比這低）
+// 用「中」當標準，是因為用最低的那個，成交值大的股票有七成以上都會變成「等價位」（2026-12-30 用全市場資料算過；用較高的中位數約四分之一）
+function coPE(c){c=cU(c);const m=typeof ckM=='function'?ckM(c):null;if(!m||coEtf(c)||coFin(c)||!(m.c>0))return null;const A=[[m.peMed5,'自己近 5 年中位數'],[((coPeer(c)||{}).pe||{}).v,'同族群中位數']].filter(a=>a[0]>0).sort((a,b)=>a[0]-b[0]);if(!A.length)return null;
+ const mid=A[A.length-1],lo=A.length>1?A[0]:null,hi=m.peHi5>mid[0]?[m.peHi5,'自己近 5 年上緣']:null;return{lo,mid,hi,eps:m.c/mid[0]}}
 // 可以盯的價位：均線、近期高低點（檢核資料那天的數字，不隨現價變）
 function coLv(c){const m=typeof ckM=='function'?ckM(cU(c)):null;if(!m||coEtf(c))return[];const L=[['月線',m.m20],['季線',m.m60],['半年線',m.m120],['近 20 日最低',m.lo20],['近 20 日最高',m.hi20],['250 日最低',m.lo250],['250 日最高',m.hi250]].filter(([,v])=>v!=null).map(([t,v])=>({t,v:f2(v)}));if(m.av20)L.push({t:'20 日均量',v:R(m.av20)+' 張'});return L}
 function coMvTxt(c){const M=coMv(c),L=[];if(M){const pn=M.W.some(w=>w.p!=null);L.push(`漲跌拆開看（還原股價，到 ${ckMD(M.d)}${pn?`；同族群＝「${M.peer}」的中位數`:''}）：\n| 期間 | 這檔 |${pn?' 同族群 |':''} ${M.bm} |\n|---|---|${pn?'---|':''}---|\n${M.W.map(w=>`| ${w.t} | ${coP1(w.s)} |${pn?` ${coP1(w.p)} |`:''} ${coP1(w.b)} |`).join('\n')}`);
-  if(M.X.length)L.push(`近 60 個交易日，比${pn?'同族群':' '+M.bm+' '}多${M.dn?'跌':'漲'}最多的日子（這檔${pn?'／同族群':''}／${M.bm}）：${M.X.map(o=>`${o.d}（${coP1(o.s)}${pn?'／'+coP1(o.p):''}／${coP1(o.b)}）`).join('、')}`)}
+  const dl=X=>X.map(o=>`${o.d}（${coP1(o.s)}${pn?'／'+coP1(o.p):''}／${coP1(o.b)}）`).join('、'),wd=`比${pn?'同族群':' '+M.bm+' '}多${M.dn?'跌':'漲'}最多的日子（這檔${pn?'／同族群':''}／${M.bm}）`;
+  if(M.X.length)L.push(`近 60 個交易日，${wd}：${dl(M.X)}`);if(M.X0.length)L.push(`更早（高點到 60 個交易日前），${wd}：${dl(M.X0)}`)}
+ else if(!coEtf(c)&&coMvOk(c))L.push('漲跌拆開看：這檔的歷史股價太少，算不出來。');
  else if(!coEtf(c))L.push('漲跌拆開看：App 還沒讀到歷史股價，請自己查這檔、同業和大盤在近 20 日、近 60 日各漲跌多少。');
  const V=coLv(c);if(V.length)L.push(`可以盯的價位（${ckMD(CK.d)} 的資料）：${V.map(o=>`${o.t} ${o.v}`).join('｜')}`);return L}
 function coMvHtml(c){const M=coMv(c),V=coLv(c),pn=M&&M.W.some(w=>w.p!=null),cl=v=>v==null?'':v<0?'dn':'up',td=v=>`<td class="${cl(v)}">${coP1(v)}</td>`;
- return`${M?`<div class=sub>漲跌拆開看${tipI('先分清楚是大盤、同族群，還是這家公司自己的問題。用還原股價，除權息和分割都換算過；同族群是中位數。\n下面的日子是近 60 個交易日裡，和同族群差最多的幾天：公司自己的消息多半在這幾天，問 AI 時會請它逐日去查。','漲跌拆開看')}</div><div style="overflow-x:auto"><table><thead><tr><th style="text-align:left">期間</th><th>這檔</th>${pn?'<th>同族群</th>':''}<th>${esc(M.bm)}</th></tr></thead><tbody>${M.W.map(w=>`<tr><td style="text-align:left">${esc(w.t)}</td>${td(w.s)}${pn?td(w.p):''}${td(w.b)}</tr>`).join('')}</tbody></table></div>${M.X.length?`<div class=h>比${pn?'同族群':esc(M.bm)}多${M.dn?'跌':'漲'}最多：${M.X.map(o=>`${ckMD(o.d)} ${coP1(o.s)}`).join('、')}（到 ${ckMD(M.d)}）</div>`:''}`:CO_MVQ?'<div class=h>漲跌比較讀取中…</div>':''}
+ return`${M?`<div class=sub>漲跌拆開看${tipI('先分清楚是大盤、同族群，還是這家公司自己的問題。用還原股價，除權息和分割都換算過；同族群是中位數。\n下面的日子是和同族群差最多的幾天（近 60 個交易日 5 天；高點更早而且跌很多的，再加 3 天）：公司自己的消息多半在這幾天，問 AI 時會請它逐日去查。','漲跌拆開看')}</div><div style="overflow-x:auto"><table><thead><tr><th style="text-align:left">期間</th><th>這檔</th>${pn?'<th>同族群</th>':''}<th>${esc(M.bm)}</th></tr></thead><tbody>${M.W.map(w=>`<tr><td style="text-align:left">${esc(w.t)}</td>${td(w.s)}${pn?td(w.p):''}${td(w.b)}</tr>`).join('')}</tbody></table></div>${M.X.length||M.X0.length?`<div class=h>比${pn?'同族群':esc(M.bm)}多${M.dn?'跌':'漲'}最多：${M.X.concat(M.X0).map(o=>`${ckMD(o.d)} ${coP1(o.s)}`).join('、')}（到 ${ckMD(M.d)}）</div>`:''}`:coMvOk(c)&&!coEtf(c)?'<div class=h>漲跌拆開看：這檔的歷史股價太少，算不出來。</div>':CO_MVQ?'<div class=h>漲跌比較讀取中…</div>':''}
   ${V.length?`<div class=sub>可以盯的價位</div><div class=h>${V.map(o=>`${esc(o.t)} ${esc(o.v)}`).join('｜')}</div>`:''}`}
 
 // 我的部位：只有占比，不放股數、金額
@@ -108,8 +120,8 @@ function coQty(c,stop){const px=typeof evPx=='function'?evPx(c):null;stop=num(st
  const E=z.E,add=z.q*px,w=v=>E.tot>0?v/E.tot*100:0,g=z.g;return{px,gap:(1-stop/px)*100,z,q:z.q,w0:w(E.by[c]||0),w1:w((E.by[c]||0)+add),cap:z.cs,g,g0:g?w(E.grp[g]||0):null,g1:g?w((E.grp[g]||0)+add):null,gc:g?stCapGroup(S,g):null}}
 function coQtyHtml(c,stop){const o=coQty(c,stop);if(o.err!==undefined)return o.err?`<div class=wn>${esc(o.err)}</div>`:'<div class=h>填停損價後，算最多可以買幾股。</div>';const z=o.z;
  return`<div>停損離現價 −${o.gap.toFixed(1)}%</div>${z.block?`<div class=bad>⛔ ${esc(z.block)}，現在不能買</div>`:`${z.warn?`<div class=wn>⚠️ ${esc(z.warn)}</div>`:''}${z.rwarn?`<div class=wn>⚠️ ${esc(z.rwarn)}</div>`:''}<div>最多 <b>${R(o.q)} 股</b>（約 ${W2(o.q*o.px)} 萬；受限於${esc(z.by)}）</div><div class=h>每筆最多虧主動部位的 ${ST_U_RISK}%。買滿後這檔占主動 ${o.w0.toFixed(1)}% → ${o.w1.toFixed(1)}%（上限 ${o.cap}%）${o.g?`；「${esc(o.g)}」${o.g0.toFixed(1)}% → ${o.g1.toFixed(1)}%（上限 ${o.gc}%）`:''}</div>`}`}
-// 草稿的進場訊號帶進規劃（T.entry=[{t,chk}]）：和「可檢查的理由」（支柱）分開放，支柱之後每季要檢查，進場訊號只在買之前用
-const coEntryTo=(T,d)=>{const E=(d&&d.entry||[]).slice(0,3).map(x=>({t:String(x.t||''),chk:String(x.chk||'')}));if(E.length)T.entry=E};
+// 草稿的 AI 標籤（T.aiTag，之後看準不準）和進場訊號帶進規劃（T.entry=[{t,chk}]）：和「可檢查的理由」（支柱）分開放，支柱之後每季要檢查，進場訊號只在買之前用
+const coEntryTo=(T,d)=>{if(d&&d.tag)T.aiTag={tag:d.tag,d:d.tagD||'',px:d.tagPx??null};const E=(d&&d.entry||[]).slice(0,3).map(x=>({t:String(x.t||''),chk:String(x.chk||'')}));if(E.length)T.entry=E};
 let CO_P=null;
 window.coPlan=(c,wsid)=>{c=cU(c);const T0=asThesisOf(S,c);if(T0){toast(`這檔已有 ${T0.id}，同一檔同時間只能有一個論點`,0);return}
  if(holdings(S).some(h=>h.ac=='a'&&h.q>0&&cU(h.n)==c)){toast('這檔已經持有：到個股頁選策略或按「不歸類」',0);return}
@@ -147,34 +159,35 @@ function coHeld(){const L=[],n=[...new Set(holdings(S).filter(h=>h.ac=='a'&&h.q>
 function aaCoPick(){return`<div class=sub>股票</div>${AA.codes.length?`<div>${AA.codes.map(c=>esc(c+' '+nameOf(c))).join('、')}</div>`:'<div class=wn>還沒選股票。</div>'}<div class=asbtn><button onclick="evOpen({codes:[],view:'co',mode:'stock'})">🔍 ${AA.codes.length?'換一檔':'選股票'}</button>${AA.codes.length&&AA.codes.length<3?`<button onclick="evOpen({codes:AA.codes,view:'co',mode:'stock'})">＋再加一檔</button>`:''}</div>
   <div class=sub>我的條件${tipI('會寫進問題，讓 AI 照這個條件回答，不用等它反問。改一次就會記住。\n「最多接受跌多少」是從買價算；建成規劃時的停損還是要自己填。','我的條件')}</div><div class=g><label>打算放多久<select onchange="coPrefSet('h',this.value)">${CO_HOLD.map(v=>`<option ${coPref().h==v?'selected':''}>${v}</option>`).join('')}</select></label><label>這檔最多接受跌<select onchange="coPrefSet('dd',+this.value)">${CO_DD.map(v=>`<option value="${v}" ${coPref().dd==v?'selected':''}>${v}%</option>`).join('')}</select></label></div>${CO_MVQ?'<div class=h>漲跌比較讀取中，讀好會自動加進文字…</div>':''}`}
 function aaCoStock(c){const D=coData(c),px=pxNow(c),M=coMine(c),L=[`■ ${c} ${nameOf(c)}${px?`｜現價 ${f2(px.v)}（${px.d?ckMD(px.d)+' ':''}${px.auto?'收盤':'自己填的'}）`:''}`];
- if(!D)L.push(coEtf(c)?'（這是 ETF，App 沒有公司財報）':!CK?'（App 的資料還沒讀到，請自己查並附來源）':'（App 沒有這檔的數字，請自己查並附來源）');else{for(const g of D.G)L.push(`${g.g}：${g.L.map(r=>`${r.t} ${r.v}${r.n.length?`（${r.n.join('；')}）`:''}`).join('｜')}`);if(D.top.length)L.push(`同族群「${D.peer}」${D.cnt} 檔，成交值最大的：${D.top.map(o=>`${o.c} ${nameOf(o.c)}（${[o.pe==null?'':'本益比 '+f1(o.pe),D.fin?'股價淨值比 '+f2(o.pb):'',o.gm==null||D.fin?'':'毛利率 '+f1(o.gm)+'%',o.rev==null||D.fin?'':'近 3 月營收年增 '+pc(o.rev)].filter(Boolean).join('、')||'沒有資料'}）`).join('；')}`);if(D.W.length)L.push(`App 看到要留意的：${D.W.join('；')}`);L.push(...coMvTxt(c))}
+ if(!D)L.push(coEtf(c)?'（這是 ETF，App 沒有公司財報）':!CK?'（App 的資料還沒讀到，請自己查並附來源）':'（App 沒有這檔的數字，請自己查並附來源）');else{for(const g of D.G)L.push(`${g.g}：${g.L.map(r=>`${r.t} ${r.v}${r.n.length?`（${r.n.join('；')}）`:''}`).join('｜')}`);if(D.top.length)L.push(`同族群「${D.peer}」${D.cnt} 檔，成交值最大的：${D.top.map(o=>`${o.c} ${nameOf(o.c)}（${[o.pe==null?'':'本益比 '+f1(o.pe),D.fin?'股價淨值比 '+f2(o.pb):'',o.gm==null||D.fin?'':'毛利率 '+f1(o.gm)+'%',o.rev==null||D.fin?'':'近 3 月營收年增 '+pc(o.rev)].filter(Boolean).join('、')||'沒有資料'}）`).join('；')}`);if(D.W.length)L.push(`App 看到要留意的：${D.W.join('；')}`);{const E=coPE(c);if(E)L.push(`情境表用的本益比：${[['低',E.lo],['中',E.mid],['高',E.hi]].filter(x=>x[1]).map(([k,a])=>`${k} ${f1(a[0])} 倍（${a[1]}）`).join('、')}`)}L.push(...coMvTxt(c))}
  const o=(S.outlook||{})[c]||{},ep=(o.eps||[]).filter(e=>e.d&&dDays(e.d,TODAY)<=200).sort((a,b)=>a.d<b.d?1:-1);if(ep.length)L.push('之前記下的法人 EPS 預估：'+ep.map(e=>`${e.y} 年 ${e.v}（${e.src||'未註明'}，${e.d}）`).join('；'));
  {const nx=typeof aaNext=='function'?aaNext(c):[];if(nx.length)L.push(`App 已經知道的日期：${nx.join('；')}`)}
  const hp=holdings(S).some(h=>h.ac=='p'&&h.q>0&&cU(h.n)==c);if(M)L.push(`我的部位：${M.own>0?`已持有，占主動 ${M.own.toFixed(1)}%`:hp?'被動帳戶已持有，主動帳戶沒有':'還沒持有'}${M.g?`；「${M.g}」占主動 ${M.gp.toFixed(1)}%`:''}${M.same.length?`（${M.same.map(x=>x+' '+nameOf(x)).join('、')}）`:''}`);return L.join('\n')}
 // 問題（2026-12-30 改版，依據寫在專案文件〈提示詞庫〉）。改版的原因：原本 10 題只看公司，沒有一題在看「現在是不是動手的時機」。
 //  1 增資、質押：和之後報酬偏低、崩跌風險有關，證據強　2 營收和預估修正：市場反應慢，證據中到強；現金撐不住的獲利較難持續，證據中
 //  3 跌因：有消息的大漲大跌之後會延續；沒有消息的，研究結論不一致，所以「找不到原因」不能當成錯殺
-//  5 法人目標價在股價大跌時常常不跟著改，直接用「法人 EPS × 法人本益比」每一格都會說便宜，所以先反推市場現在相信的 EPS，保守情境用已公布的獲利
+//  5 法人目標價在股價大跌時常常不跟著改，直接用「法人 EPS × 法人本益比」每一格都會說便宜，所以先反推市場現在相信的 EPS，保守情境用已公布的獲利，本益比由 App 給（coPE）
 //  7 要求想相反的一面，比叫人客觀有效　4、6、8、9 是合理的研究步驟，沒有能預測報酬的證據
-const CO_TAG=['資料不足','先跳過','等價位','等訊號','條件到了'];
+const CO_TAG=['先跳過','資料不足','等價位','等訊號','條件到了'];
+const coFY=()=>+TODAY.slice(0,4)+(+TODAY.slice(5,7)>=7?1:0);   // 估值看哪一年的 EPS：7 月起看明年，6 月以前看今年（法人預估才夠多）
 const coQs=()=>['排雷（近 1 年）：現金增資、可轉債／ECB、GDR、減資、大股東高比例質押、會計師保留意見、重大訴訟或資安事件。有就寫日期、價格（轉換價、發行價）和稀釋率；查過沒有的寫「沒查到」。',
- '生意和獲利：靠什麼賺錢（一行，寫占營收多少）；最新營收和財報比市場預期高還是低；法人對明年 EPS 的預估，近 3 個月上修還是下修（機構、日期、前後數字）；營業現金流跟不跟得上淨利，最近一季有沒有一次性因素（併購、存貨跌價、匯兌、業外）。',
+ `生意和獲利：靠什麼賺錢（一行，寫占營收多少）；最新營收和財報比市場預期高還是低；法人對 ${coFY()} 年 EPS 的預估，近 3 個月上修還是下修（機構、日期、前後數字）；營業現金流跟不跟得上淨利，最近一季有沒有一次性因素（併購、存貨跌價、匯兌、業外）。`,
  `近期為什麼漲跌（最重要）：
    - 先看「漲跌拆開看」的表：主要是大盤、同族群，還是這家公司自己的問題。高點以來和近 20 日分開寫。
-   - 表下面列的那幾天，逐日找前後 2 個交易日內的公告或報導，標明是基本面、募資或籌碼事件、大盤、族群輪動。只寫「跌停」「漲停」沒有寫原因的報導不算。
+   - 表下面列的日子，逐日找前後 2 個交易日內的公告或報導，標明是基本面、募資或籌碼事件、大盤、族群輪動。只寫「跌停」「漲停」沒有寫原因的報導不算。
    - 找不到就寫「找不到原因」。找不到原因不代表是錯殺，也不代表跌完了。`,
  '籌碼：外資、投信、融資、大戶的變化，有沒有查得到的事件可以解釋（指數調整生效日、可轉債或 GDR 的定價與轉換、處置、申報轉讓）。沒有公告或報導就寫「看不出來」，不要用「作帳」「換股」猜。',
- `估值，兩張表（金融業把 EPS、本益比換成每股淨值、股價淨值比）：
-   - 同業：挑 3 家生意最像的（上面有的直接用，國外同業自己查），列近 4 季本益比、用明年預估 EPS 算的本益比、毛利率。虧損或景氣循環的公司，說明為什麼本益比不能用。
-   - 情境：保守＝「近 4 季已公布的 EPS（等於明年不成長）」和法人最低，取比較低的；基準＝法人中位數；樂觀＝法人最高。法人數字要有日期；只有 1 家就寫「只有 1 家」、樂觀不填，一家都沒有就不做這張表，不要自己編。本益比用低、中、高三個，每個都寫從哪來（同業、自己過去、法人用的），不能自己挑。
-   - 表前先寫反推：現價是基準 EPS 的幾倍；用同業的本益比倒推，市場現在相信的明年 EPS 是多少，和法人差幾成，為什麼差。
-   - 表後寫一句：從現價跌到保守情境最低的那格是跌幾成，有沒有超過我能接受的 ${coPref().dd}%。這是把假設攤開來算，不是目標價。`,
+ `估值（EPS 一律看 ${coFY()} 年；金融業改用每股淨值和股價淨值比，倍數用同業的）：
+   - 同業表：挑 3 家生意最像的（上面有的直接用，國外同業自己查），列近 4 季本益比、用 ${coFY()} 年預估 EPS 算的本益比、毛利率。景氣循環的公司，說明為什麼本益比不能用。
+   - 反推：App 已經算出現價相當於每股賺多少。和法人對 ${coFY()} 年的預估差幾成，市場為什麼不信（或比法人更樂觀）。
+   - 情境表：保守＝「近 4 季已公布的 EPS（等於不成長）」和法人最低，取比較低的；基準＝法人中位數；樂觀＝法人最高。各乘上 App 給的低、中、高本益比，不要自己換倍數。法人數字要有日期；只有 1 家就寫「只有 1 家」、樂觀不填，一家都沒有就只做保守，不要自己編。近 4 季虧損的公司不做這張表，改寫什麼時候可能轉盈。
+   - 表後寫一句：從現價到「保守 × 中」那格是漲跌幾成，有沒有超過我能接受的 ${coPref().dd}%。這是把假設攤開來算，大約是一年後的價格，不是目標價，也不是今天的合理價。`,
  '和我手上的重疊：同一個客戶、同一批資本支出、同一個風險；多買這檔，我會更偏向哪裡。',
  '不買的理由：最強的 2 個，各附一個數字或事實。',
  `什麼時候買、什麼時候放棄：
+   - 買進理由 2～3 條：公司或產業有哪幾件事必須成立（不是價格）。每條寫看哪個數字、什麼時候公布、變成多少就代表錯了、該放棄。
    - 現在買和再等一下，各要付出什麼代價。
-   - 進場訊號 2 個：用「可以盯的價位」和 App 有的數字寫，以收盤價為準；寫清楚兩個要同時成立，還是一個就算。至少一個不是價格。
-   - 放棄條件 2 個：看哪個數字、什麼時候公布、變成多少代表原本的想法錯了。`,
+   - 進場訊號 2 個：用「可以盯的價位」和 App 有的數字寫，以收盤價為準；寫清楚兩個要同時成立，還是一個就算。至少一個不是價格。`,
  '日期：近 4 週內可能改變看法的事（App 已經列的不用再寫；沒有就寫「沒有查到」）；再列未來 3 個月已經公布日期的法說、除息、同業或客戶財報。'];
 function aaCoText(snap){const C=aaCodes(),ex=(AA.free||'').trim(),t=CK&&CK.mkt&&CK.mkt.taiex,c0=C[0]||'2330',D0='<YYYY-MM-DD>',F=coPref(),P=[`【投資帳本｜${AA_Q.co}】${TODAY}｜指標是 ${CK?CK.d:'—'} 的檢核資料｜快照 ${snap}`];
  const w=aaStaleW();if(w)P.push(w);const many=C.length>1;P.push(`我想判斷這${many?` ${C.length} `:''}家公司值不值得買，以及現在是不是動手的時機。App 給數字，你查資料和挑毛病，決定由我做。`);
@@ -184,20 +197,20 @@ function aaCoText(snap){const C=aaCodes(),ex=(AA.free||'').trim(),t=CK&&CK.mkt&&
  P.push(`【請查】${many?'（每一檔都要）':''}\n`+coQs().map((q,i)=>`${i+1}. ${q}`).join('\n')+(ex?`\n補充問題：${ex}`:''));
  P.push(`【規則】
 - App 的數字直接用，不用重查（寫「停在」「還沒公布」「對不上」的除外）；你查到的差很多再寫出來。
-- 你查的每個數字都附來源和日期。查不到就寫「查不到」，不要用記憶裡的數字。只有第 5 題的情境表可以計算，算式要寫出來。
+- 你查的每個數字都附來源和日期。查不到就寫「查不到」，不要用記憶裡的數字。可以自己算的只有第 1 題的稀釋率和第 5 題，算式要寫出來。
 - ${aaSrcRule()}
 - 媒體只寫「法人」「本土投顧」、沒有寫機構名稱的 EPS，可以放進情境表並標「未具名」，不要放進最後的 json。
 - 事實和你的推論分開，推論前面寫【推論】。
 - 不給單一目標價，不保證漲跌，不替我下買賣決定。`);
  P.push(`【回答方式】${many?'每檔 ':''}1,300 字以內（表格不算）
 1. 第一行：「代號 名稱：標籤」加一句理由。標籤照順序看，第一個符合的就用：
-   - 資料不足：第 1 題查不完，或查不到任何法人對明年 EPS 的預估。
    - 先跳過：排雷有重大問題，或近期下跌主要是基本面變差，而且法人正在下修。
-   - 等價位：現價高於基準情境，或跌到保守情境會超過我能接受的幅度。
+   - 資料不足：第 1 題查不完、近 4 季虧損（價位沒辦法判斷），或查不到任何法人對 ${coFY()} 年 EPS 的預估。
+   - 等價位：情境表「基準 × 中」低於現價，或「保守 × 中」比現價低超過 ${F.dd}%。
    - 等訊號：價位可以，但第 8 題的進場訊號還沒成立。
    - 條件到了：價位可以，進場訊號也成立。這不是叫我買，是可以開始寫計畫。
 2. 接著照題號 1–${coQs().length} 回答，精簡條列；只有第 5 題用表格。寫完第 7 題後回頭看第一行，不買的理由更強就改標籤。
 ${many?`3. 全部寫完後，加一張對照表：每檔一列，欄位是標籤、成長、獲利品質、估值、近期跌因、主要風險，每格一句話加一個數字。只寫差在哪裡，不說該選哪一檔。
 4`:'3'}. 最後一句：${many?'每檔':''}現在最該盯的 1 個指標或價位。`);
- const eg={format:'投資帳本 v1',ai:'<你的名稱>',q:'co',snap,watch:[{code:c0,tag:'<標籤>',why:'<一句話：為什麼值得追蹤>',wrongIf:'<什麼情況代表錯了>',risk:'<最大的風險>',entry:[{t:'<進場訊號>',chk:'<看哪個數字、到多少算成立>'}],pillars:[{t:'<可檢查的理由：公司或產業要成立的事，不是價格>',chk:'<看哪個數字、何時、變成多少代表錯了>'}],peers:['<同業代號>'],source:'<主要來源>'}],outlook:[{code:c0,eps:[{year:'<年度>',eps:'<數字>',src:'<機構（引用的媒體）>',date:D0}]}],events:[{date:D0,code:c0,type:'<法說／財報／除息／營收／事件>',note:'<一句重點>'}]};
- P.push(`【匯回 App】最後放一個 \`\`\`json 區塊，照這個格式；< > 換成真實內容，數字不加引號，查不到的整個拿掉，不要加別的欄位。watch 每檔都要放（一檔一筆），tag 照抄第一行的標籤，進場訊號放 entry、不要混進 pillars；EPS 沒有機構名稱和日期的不要放：\n${JSON.stringify(eg)}`);return P.join('\n\n')}
+ const eg={format:'投資帳本 v1',ai:'<你的名稱>',q:'co',snap,watch:[{code:c0,tag:'<標籤>',why:'<一句話：為什麼值得追蹤>',wrongIf:'<買進理由裡最重要的一條，變成多少就代表錯了>',risk:'<最大的風險>',entry:[{t:'<進場訊號>',chk:'<看哪個數字、到多少算成立>'}],pillars:[{t:'<第 8 題的買進理由，不是價格>',chk:'<看哪個數字、何時、變成多少代表錯了>'}],peers:['<同業代號>'],source:'<主要來源>'}],outlook:[{code:c0,eps:[{year:'<年度>',eps:'<數字>',src:'<機構（引用的媒體）>',date:D0}]}],events:[{date:D0,code:c0,type:'<法說／財報／除息／營收／事件>',note:'<一句重點>'}]};
+ P.push(`【匯回 App】最後放一個 \`\`\`json 區塊，照這個格式；< > 換成真實內容，數字不加引號，查不到的整個拿掉，不要加別的欄位。watch 每檔都要放（一檔一筆），tag 照抄第一行的標籤，買進理由放 pillars、進場訊號放 entry，不要混在一起；EPS 沒有機構名稱和日期的不要放：\n${JSON.stringify(eg)}`);return P.join('\n\n')}
