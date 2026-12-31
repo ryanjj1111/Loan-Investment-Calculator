@@ -1,4 +1,4 @@
-// 「當下為什麼這樣做」的紀錄（2026-12-25）：明日動作長期保留、有疑慮和沒寫原因的買賣問一句、美股買賣的理由
+// 「當下為什麼這樣做」的紀錄（2026-12-25）：明日動作長期保留、有疑慮和沒寫原因的買賣問一句、美股買賣的理由；兩條停損的寫法、計畫對帳
 //   node tools/test/why-test.mjs　（代號用 2330、2454、0050 和虛構的 AAA；數字都是虛構的）
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),D=path.join(ROOT,'tools/test/ai');
@@ -63,4 +63,23 @@ T((run('__H').match(/為什麼買（一句話，選填）/g)||[]).length===3&&ru
 await run('qtSave()');T(ctx.__ASK.length===0&&run('S.trades[S.trades.length-1].note')==='台股理由'&&JSON.stringify(J('S.us.tx.slice(0,2).map(x=>x.why||"")').sort())==='["","美股理由"]','多筆存檔：理由各自存進去，不會問');
 run(`qtFromAi([{code:__I,side:'buy',qty:1,price:10,date:'2026-11-11',note:'AI 帶來的理由'}])`);T(run('QT.rows[0].note')==='AI 帶來的理由','AI 匯入的美股交易：備註帶進理由');
 run(`__SV=0;save=()=>{__SV++};usTxWhy(S.us.tx[0].id,'打字中',1)`);T(run('__SV')===0&&run('S.us.tx[0].why')==='打字中','打字時先記在記憶體');run(`usTxWhy(S.us.tx[0].id,'打完')`);T(run('__SV')===1,'打完存檔');
+// ---- 6) 策略停損和論點填的停損價是兩條（2026-12-31）：提醒寫清楚是哪一條；停損寫過「不照做」，計畫對帳算「有寫決定」
+//   畫面真的產生一次：均價 100 → 策略停損 80（−20%），論點填 70
+run(`__OLD=[S.trades,S.theses,S.px,S.pxd,S.tmrLog,S.strategies];CK=null;if(typeof ic=='undefined')globalThis.ic=()=>''`);
+const scr=(px,stop,o={})=>run(`(()=>{S.strategies=[{id:'S01',name:'測試',ver:1,entry:'',screen:'',exit:'1. 停利：收盤突破 999：先賣一半\\n2. 停損：跌破均價 −20%'}];
+ S.trades=[{id:'q1',dt:'2026-10-01',ac:'a',k:'buy',n:'2330',q:'100',px:'100',fee:'0',thesisId:'TZ'}];S.theses=[Object.assign(stNewThesis(S,{code:'2330',sid:'S01',status:'hold',stop:${JSON.stringify(stop)}}),{id:'TZ',exLog:${JSON.stringify(o.log||[])},exAck:${JSON.stringify(o.ack||{})}})];
+ S.px={2330:${px}};S.pxd={2330:TODAY};S.tmrLog=${JSON.stringify(o.tmr||[])};CK={d:TODAY,dC:TODAY,dM:TODAY,rM:'2026-10',f:['c'],s:{2330:[${px}]},mkt:{}};for(const k in CKM)delete CKM[k];return asTmrHtml()})()`).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+{const h=scr(82,70);T(/S01 停損：跌破均價 −20% 8\d(\.\d+)?（你填的停損價是 70）/.test(h)&&!/開盤要下的單/.test(h),'接近策略停損：寫出策略編號，附上填的停損價');}
+{const h=scr(82,'');T(/跌破均價 −20% 8\d/.test(h)&&!/你填的停損價/.test(h),'沒有填停損價：照舊只寫規則');}
+{const a=run(`(()=>{const p=stPerf(S,S.theses[0]);return +(p.cost/p.q*0.8).toFixed(2)})()`),h=scr(82,a);T(/（＝論點停損價）/.test(h)&&!/你填的停損價/.test(h),'兩條同價：合成一條，不重複寫');}
+{const h=scr(82,81);T(/論點停損價 81/.test(h)&&/S01 停損：跌破均價 −20% 8\d(\.\d+)?（你填的停損價是 81）/.test(h),'兩條都接近：分成兩行，各寫各的');}
+{const h=scr(75,70);T(/開盤要下的單/.test(h)&&/S01 停損成立/.test(h)&&/你填的停損價是 70/.test(h),'策略停損已跌破、填的還沒：單子上也寫清楚');}
+{const h=scr(69,70);T(/跌破停損 70/.test(h)&&!/你填的停損價/.test(h),'跌破填的停損價：照舊');}
+{const it=[{c:'2330',s:'賣',q:100,th:'TZ',k:'stop',b:0,st:85}],tmr=[{d:'2026-11-10',it}],log=[{d:'2026-11-11',key:'stop',lb:'跌破停損',k:'skip',n:'改看 70',pd:'2026-11-10'}];
+ const a=scr(90,70,{tmr,log,ack:{stop:log[0]}}),b=scr(90,70,{tmr}),c=scr(90,70,{tmr,log:[{...log[0],pd:'2026-11-07',d:'2026-11-08'}]});
+ T(/有寫決定 1/.test(a)&&!/沒做/.test(a)&&!/列在最上面/.test(a)&&!/該賣沒賣|還沒確認/.test(a),'停損寫過不照做：對帳顯示「有寫決定 1」，不說列在最上面');
+ T(/沒做 1（列在最上面）/.test(b)&&/該賣沒賣|還沒確認/.test(b),'沒寫原因：照舊列在最上面');
+ T(/沒做 1（列在最上面）/.test(c),'更早那次的不照做，不算這次的決定');
+ const d=run(`(()=>{S.trades.push({id:'q2',dt:TODAY,ac:'a',k:'sell',n:'2330',q:'10',px:'90',fee:'0',thesisId:'TZ'});S.tmrLog=[{d:'2026-11-09',it:${JSON.stringify(it)}}];return asTmrHtml()})()`);T(/沒做 1/.test(d)&&!/列在最上面/.test(d),'晚幾天才賣：當天算沒做，但最上面沒有東西就不寫');}
+run(`[S.trades,S.theses,S.px,S.pxd,S.tmrLog,S.strategies]=__OLD;CK=null`);
 console.log(bad?`✗ ${bad} 項沒過`:'全部通過');process.exit(bad?1:0);
