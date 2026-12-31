@@ -486,9 +486,11 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
 const TMR_N=30;
 function asTmrLog(R){if(!R.D.final)return;const d=R.D.d;S.tmrLog=S.tmrLog||[];if(S.tmrLog.some(x=>x.d==d))return;
  S.tmrLog.unshift({d,it:R.orders.map(o=>{const T=o.th?stThesis(S,o.th):null,st=T?num(T.stop):null;return{c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0,...(st!=null&&!o.buy?{st}:{})}})});try{save()}catch(e){}}
+// 這份計畫（資料日 d）之後，這條規則有沒有寫過決定：對帳和「該賣沒賣」共用（停損看決定的計畫日 pd）
+const asTmrDec=(T,k,d,ks)=>(T.exLog||[]).some(z=>z.key==k&&ks.includes(z.k)&&(z.pd||z.d)>=d);
 function asTmrCheck(){const L=(S.tmrLog||[]).filter(x=>x.d<asExpTd()&&x.it.length).slice(0,1)[0];if(!L)return null;const nx=asNextTd(L.d);let done=0,dec=0,miss=[];
  for(const o of L.it){const tr=(S.trades||[]).some(x=>cU(x.n)==o.c&&x.dt>L.d&&x.dt<=nx&&(o.s=='賣'?x.k=='sell':x.k=='buy'));const T=o.th?stThesis(S,o.th):null,ak=T&&o.k&&o.k!='stop'?(T.exAck||{})[o.k]:null;
-  if(tr)done++;else if(ak&&(ak.k=='skip'||ak.k=='na'))dec++;else if(!o.b)miss.push(o)}
+  if(tr)done++;else if((ak&&(ak.k=='skip'||ak.k=='na'))||(T&&!o.b&&asTmrDec(T,o.k||'stop',L.d,['skip','na'])))dec++;else if(!o.b)miss.push(o)}
  const sells=L.it.filter(o=>!o.b).length;return{d:L.d,nx,n:L.it.length,sells,done,dec,miss}}
 // 該賣沒賣、也沒寫原因（2026-11-23）：看最近 30 份計畫，一直列到處理為止。
 // 處理＝之後有賣出這檔、論點已出場，或這條規則之後寫了決定（不照做／不適用；停損看決定的計畫日 pd）
@@ -496,7 +498,7 @@ function asTmrMiss(){const ex=asExpTd(),out={};
  for(const L of(S.tmrLog||[]).slice(0,TMR_N).filter(x=>x.d<ex&&x.it.length)){const nx=asNextTd(L.d);if(nx>TODAY)continue;
   for(const o of L.it){if(o.b||o.s!='賣')continue;const T=o.th?stThesis(S,o.th):null;if(!T||T.status=='exit')continue;
    if((S.trades||[]).some(x=>cU(x.n)==o.c&&x.k=='sell'&&x.dt>L.d))continue;const k=o.k||'stop';
-   if((T.exLog||[]).some(z=>z.key==k&&(z.k=='skip'||z.k=='na'||z.k=='sell')&&((z.pd||z.d)>=L.d)))continue;
+   if(asTmrDec(T,k,L.d,['skip','na','sell']))continue;
    if(k!='stop'){const ak=(T.exAck||{})[k];if(ak&&(typeof ak=='string'||ak.k=='skip'||ak.k=='na'))continue}
    const id=T.id+'|'+k,m=out[id]||(out[id]={T,c:o.c,k,first:L.d,last:L.d,n:0,occ:[]});m.n++;m.occ.push({d:L.d,o});if(L.d<m.first)m.first=L.d;if(L.d>m.last)m.last=L.d}}
  // 計畫之後停損改過（2026-12-22）：每一次沒賣的那天，收盤都沒跌破現在的停損價（或現在的停損價比當時低）→ 顯示改了什麼、可以一鍵確認
@@ -515,6 +517,9 @@ const asAlBtns=a=>{const m=asAlRow(a).match(/<button[\s\S]*<\/button>/);return m
 function asStaleHtml(){const D=asDataStat(),ex=D.ex,ds=[D.it[0].d,D.d].filter(Boolean).sort(),old=ds[0]||'';if(!old)return'';
  const due=ex<TODAY||asHour()>=19;if(!(old<ex&&due))return'';
  return`<div class=stale>⚠️ 自動資料停在 <b>${asD(old)}</b>（應該要有 ${asD(ex)}）：均線、本益比、法人、觸發價和問 AI 的數字都是舊的。通常是 GitHub 排程延誤，「資料補跑」會自動補上；急用可以先手動填現價。</div>`}
+// 策略規則的停損（例如均價 −20%）和論點填的停損價是兩條，分開提醒（2026-12-31）：策略那條寫出策略編號，並附上填的停損價。
+// 只改顯示，什麼時候提醒不變；不是停損類的規則、沒有填停損價、或就是填的那一條，回傳 null
+function asStopTwo(T,key){const v=num(T&&T.stop);if(v==null||!key||key=='stop')return null;const x=(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==key);return x&&/停損/.test(x.lb)?{sid:T.sid,t:`你填的停損價是 ${f2(v)}`}:null}
 // 明天要做的事（2026-11-23 改版）：要動作和下單合成「開盤要下的單」，一筆一張卡；沒照做的提醒放最上面；要注意、還能買多少收成一行
 function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),miss=asTmrMiss(),money=v=>v==null?'':`約 ${W2(v)} 萬`,nm=c=>`${esc(c)} ${esc(nameOf(c))}`;
  const allOk=D.it.every(x=>x.ok)&&D.final&&!D.late;
@@ -526,8 +531,9 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const ms=miss.length?`<div class=tmmiss>${miss.map(m=>`<div class=tmmr><div>${ic('triangle-exclamation-point')}<b>${nm(m.c)}</b> ${asSid(m.T)}：${m.ls?`${asD(m.first)}${m.n>1?` 起 ${m.n} 次`:''}收盤${m.ls.pc!=null?' '+m.ls.pc+' ':''}跌破當時的停損${m.ls.from!=null?' '+m.ls.from:''}，沒有賣；之後停損改成 <b>${m.ls.to}</b>${m.ls.at?`（${asD(m.ls.at)}）`:''}，還沒確認`:`${asD(m.first)} 起該賣沒賣，也沒寫原因${m.n>1?`（${m.n} 次）`:''}`}</div><div class=bt>${m.ls?`<button class=pri onclick="asMissAck('${m.T.id}','${m.first}')">確認（記成不照做：放寬停損）</button>`:dec(m.T,m.k)}<button onclick="exDecide('${m.T.id}','${m.k}','skip')">${m.ls?'自己寫原因':'補寫原因'}</button></div></div>`).join('')}</div>`:'';
  // ② 開盤要下的單：賣（照規則）、要自己判斷、買
  const sells=R.act.filter(x=>!x.dec&&x.q>0&&x.fr>0),judge=R.act.filter(x=>!x.dec&&!(x.q>0&&x.fr>0)),done=R.act.filter(x=>x.dec),buys=R.cand.filter(x=>x.q>0);
+ const two=x=>asStopTwo(x.T,x.key);
  const sCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-s">賣</span>${nm(x.c)} ${asSid(x.T)}${x.prov?' <span class=wn>暫定</span>':''}</span><span>${x.q.toLocaleString()} 股</span></div>
-  <div class=r2><span>${esc(x.lb)}${x.fr<1?` → ${esc(x.act)}`:''}${x.px!=null?`・參考價 ${f2(x.px)}`:''}</span><span>${money(x.amt)}</span></div>${x.why?`<div class=r3>${esc(x.why)}</div>`:''}${typeof exSysHtml=='function'?exSysHtml(x.T):''}
+  <div class=r2><span>${two(x)?esc(two(x).sid)+' ':''}${esc(x.lb)}${x.fr<1?` → ${esc(x.act)}`:''}${x.px!=null?`・參考價 ${f2(x.px)}`:''}</span><span>${money(x.amt)}</span></div>${x.why?`<div class=r3>${esc(x.why)}</div>`:''}${two(x)?`<div class=r3>${esc(two(x).t)}</div>`:''}${typeof exSysHtml=='function'?exSysHtml(x.T):''}
   <div class=bt>${dec(x.T,x.key)}<button onclick="exDecide('${x.T.id}','${x.key}','skip')">不照做…</button>${see(x.c)}</div></div>`;
  const jCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-j">要自己判斷</span>${nm(x.c)} ${asSid(x.T)}${x.prov?' <span class=wn>暫定</span>':''}</span></div>
   <div class=r2><span>${esc(x.lb)} → ${esc(x.act)}</span></div>${x.why?`<div class=r3>${esc(x.why)}</div>`:''}${typeof exSysHtml=='function'?exSysHtml(x.T):''}
@@ -542,12 +548,13 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const ord=nO||done.length?`<div class=tmsh id=tmO>開盤要下的單 <span>${nO}</span>${sells.length&&sumS?`<em>合計賣出 ${money(sumS)}</em>`:''}</div>${sells.map(sCard).join('')}${judge.map(jCard).join('')}${rolls.map(rCard).join('')}${buys.map(bCard).join('')}
   ${done.map(x=>`<div class=tmdone>${ic('circle-pause')}今天已決定不照做：<b>${nm(x.c)}</b> ${esc(x.lb)}（${esc(x.dec.n)}） <button class=lk onclick="exUndo('${x.T.id}','stop')">撤銷</button></div>`).join('')}`:'';
  // ③ 接近觸發：全部列出，按距離排序
+ const nl=x=>{const z=/論點停損價/.test(x.o.what)?null:asStopTwo(x.T,x.o.key),w=`${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}`;return z?`${esc(z.sid)} 停損：${w}（${esc(z.t)}）`:w};
  const nr=R.near.length?`<div class=tmsh id=tmN>接近觸發 <span>${R.near.length}</span><em>${asTdNext(D.d).t}收盤碰到就成立</em></div>${R.near.map(x=>`<div class=tmn><b>${nm(x.c)} ${asSid(x.T)}</b><span class=tg>距 ${x.o.gap>=0?'+':''}${x.o.gap.toFixed(1)}%</span>
-  <span class=h>${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span>${x.o.key?`<div class=bt>${dec(x.T,x.o.key,'盤中已賣：記賣出')}</div>`:''}</div>`).join('')}`:'';
+  <span class=h>${nl(x)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span>${x.o.key?`<div class=bt>${dec(x.T,x.o.key,'盤中已賣：記賣出')}</div>`:''}</div>`).join('')}`:'';
  // ④ 要注意、還能買多少：收起來，只顯示一行摘要
  const wt=R.watch.length?`<details class=tmx id=tmW><summary><b>要注意</b> <span class=h>${R.watch.length}｜${esc(String(R.watch[0].t).slice(0,22))}${String(R.watch[0].t).length>22||R.watch.length>1?'…':''}</span></summary>${R.watch.map(x=>`<div class=tmr>${x.d?asD(x.d)+' ':''}${esc(x.t)}${x.a?asAlBtns(x.a):''}</div>`).join('')}</details>`:'';
  const cap=(R.FT&&R.FT.line?`<div class=tmcap>${esc(R.FT.line)}</div>`:'')+(!(S.theses||[]).some(T=>T.status!='exit')?'':`<div class=tmcap>還能買：壓力虧損剩 ${R.room!=null?`<b>${W2(R.room)} 萬</b>`:'—（先在結算填現金）'}${buys.length?`｜可以買 ${buys.length} 檔（上面「買」）`:'｜沒有可以買的論點'}</div>`);
- const ck=cm?`<div class=tmplan>${ic('clipboard-list')}${asD(cm.d)} 的計畫（${asD(cm.nx)} 執行）：${cm.n} 項，照做 ${cm.done}${cm.dec?`、有寫決定 ${cm.dec}`:''}${cm.miss.length?`、沒做 ${cm.miss.length}（列在最上面）`:''}</div>`:'';
+ const ck=cm?`<div class=tmplan>${ic('clipboard-list')}${asD(cm.d)} 的計畫（${asD(cm.nx)} 執行）：${cm.n} 項，照做 ${cm.done}${cm.dec?`、有寫決定 ${cm.dec}`:''}${cm.miss.length?`、沒做 ${cm.miss.length}${cm.miss.some(o=>miss.some(m=>m.T.id==o.th&&m.k==(o.k||'stop')))?'（列在最上面）':''}`:''}</div>`:'';
  const chip=(n,t,cl,id)=>n?`<button class="tmchip ${cl}" onclick="const e=document.getElementById('${id}');if(e){if(e.tagName=='DETAILS')e.open=true;e.scrollIntoView({behavior:'smooth',block:'center'})}">${t} ${n}</button>`:'';
  const none=!nO&&!R.near.length&&!R.watch.length&&!miss.length;
  const chips=none?'':`<div class=tmchips>${chip(nO,'下單','tc-o','tmO')}${chip(R.near.length,'接近','tc-n','tmN')}${chip(R.watch.length,'注意','tc-w','tmW')}</div>`;
