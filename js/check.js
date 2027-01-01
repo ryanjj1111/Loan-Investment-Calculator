@@ -438,8 +438,9 @@ function exPeerRet(c,d){if(!d||typeof PXH=='undefined'||typeof grpPeers!='functi
 const EX_SUSP=x=>!/理由失效|停損/.test(x.lb||'')&&/跌破(?:月線|季線|半年線)|回落/.test(x.cond||'');
 const exSysOff=(x,SY)=>!!SY&&(/停損/.test(x.lb||'')||EX_SUSP(x));
 function exSysStop(T){if(!T||T.status!='hold'||typeof stVerSnap!='function')return null;const V=stVerSnap(S,T),pct=V?num(V.sysStop):null;if(!pct||pct<=0)return null;
- const X=exCtx(T);if(X.avg==null)return null;const Y=exSys(T);if(!Y||Y.sys!==true)return null;return{pct,avg:X.avgS,px:+(X.avgS*(1-pct/100)).toFixed(2),Y}}
-const exSysTxt=SY=>`系統性下跌：停損改用 −${SY.pct}%（均價 ${f2(SY.avg)} 元 → ${f2(SY.px)} 元）；跌破停損價、跌破均線、從高點回落的出場先暫停`;
+ const X=exCtx(T);if(X.avg==null)return null;const Y=exSys(T);if(!Y||Y.sys!==true)return null;const d=T.df&&num(T.stop)!=null?num(T.stop):null;   // 不照做期間看最後防線（2027-01-01），其他出場一樣先暫停
+ return{pct,avg:X.avgS,px:d??+(X.avgS*(1-pct/100)).toFixed(2),Y,...(d!=null?{df:1}:{})}}
+const exSysTxt=SY=>SY.df?`系統性下跌：不照做中，看最後防線 ${f2(SY.px)}；跌破均線、從高點回落的出場先暫停`:`系統性下跌：停損改用 −${SY.pct}%（均價 ${f2(SY.avg)} 元 → ${f2(SY.px)} 元）；跌破停損價、跌破均線、從高點回落的出場先暫停`;
 function exSysHtml(T,cls){const X=exSys(T);if(!X)return'';return`<div class=${cls||'r3'}>🧭 客觀檢查：${esc(X.txt)} → <b>${esc(X.res)}</b>${typeof tipI=='function'?tipI(EX_SYS_TIP,'客觀檢查'):''}</div>`}
 // 出場訊號的決定（2026-11-10 起三選一）：exAck[key]＝{d,k,n}
 //   sell＝照規則賣出（記賣出時自動寫入）；na＝這條不適用（一直有效，不算進照規則比例）；skip＝不照做＋原因
@@ -463,6 +464,7 @@ const EX_STOP={key:'stop',lb:'跌破停損',act:'全部賣出',frac:1};
 window.exDecide=(id,key,k,how)=>{const T=stThesis(S,id);if(!T)return;
  // 不照做、續抱（2027-01-01）：規則還成立時要填原因、最後防線價、期限（stopline.js）；已經不成立的只問原因
  if(k=='skip'&&typeof dfOpen=='function'&&dfOpen(id,key,how))return;
+ if(k=='na'&&T.df&&T.df.keys.includes(key)){toast('不照做中的規則不能改成不適用：到期後延長（要有新理由）或照規則賣',0);return}
  const x=key=='stop'?EX_STOP:(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==key)||{lb:'',act:'',frac:1};
  if(k=='sell'){const c=cU(T.code),h=holdings(S).filter(o=>o.ac=='a'&&cU(o.n)==c).reduce((a,o)=>a+(+o.q||0),0),fr=x.frac;
   if(typeof asTradeOpen!='function')return;asTradeOpen({k:'sell',c,ac:'a'});Object.assign(AT,{q:h&&fr!==0?String(fr==null||fr>=1?h:Math.round(h*fr)):'',rs:EX_RS(x.lb),note:`照規則：${x.lb||'出場條件'}${x.act?' → '+x.act:''}`,sig:id+'|'+key});if(typeof asTh=='function'){asOvOpen(asTradeHtml());asTh();asPrev()}return}
@@ -470,7 +472,8 @@ window.exDecide=(id,key,k,how)=>{const T=stThesis(S,id);if(!T)return;
  else if(k=='na'){n=prompt('為什麼這條不適用？（例如「股價在上升段，這條是谷底建倉才用的停損」）','');if(n==null)return;n=n.trim()}
  exMark(T,key,k,n);save();upd();if(typeof asCalc=='function')asCalc();exReStock()};
 const exReStock=()=>{try{if(typeof asCur!='undefined'&&asCur&&!AT&&$('asOv')&&$('asOv').style.display=='flex'){const b=$('asOvB'),h=b.scrollTop;asStock(asCur.c,asCur.ac);$('asOvB').scrollTop=h}}catch(e){}};
-window.exUndo=(id,key)=>{const T=stThesis(S,id);if(!T||!T.exAck)return;delete T.exAck[key];T.exLog=(T.exLog||[]);for(let i=T.exLog.length-1;i>=0;i--)if(T.exLog[i].key==key){const L=T.exLog.splice(i,1)[0];if(typeof dfUndo=='function')dfUndo(T,L);break}save();upd();if(typeof asCalc=='function')asCalc();exReStock()};
+window.exUndo=(id,key)=>{const T=stThesis(S,id);if(!T||!T.exAck)return;const du=typeof dfUndo=='function'?dfUndo(T,key):null;if(du){toast(du,0);return}
+ if(du===null){delete T.exAck[key];T.exLog=(T.exLog||[]);for(let i=T.exLog.length-1;i>=0;i--)if(T.exLog[i].key==key){T.exLog.splice(i,1);break}}save();upd();if(typeof asCalc=='function')asCalc();exReStock()};
 window.exAck=(id,key)=>exDecide(id,key,'skip');
 // 照規則賣出（sell）之後：剩下的部位只看其他出場條件，這條不再提醒（2026-12-10 使用者決定）；
 // 不會因為收盤條件不成立就解除（盤中先賣、收盤還沒到觸發價也算數），之後這個論點又買進（部位重建）才重新判斷
@@ -481,7 +484,7 @@ const exSold=(T,key)=>{const a=exAckOf(T,key);return!!(a&&a.k=='sell'&&exTrOk(a)
 // 不照做之後多成立一段（2026-12-14）：「A、B 或 C」的規則（例如理由失效）不照做時記下當時成立的段落（exAck.hits）；
 //   之後多一段成立就解除不照做、重新提醒，T.exNew[key] 寫出新成立的段落和上次的決定（理由留在 exLog）。
 //   舊的不照做沒有記段落：現在成立 2 段以上就重新提醒一次（不知道當時是哪一段）；只有 1 段就當成那一段
-function exRearm(T){if(!T.exAck||!CK)return 0;let ch=0;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(!a||a.k=='na')continue;
+function exRearm(T){if(!T.exAck||!CK)return 0;let ch=0;for(const x of exEval(T)){const a=exAckOf(T,x.key);if(!a||a.k=='na')continue;if(T.df&&T.df.keys.includes(x.key)&&typeof dfAuto=='function'&&!dfAuto(T))continue;   // 不照做中的，只用收盤價判斷結束（自己填的盤中價不算）
  if(a.k=='sell'?(exRebuy(T,a.d)||!exTrOk(a)):x.r&&x.r.v===false){delete T.exAck[x.key];if(T.exNew)delete T.exNew[x.key];ch++;continue}
  if(a.k=='sell'||!(x.r&&x.r.v===true)||!x.hits||!x.hits.length||x.key=='stop')continue;
  const cur=x.hits.map(h=>h.p),old=Array.isArray(a.hits)?a.hits:null;
@@ -498,14 +501,14 @@ function ckExitHtml(T,st){if(!st||T.status!='hold')return'';const L=exRules(st);
  const E=exEval(T),X=exCtx(T),SY=exSysStop(T);
  const p=stPerf(S,T),rm=typeof stRmul=='function'?stRmul(T,p.ret):null;
  return`<div class="asck ckc"><b>🚪 出場條件</b> <span class=h>策略均價 ${X.avg!=null?f2(X.avg):'—'}${X.avg!=null&&X.avgS>X.avg?`（停損用加碼前的 ${f2(X.avgS)}）`:''}${X.peak!=null?`｜持有期間最高 ${f2(X.peak)}`:''}${num(T.risk0)?`｜進場停損 ${f2(num(T.stop0))}（每股風險 ${f1(num(T.risk0))}%${T.rec0=='補記'?'，補記':''}）${rm!=null?`，目前 ${rm>=0?'+':''}${rm.toFixed(2)}R`:''}`:''}</span>${tipI('🔴 成立（照規則處理）\n✓ 沒有成立\n⏸ 起算前就已知、等新資料；或系統性下跌期間暫停\n⏳ 資料不足\n❔ 要自己判斷','圖示')}${SY||E.some(x=>x.r&&x.r.v===true)||(typeof stStopBroken=='function'&&stStopBroken(num(T.stop),num((S.px||{})[cU(T.code)])))?exSysHtml(T,'h'):''}${SY?`<div class=wn>🧭 ${esc(exSysTxt(SY))}</div>`:''}${E.map(x=>{const r=x.r,off=exSysOff(x,SY),ic=(exAckOf(T,x.key)||{}).k=='na'?'🚫':exSold(T,x.key)?'✓':off?'⏸':!r?'❔':r.v===true?'🔴':r.pre?'⏸':r.v===false?'✓':'⏳';
-  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(a&&exSold(T,x.key))return`<div class=h>✓ ${ckMD(a.d)} 已照規則賣出${a.q?` ${Number(a.q).toLocaleString()} 股`:''}${a.px?` @${a.px}`:''}：剩下的部位看其他出場條件，之後加碼才重新判斷 <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(r&&r.v===true&&!a&&exNewTxt(T,x.key))return`<div class=bad>🆕 ${esc(exNewTxt(T,x.key))}</div>${exBtns(T.id,x.key)}`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}${a.k=='skip'&&T.df&&T.df.keys.includes(x.key)?`｜收盤跌破 ${f2(num(T.stop))} 就賣，期限 ${ckMD(T.df.by)}`:''}（條件不成立後自動解除） <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
+  return`<div class=ckl>${ic} ${x.lb?`<b>${esc(x.lb)}</b>：`:''}${ckT(x.cond)}${x.act?` → <b>${esc(x.act)}</b>`:''}${r?`<div class=h>${esc(r.why)}${r.miss?' <i>'+esc(r.miss)+'</i>':''}</div>`:'<div class=h>要自己判斷</div>'}${(()=>{const a=exAckOf(T,x.key);if(a&&a.k=='na')return`<div class=h>🚫 ${ckMD(a.d)} 標為不適用${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''} <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(a&&exSold(T,x.key))return`<div class=h>✓ ${ckMD(a.d)} 已照規則賣出${a.q?` ${Number(a.q).toLocaleString()} 股`:''}${a.px?` @${a.px}`:''}：剩下的部位看其他出場條件，之後加碼才重新判斷 <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button></div>`;if(off)return`<div class=h>⏸ 系統性下跌期間暫停${r&&r.v===true?'（條件已成立）':''}</div>`;if(r&&r.v===true&&!a&&exNewTxt(T,x.key))return`<div class=bad>🆕 ${esc(exNewTxt(T,x.key))}</div>${exBtns(T.id,x.key)}`;if(!(r&&r.v===true))return'';return a?`<div class=h>${ckMD(a.d)} ${EX_KN[a.k]||'已處理'}${a.n?'：'+esc(a.n):''}${a.aiV?'｜當時 AI：'+esc(a.aiV):''}${a.k=='skip'&&T.df&&T.df.keys.includes(x.key)?`｜收盤跌破 ${f2(num(T.stop))} 就賣，期限 ${ckMD(T.df.by)}`:''}（條件不成立後自動解除）${T.df&&T.df.keys.includes(x.key)&&T.df.d!=TODAY?'':` <button class=lk onclick="exUndo('${T.id}','${x.key}')">改</button>`}</div>`:`<div>${exBtns(T.id,x.key)}</div>`})()}</div>`}).join('')}
   ${exTrigHtml(T)}<div class=h style="margin-top:4px">自動判斷只看公開資料與你記的交易，僅供參考，不是投資建議。</div></div>`}
 
 // ---------- 今天的觸發價：和價格有關的出場規則，今天收盤到哪個價位就成立
 // 均線用最近一次檢核資料的均線估（今天的收盤會讓均線移動一點，所以標「約」）；均價、最高點、停損價、本益比上緣是精確的
 function exTrig(T){const st=stStrat(S,T.sid),c=cU(T.code),m0=CK?ckM(c):null,m=m0&&m0.jp?null:m0,X=exCtx(T),out=[],SY=exSysStop(T);
  let K='';const add=(px,dir,what,act,ap)=>{if(px!=null&&isFinite(px)&&px>0)out.push({px:+px.toFixed(2),dir,what,act,ap:!!ap,key:K})};
- K='stop';if(SY)add(SY.px,'≤',`系統性下跌停損（均價 −${SY.pct}%）`,'全部賣出');else if(num(T.stop)!=null)add(num(T.stop),'≤','論點停損價','全部賣出');
+ K='stop';if(SY&&!SY.df)add(SY.px,'≤',`系統性下跌停損（均價 −${SY.pct}%）`,'全部賣出');else if(num(T.stop)!=null)add(num(T.stop),'≤','論點停損價','全部賣出');
  for(const x of exRules(st)){if((exAckOf(T,x.key)||{}).k=='na'||exSold(T,x.key)||exSysOff(x,SY))continue;K=x.key;for(const p of ckN(exNorm(x.cond)).split(/,或者?/)){if(/,且/.test(p))continue;let g;
   if((g=p.match(/^(?:收盤價?|股價)?跌破(月線|季線|半年線)(?:[−-](\d+(?:\.\d+)?)%)?$/))&&m){const ma=m[CK_MA[g[1]][0]];if(ma!=null)add(ma*(1-(+(g[2]||0))/100),'<',`跌破${g[1]}${g[2]?' −'+g[2]+'%':''}`,x.act,1)}
   else if((g=p.match(/^(?:現價|收盤價?|股價)?跌破(?:策略)?均價[−-](\d+(?:\.\d+)?)%$/))&&X.avg!=null)add(X.avgS*(1-g[1]/100),'<',`跌破均價 −${g[1]}%`,x.act)

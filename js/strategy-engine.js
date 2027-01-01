@@ -261,7 +261,7 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
   const mo=num(T.expectM)??(st?num(st.holdMax):null);if(p.first&&mo){const due=addMon(p.first,mo);if(TODAY>due)A.push({k:'due',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} 已持有 ${(dDays(p.first,TODAY)/30.44).toFixed(1)} 個月，超過預計 ${mo} 個月`})}
   // 系統性下跌停損（2026-12-07）：論點跟隨的策略版本有填、三項客觀檢查都成立時，停損改用均價 −N%，停損類和技術出場先暫停
   const sh=p.px!=null&&num(T.stop)!=null&&p.px<=num(T.stop),SY=typeof exSysStop=='function'?exSysStop(T):null,EV=T.status=='hold'&&typeof exEval=='function'?exEval(T):[];
-  if(SY){if(p.px!=null&&p.px<=SY.px)A.push({k:'stop',lv:'bad',th:T.id,sys:SY.px,t:`${T.id} ${nm(c)} 系統性下跌：現價 ${p.px} 已跌破均價 −${SY.pct}%（${SY.px}）`});
+  if(SY){if(p.px!=null&&p.px<=SY.px)A.push(SY.df?{k:'stop',lv:'bad',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已跌破最後防線 ${T.stop}`}:{k:'stop',lv:'bad',th:T.id,sys:SY.px,t:`${T.id} ${nm(c)} 系統性下跌：現價 ${p.px} 已跌破均價 −${SY.pct}%（${SY.px}）`});
    else if(sh||EV.some(x=>x.r&&x.r.v===true&&exSysOff(x,SY)))A.push({k:'sys',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} ${exSysTxt(SY)}`})}
   else if(sh)A.push({k:'stop',lv:'bad',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已跌破${T.df?'最後防線':'停損價'} ${T.stop}`});
   if(T.status=='hold'){for(const x of EV){if(!x.r||x.r.v!==true||(T.exAck||{})[x.key])continue;if(/停損/.test(x.lb)&&(sh||SY))continue;if(SY&&exSysOff(x,SY))continue;
@@ -323,7 +323,7 @@ function stThDefaults(S,T,px){const st=stStrat(S,T.sid);if(!st)return T;if(!T.wr
 // 狀態自動：沒買過＝規劃中、有股數＝持有中、股數歸零＝已出場（手動標記的已出場不會改回）
 function stSync(S){let ch=stBaseFix(S);for(const T of S.theses||[]){if(T.status=='exit')continue;const p=stPerf(S,T),s=!p.first?'plan':p.open?'hold':'exit';
  if(s!=T.status){T.status=s;if(s=='exit'){T.exit=T.exit||{};if(!T.exit.date)T.exit.date=p.end||TODAY}ch++}
- if(T.status=='hold'){ch+=stEntryRec(S,T,p);if(typeof exSnap=='function')ch+=exSnap(T);if(typeof exRearm=='function')ch+=exRearm(T);if(typeof dfSync=='function')ch+=dfSync(T)}}return ch}
+ if(T.status=='hold'){ch+=stEntryRec(S,T,p);if(typeof exSnap=='function')ch+=exSnap(T);if(typeof exRearm=='function')ch+=exRearm(T);if(typeof dfSync=='function')ch+=dfReBuy(T)+dfSync(T)}}return ch}
 // 第一次持有時記下：進場時的停損價（之後改停損不影響，用來算 R 倍數）、進場價、每股風險，以及 52 週高點、融資餘額（出場條件用）
 // 之前就持有的論點用「第一次看到」的值補記，標示 rec0='補記'
 function stEntryRec(S,T,p){let ch=0;const c=cU(T.code);
@@ -344,10 +344,13 @@ function stMergePlan(S,keepId,dropId){const K=stThesis(S,keepId),D=stThesis(S,dr
  const keep=[`策略 ${f(K)}`,`停損 ${K.stop||'—'}`,`已勾條件 ${(K.met||[]).length} 項`,K.why?'為什麼買：'+String(K.why).slice(0,40):'',stBk(K)?'補記（不算策略績效）':''].filter(Boolean);
  const move=[`交易 ${(S.trades||[]).filter(x=>x.thesisId==D.id).length} 筆`,`出場決定紀錄 ${(D.exLog||[]).length} 筆`,`檢查紀錄 ${(D.reviews||[]).length} 筆`,(D.aiRev||[]).length?`AI 看法 ${D.aiRev.length} 筆`:'',+D.useInit&&!+K.useInit?'撥款前的期初持股（留下的論點會改成補記）':''].filter(Boolean);
  const lose=[D.sid!=K.sid?`策略 ${f(D)}`:'',String(D.stop)!=String(K.stop)?`停損 ${D.stop||'—'}`:'',(D.met||[]).length?`已勾條件 ${(D.met||[]).length} 項`:'',Object.keys(D.exAck||{}).length?`目前的出場決定 ${Object.keys(D.exAck).length} 條（規則編號跟策略走，只留在紀錄）`:'',D.why&&D.why!=K.why?'為什麼買（會寫進檢查紀錄）':''].filter(Boolean);
+ if(D.df&&!K.df)move.push(`不照做的期限 ${stMD(D.df.by)}（最後防線用留下來的停損）`);
  return{K,D,keep,move,lose}}
 function stMerge(S,keepId,dropId){const P=stMergePlan(S,keepId,dropId);if(!P)return null;const{K,D}=P;
  const tr=(S.trades||[]).filter(x=>x.thesisId==D.id);tr.forEach(x=>x.thesisId=K.id);
  K.exLog=(K.exLog||[]).concat((D.exLog||[]).map(x=>Object.assign({},x,{from:D.id}))).sort((a,b)=>(a.d||'')<(b.d||'')?-1:1);
+ // 停損往下改的次數、不照做的期限一起帶過來（2027-01-01）
+ K.mgFrom=[...new Set((K.mgFrom||[]).concat(D.id,D.mgFrom||[]))];if(D.df&&!K.df&&K.status=='hold'){K.df=Object.assign({},D.df,{keys:['stop']});K.exAck=Object.assign({},K.exAck||{},{stop:{d:D.df.d,k:'skip',n:D.df.n||''}})}
  if(D.aiRev&&D.aiRev.length)K.aiRev=(K.aiRev||[]).concat(D.aiRev);
  if(+D.useInit&&!+K.useInit){K.useInit=1;for(const k of['baseD','basePx','baseAuto'])if(D[k]!=null&&(K[k]==null||K[k]===''))K[k]=D[k]}
  const note=`${TODAY} 合併：${D.id}（${D.sid||'未指定'}，停損 ${D.stop||'—'}）併入 ${K.id}；搬過來 ${tr.length} 筆交易、${(D.exLog||[]).length} 筆出場決定紀錄。${D.why&&D.why!=K.why?'原本的「為什麼買」：'+D.why:''}`;
@@ -360,7 +363,10 @@ function stConvert(S,oldId,sid,px,d,noLog){const O=stThesis(S,oldId),st=stStrat(
  const p=stPerf(S,O);if(!(p.q>0))return null;
  const N=stNewThesis(S,{code:O.code,sid,sver:st.ver,status:'hold',created:d,convFrom:{id:O.id,d,px,q:p.q},convBk:stBk(O)?1:0,why:O.why||'',expectM:''});
  N.reviews=[{date:d,kind:'其他',ok:1,note:`由 ${O.id}（${O.sid||'未指定'} v${O.sver||''}）轉換；起算價 ${px}（${d} 收盤），承接 ${p.q} 股`}];
- stThDefaults(S,N,px);N.stop0=num(N.stop)??'';N.px0=px;N.risk0=num(N.stop)!=null&&num(N.stop)<px?+((px-num(N.stop))/px*100).toFixed(2):'';N.rec0='轉換';N.rec0d=d;
+ stThDefaults(S,N,px);
+ // 換策略不能把停損往下重設（2027-01-01）：取原本和新策略算的比較高的；不照做中的期限跟著走（原本策略的規則編號對不到新的，改掛在停損價）
+ {const o=typeof dfEff=='function'?dfEff(O):num(O.stop);if(o!=null&&(num(N.stop)==null||o>num(N.stop)))N.stop=o;if(O.df){N.df=Object.assign({},O.df,{keys:['stop'],from:O.df.from??null});N.exAck={stop:{d:O.df.d,k:'skip',n:O.df.n||''}}}}
+ N.stop0=num(N.stop)??'';N.px0=px;N.risk0=num(N.stop)!=null&&num(N.stop)<px?+((px-num(N.stop))/px*100).toFixed(2):'';N.rec0='轉換';N.rec0d=d;
  O.status='exit';O.exit=Object.assign({},O.exit||{},{date:d,reason:'conv',followed:'',note:`轉換到 ${N.id}（${sid}）`,px});
  S.theses.push(N);if(!noLog&&typeof tlNewM=='function')tlNewM(N,`由 ${O.id} 換策略`);return N}
 const stRmul=(T,ret)=>{const r=num(T.risk0);return r&&ret!=null?ret/r:null};

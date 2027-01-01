@@ -4,8 +4,8 @@ import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLT
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),D=path.join(ROOT,'tools/test/ai');
 const TODAY='2026-11-12';
 const files=[...fs.readFileSync(path.join(ROOT,'index.html'),'utf8').matchAll(/<script src="((?:data|js)\/[^"?]+)/g)].map(m=>m[1]).filter(f=>!/main\.js|back\.js|theme\.js|icons\.js|tip\.js|cloud\.js|brief-sync\.js|month\.js/.test(f));
-let src=files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`let TODAY='${TODAY}';`);
-if(!src.includes(`let TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
+let src=files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`let TODAY='${TODAY}';`).replace("DF_FROM='2027-01-01'","DF_FROM='2026-10-01'");
+if(!src.includes(`let TODAY='${TODAY}'`)||!src.includes("DF_FROM='2026-10-01'"))throw new Error('engine.js 的 TODAY 或 stopline.js 的 DF_FROM 寫法改了，請更新測試');
 const el=()=>new Proxy(function(){},{get:(t,k)=>k==='style'||k==='dataset'||k==='classList'?new Proxy({},{get:()=>()=>{}}):k==='value'||k==='innerHTML'||k==='textContent'?'':k==='children'||k==='options'?[]:k===Symbol.toPrimitive?()=>'':el(),set:()=>true,apply:()=>el()});
 // 「現在」固定在測試日，可以往後撥
 class FD extends Date{constructor(...a){a.length?super(...a):super(FD.now())}static now(){return Date.parse(ctx.__NOW)}}
@@ -21,7 +21,7 @@ const day=d=>{ctx.__NOW=d+'T12:00:00Z';run(`TODAY='${d}'`)};
 const mk=(o={})=>{day(o.d||TODAY);run(`(()=>{const o=${JSON.stringify(o)};S.strategies=[{id:'S01',name:'測試',ver:1,on:1,stopPct:20,riskPct:2,stressP:20,entry:o.seq?'【何時買：依序加碼】\\n1. 第 1 批\\n2. 第 2 批\\n【買多少】分 2 批':'',screen:'',exit:'1. 停利：收盤突破 999：先賣一半\\n2. 理由失效：收盤跌破月線\\n3. 停損：跌破均價 −20%'}];
  S.trades=[{id:'q1',dt:'2026-10-01',ac:'a',k:'buy',n:'2330',q:'100',px:'100',fee:'0',thesisId:'TZ'}];S.init=[];S.thLog=[];S.tmrLog=[];S.events=o.ev||[];
  S.theses=[Object.assign(stNewThesis(S,{code:'2330',sid:o.sid||'S01',status:'hold',stop:o.stop===undefined?85:o.stop}),{id:'TZ',created:'2026-10-01',plan:o.seq?[{n:1,cond:'',pct:50,tid:'q1'},{n:2,cond:'',pct:50,tid:''}]:[],exLog:[],exAck:{}},o.T||{})];})()`);px(o.px??90,o.mk)};
-const px=(v,g)=>run(`S.px={2330:${v}};S.pxd={2330:TODAY};CK={d:TODAY,dC:TODAY,dM:TODAY,rM:'2026-10',f:['c','m20'],s:{2330:[${v},60]},mkt:{taiex:{c:${100+(g??-5)},hi250:100,m20:100,m60:100}}};for(const k in CKM)delete CKM[k]`);
+const px=(v,g)=>run(`S.px={2330:${v}};S.pxd={2330:TODAY};S.pxa={2330:'證交所'};CK={d:TODAY,dC:TODAY,dM:TODAY,rM:'2026-10',f:['c','m20'],s:{2330:[${v},60]},mkt:{taiex:{c:${100+(g??-5)},hi250:100,m20:100,m60:100}}};for(const k in CKM)delete CKM[k]`);
 const Z='S.theses[0]',put=(key,o,m='')=>run(`dfPut(${Z},'${key}',${JSON.stringify(o)},'${m}')`),al=()=>J(`stAlerts(S).filter(a=>/exit|stop/.test(a.k)).map(a=>[a.k,a.key||'',a.due||0])`),by='2026-12-20';
 const txt=()=>run('asTmrHtml()').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
 
@@ -52,7 +52,8 @@ T(/不能往下改/.test(put('stop',{n:'營收年增 20%',px:70,by},'ext')),'延
 T(put('stop',{n:'營收年增 20%',px:78,by},'ext')===''&&al().length===0&&run(`${Z}.stop`)===78&&J(`${Z}.exLog`).pop().ext===1,'延長：防線可以往上，期限更新');
 run(`asTmrLog({D:{final:1,d:'2026-11-19'},orders:[{side:'賣',c:'2330',q:100,key:'3',th:'TZ',due:1}]})`);T(run(`S.tmrLog[0].it[0].du`)===1,'計畫紀錄標到期');
 run(`exUndo('TZ','stop')`);T(run(`${Z}.stop`)===75&&run(`${Z}.df.by`)==='2026-11-20'&&J(`${Z}.exAck.stop`).k==='skip','撤銷延長：回到延長前的防線和期限');
-run(`exUndo('TZ','stop')`);T(run(`${Z}.stop`)===85&&run(`${Z}.df`)===undefined&&J('S.thLog').length===0&&al().length===1,'撤銷不照做：停損價回到 85，修改紀錄也拿掉');
+run(`exUndo('TZ','stop')`);T(run(`${Z}.stop`)===75&&/只能在當天撤銷/.test(run('__TO[__TO.length-1]')),'隔天以後不能撤銷（不然撤銷再重填，等於可以一直往下改）');
+mk({px:84});put('stop',{n:'x',px:75,by:'2026-11-20'});run(`exUndo('TZ','stop')`);T(run(`${Z}.stop`)===85&&run(`${Z}.df`)===undefined&&J('S.thLog').length===0&&J(`${Z}.exLog`).length===0&&al().length===1,'當天撤銷：停損價回到 85，兩邊的紀錄都拿掉，重新提醒');
 mk({px:84});put('stop',{n:'x',px:75,by:'2026-11-20'});T(/不能往後延/.test(put('3',{n:'y',px:75,by})),'沒到期前，不能用另一條規則把期限往後延');
 
 // ---- 4) 兩條停損同時成立：只記一次
@@ -84,11 +85,12 @@ mk({px:90});run(`${Z}.status='plan'`);T(edit(85,60)===60,'規劃中的可以隨�
 const buy=(o={})=>J(`asTradeDo(Object.assign({i:null,ac:'a',k:'buy',c:'2330',dt:TODAY,q:'100',px:'110',rs:'dip',note:'x',sid:'',met:[]},${JSON.stringify(o)}))`);
 mk({px:110});{const r=buy();T(run(`${Z}.stop`)>=84&&run(`${Z}.stop`)===85,'加碼後均價 −20% 沒有比較高：停損不動');}
 mk({px:140});{const r=buy({px:'140'});const v=run(`${Z}.stop`);T(Math.abs(v-96)<0.2&&/停損 9/.test(r.msg),'往上加碼：停損跟著均價往上（約 96）');run(`AT={i:1}`);run('asTradeDel()');T(run(`${Z}.stop`)===85&&run('S.trades.length')===1,'刪掉那筆加碼：停損回到之前');}
-mk({px:140});buy({px:'1400'});T(run(`${Z}.stop`)>500,'價格打錯：停損被帶高');buy({i:1,px:'140'});T(Math.abs(run(`${Z}.stop`)-96)<0.2,'改回正確價格：停損照新的算');buy({i:1,px:'140',note:'只改備註'});T(Math.abs(run(`${Z}.stop`)-96)<0.2,'只改備註：停損不動');
+mk({px:140});buy({px:'1400'});T(run(`${Z}.stop`)===85,'價格打錯、算出來在現價之上：停損不動');buy({i:1,px:'140'});T(Math.abs(run(`${Z}.stop`)-96)<0.2,'改回正確價格：停損照新的算');buy({i:1,px:'140',note:'只改備註'});T(Math.abs(run(`${Z}.stop`)-96)<0.2,'只改備註：停損不動');
+run(`S.trades[1].px='120';stSync(S)`);T(Math.abs(run(`${Z}.stop`)-88)<0.2,'在交易表格改價格：下次計算時停損照新的算');run(`S.trades.splice(1,1);stSync(S)`);T(run(`${Z}.stop`)===85&&!J('S.thLog').some(r=>r.src=='app'),'在表格刪掉那筆：停損回到買進前');
 mk({px:86,stop:80});buy({px:'86'});{const X=J(`(({avg,avgS})=>({avg,avgS}))(exCtx(${Z}))`);T(run(`${Z}.stop`)===80&&X.avg<94&&X.avgS>=100,'往下加碼：停損不降，均價 −20% 也照加碼前的均價算');T(/加碼前的 100/.test(run(`ckExitHtml(${Z},stStrat(S,'S01'))`)),'出場條件寫明用加碼前的均價');
  px(78);T(run(`exEval(${Z}).find(x=>x.key=='3').r.v`)===true&&J(`exTrig(${Z})`).some(o=>/論點停損價/.test(o.what)),'78：照加碼前的均價算已經跌破');}
-mk({px:86,stop:80,seq:1});buy({px:'86'});T(run(`${Z}.stop`)<75&&run(`dfLow(${Z}).length`)===0&&Math.abs(run(`exCtx(${Z}).avgS-exCtx(${Z}).avg`))<1e-6,'依序加碼的計畫批次：停損照新均價算，不算往下改');
-mk({px:86,stop:80,seq:1});run(`tlAdd(S,{id:'TZ',f:'stop',o:82,n:80,src:'m',at:'2026-11-01T03:00:00Z'})`);buy({px:'86'});T(run(`${Z}.stop`)===80,'停損自己改低過的：計畫批次也不再往下帶');
+mk({px:86,stop:80,seq:1});buy({px:'86',rs:'plan'});T(run(`${Z}.stop`)<75&&run(`dfLow(${Z}).length`)===0&&Math.abs(run(`exCtx(${Z}).avgS-exCtx(${Z}).avg`))<1e-6,'依序加碼的計畫批次：停損照新均價算，不算往下改');
+mk({px:86,stop:80,seq:1});run(`tlAdd(S,{id:'TZ',f:'stop',o:82,n:80,src:'m',at:'2026-11-01T03:00:00Z'})`);buy({px:'86',rs:'plan'});T(run(`${Z}.stop`)===80,'停損自己改低過的：計畫批次也不再往下帶');
 mk({px:90,stop:50});run(`${Z}.status='plan';S.trades=[]`);{const r=buy({px:'90'});T(Math.abs(run(`${Z}.stop`)-72)<0.01&&/停損 72/.test(r.msg),'規劃中的第一次買：停損照策略用成交價算，不用先前填的');}
 mk({px:90,stop:50,sid:'U'});run(`${Z}.status='plan';S.trades=[]`);buy({px:'90'});T(run(`${Z}.stop`)===50,'不歸類：用自己填的');
 // ---- 9) 已跌破停損不能加碼
@@ -100,6 +102,30 @@ mk({px:84});put('stop',{n:'x',px:75,by});T(/不照做中/.test(run(`dfNoAdd(${Z}
 // ---- 10) 壓力虧損用最後防線算
 mk({px:84});{const a=run(`asOpenRisk(S).L.find(x=>x.c=='2330').v`);put('stop',{n:'x',px:80,by});const b=run(`asOpenRisk(S).L.find(x=>x.c=='2330').v`);T(Math.abs(a-1680)<1&&Math.abs(b-400)<1,'跌破停損還沒賣用壓力跌幅估；設了防線 80 就用 84 到 80 算');}
 T(/最後防線/.test(run(`dfHtml(${Z})`)+run(`asStockHtml('2330','a')`))&&/不照做中/.test(run(`asStockHtml('2330','a')`)),'個股頁有不照做的狀態');
+// ---- 12) 獨立審查找到的漏洞（2027-01-01）
+mk({px:78,stop:80,seq:1});buy({px:'78',rs:'plan',note:'規則外加碼：已經買了'});T(run(`${Z}.stop`)===80&&al().length===1,'跌破停損才加碼：就算接到計畫的下一批，停損也不降');
+mk({px:86,stop:80,seq:1});buy({px:'86',rs:'dip'});T(run(`${Z}.stop`)===80&&J(`exCtx(${Z}).avgS`)>=100,'依序加碼的策略，依據選「逢低加碼」：不算計畫批次，停損不降');
+{const it=k=>[{c:'2330',s:'賣',q:100,th:'TZ',k,b:0,st:85}];for(const[plan,key,n]of[['stop','3','計畫列「跌破停損」、從均價那條填'],['3','stop','計畫列均價那條、從「跌破停損」填']]){mk({px:79});run(`S.tmrLog=[{d:'2026-11-12',it:${JSON.stringify(it(plan))}}]`);put(key,{n:'x',px:70,by});day('2026-11-13');px(79);const h=txt();T(!/還沒確認|該賣沒賣/.test(h)&&/有寫決定 1/.test(h),n+'：隔天不會說沒處理');}}
+mk({px:79,stop:60});put('3',{n:'x',px:72,by});px(86);run('stSync(S)');run(`${Z}.stop=90`);day('2026-11-13');px(78);put('stop',{n:'y',px:70,by});run(`exUndo('TZ','3')`);T(run(`${Z}.stop`)===90&&J(`${Z}.exLog`).length===1&&J(`${Z}.exLog`)[0].n==='x','從另一條規則撤銷：撤的是最近一次，不是更早那次');
+mk({px:84});put('stop',{n:'x',px:75,by});day('2026-11-13');px(74);run(`exUndo('TZ','stop')`);T(run(`${Z}.stop`)===75&&run(`dfLow(${Z}).length`)===0&&/只能在當天/.test(run('__TO[__TO.length-1]')),'隔天撤銷再重填往下改：擋下來');
+mk({px:59,stop:55,T:{}});put('3',{n:'x',px:55,by:'2026-11-20'});day('2026-11-20');px(59);T(/有數字/.test(put('2',{n:'再看看',px:55,by:'2027-02-28'}))&&run(`${Z}.df.by`)==='2026-11-20','到期後從另一條規則進來，一樣要有數字的新理由');
+run(`exDecide('TZ','3','na')`);T(!!J(`${Z}.df`)&&/不能改成不適用/.test(run('__TO[__TO.length-1]')),'不照做中的規則不能按「不適用」解除');T(!/不適用/.test(run(`asAlRow(stAlerts(S).find(a=>a.due))`)),'到期那一列沒有「不適用」');
+mk({px:74});put('stop',{n:'x',px:70,by});run(`tlAdd(S,{id:'TZ',f:'stop',o:80,n:78,src:'m',at:'2026-11-05T03:00:00Z'})`);px(69);ask('還沒賣');run(`dfVio('TZ','stop')`);run(`exUndo('TZ','stop')`);run('stSync(S)');T(!!J(`${Z}.df`)&&J(`${Z}.exAck.stop`).k==='skip'&&J(`${Z}.exLog`).length===1,'撤銷「還是沒賣」：不照做的期限還在');
+mk({px:84});put('stop',{n:'x',px:75,by:'2026-11-20'});day('2026-11-20');px(74);{const h=txt();T(/期限 11\/20 到了，又跌破最後防線 75/.test(h)&&/還是沒賣…/.test(h)&&!/延長…|不照做…/.test(h),'到期又跌破最後防線：只能賣，或寫原因');ask('先記著');T(run(`dfOpen('TZ','stop','')`)===true&&J(`${Z}.exLog`).pop().vio===1,'這時按下去是記原因，不會開出存不了的表單');}
+{mk({px:74,stop:85,mk:-12});run(`S.strategies[0].sysStop=25;S.strategies[0].hist=[{ver:1,date:'2026-10-01',snap:stSnapOf(S.strategies[0])}];__SYS=exSys;exSys=T=>({sys:true,txt:'',res:''})`);const on=run(`!!exSysStop(${Z})`);T(on&&run(`exSysStop(${Z}).px`)===75&&JSON.stringify(al())==='[["stop","",0]]','系統性下跌停損生效：看均價 −25%');
+ T(put('stop',{n:'x',px:65,by})===''&&al().length===0&&run(`dfCan(${Z}).first`)===undefined,'填了最後防線：不再用均價 −25% 提醒，改看 65');px(64,-12);T(/跌破最後防線 65/.test(txt()),'跌破 65 才提醒');
+ mk({px:74,stop:70,mk:-12});run(`S.strategies[0].sysStop=25;S.strategies[0].hist=[{ver:1,date:'2026-10-01',snap:stSnapOf(S.strategies[0])}]`);T(run(`dfOpen('TZ','stop','')`)===true&&/最後防線價/.test(run('__OV')),'論點停損沒破、只破系統性下跌停損：一樣要填三樣');run('exSys=__SYS');}
+mk({px:140});buy({px:'140'});ask('x');day('2026-11-20');px(140,-15);T(edit(96,85)===96,'App 調高的停損，之後不能免費改回去');
+mk({px:84,d:'2026-10-01'});ask('');T(edit(80,30)===80&&edit(80,'')===80,'策略論點買進當天也不能隨便改低、不能清空');ask('x');T(edit(80,70)===70&&run(`dfLow(${Z}).length`)===1,'買進當天寫原因改低：一樣算 1 次');
+mk({px:140});run(`S.theses=[];S.trades=[];S.thLog=[]`);buy({px:'1000',sid:'S01',dt:'2026-11-11'});T(run(`${Z}.stop`)===800,'用策略新建：停損照成交價算');buy({i:0,px:'100',dt:'2026-11-11'});T(run(`${Z}.stop`)===80,'第一筆價格打錯再改回：停損跟著重算');
+mk({px:83,stop:75});run(`S.strategies[0].stopPct=10`);buy({px:'83',q:'10'});T(run(`${Z}.stop`)===75,'加碼算出來的停損在現價之上：不動');
+mk({px:84});{const P=run(`(()=>{const P=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',trades:[{date:TODAY,code:'2330',side:'買進',qty:10,price:84,acct:'主動'}]});globalThis.__P=P;return JSON.stringify([P.tr[0].on,P.tr[0].warn.join()])})()`);T(/^\[0,/.test(P)&&/照規則不能加碼/.test(P),'AI 匯入加碼：跌破停損時預設不勾、寫明原因');run(`__P.tr[0].on=1;aiApplyTo(__P)`);T(/^規則外加碼/.test(run('S.trades[1].note')),'勾了匯入：標「規則外加碼」');}
+{mk({px:140});const r=J(`(()=>{const P=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',theses:[{ref:'a',code:'2454',strategy:'S01',stop:95}],trades:[{date:TODAY,code:'2454',side:'買進',qty:10,price:100,acct:'主動',thesis:'a'}]});P.th[0].on=P.tr[0].on=1;const i=P.th[0].info.join();aiApplyTo(P);return[i,S.theses.find(t=>t.code=='2454').stop]})()`);T(/AI 給的 95 不採用/.test(r[0])&&r[1]===80,'匯入新論點：停損照策略用買價算，預覽先說');}
+mk({px:84});put('stop',{n:'x',px:75,by});run(`S.strategies.push(Object.assign({},S.strategies[0],{id:'S02',stopPct:30}));__N=stConvert(S,'TZ','S02',84,TODAY)`);T(run('__N.stop')===75&&run('__N.df.by')===by&&run('dfHad(__N)')===true&&run('dfCan(__N).first')===undefined,'換策略：停損不會往下重設，期限和次數跟著走');
+mk({px:84});put('stop',{n:'x',px:75,by:'2026-11-20'});day('2026-11-20');px(82);run(`S.trades.push({id:'q9',dt:TODAY,ac:'a',k:'sell',n:'2330',q:'50',px:'82',fee:'0',thesisId:'TZ'});exMark(${Z},'stop','sell','',TODAY);stSync(S)`);T(!!J(`${Z}.df`)&&al().some(a=>a[2]===1),'到期只賣一半：剩下的還是提醒');
+mk({px:84});put('stop',{n:'x',px:75,by});run(`S.px={2330:86};S.pxa={};for(const k in CKM)delete CKM[k];stSync(S)`);T(!!J(`${Z}.df`),'自己填的盤中價漲過原本的停損：不算結束');
+mk({px:84});put('stop',{n:'x',px:75,by:'2026-11-20'});run(`S.tmrLog=[{d:'2026-11-20',it:[{c:'2330',s:'賣',q:100,th:'TZ',k:'stop',b:0,st:75,du:1}]}]`);day('2026-11-23');px(82);T(!/一鍵|放寬停損/.test(txt())&&/該賣沒賣/.test(txt()),'到期沒照做：不會出現「放寬停損」的一鍵確認');
+mk({px:84});{const h=(put('stop',{n:'x',px:57,by}),run(`dfHtml(${Z})`));T(/撤銷（只限今天）/.test(h),'當天填錯：個股頁可以撤銷');}
 // ---- 11) 沒有用到這套的人：數字不變
 mk({px:90});{const X=J(`(({avg,avgS})=>({avg,avgS}))(exCtx(${Z}))`);T(X.avg===X.avgS&&run(`${Z}.df`)===undefined&&run(`dfSync(${Z})`)===0,'只買一次的論點：停損用的均價和均價相同');}
 console.log(bad?`✗ ${bad} 項沒過`:'全部通過');process.exit(bad?1:0);
