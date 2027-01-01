@@ -1,6 +1,7 @@
 // 每個交易日收盤後，抓證交所、櫃買中心的全市場收盤價（公開資料，不含任何個人持股）
 // 產生 data/prices.json（最新一天）與 data/px/YYYY-MM.json（每月歷史，用來自動帶入交易當天的基準 ETF 價格）
-// 同一份資料的開盤、最高、最低價另外存 data/ohl/YYYY-MM-DD.json（一天一檔，只存那天沒有的或變多的；網頁不讀，給影子帳本、回測這類工具用）
+// 同一份資料的開盤、最高、最低價另外存 data/ohl/YYYY-MM-DD.json（一天一檔；網頁不讀，給影子帳本、回測這類工具用）；
+//   最近 14 天裡有收盤價、沒有開高低收的日子會自動補抓
 // 用法：node tools/fetch-prices.mjs              只抓最新
 //       node tools/fetch-prices.mjs 2026-09-01   從這天補抓到今天，再抓最新
 import fs from 'node:fs';
@@ -34,9 +35,15 @@ async function otcDay(iso){const j=await get(`https://www.tpex.org.tw/www/zh-tw/
  const T=(j.tables||[])[0];if(!T)return null;const F=(T.fields||[]).map(s=>String(s).trim()),ic=F.indexOf('代號'),ip=F.indexOf('收盤');if(ic<0||ip<0)return null;const io=['開盤','最高','最低'].map(x=>F.indexOf(x)),px={},oh={};for(const a of T.data||[]){pick(px,a[ic],a[ip]);if(io.every(x=>x>=0))pickO(oh,a[ic],...io.map(x=>a[x]),a[ip])}
  return Object.keys(px).length?{date:iso,px,oh}:null}
 
-// 開高低收：{d:日期, s:{代號:[開,高,低,收]}}。同一天上市、上櫃分兩次到，合在同一檔；股票數沒有變多就不重寫
+// 開高低收：{d:日期, s:{代號:[開,高,低,收]}}。同一天上市、上櫃分兩次到，合在同一檔；內容沒變就不重寫
 const OH0='2026-11-05',ohs={};
 function ohPut(r){if(!r||!r.oh||r.date<OH0)return;const o=ohs[r.date]||(ohs[r.date]={});Object.assign(o,r.oh)}
+const ohGot=d=>{const f=`data/ohl/${d}.json`;return Object.assign({},fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')).s:{},ohs[d])};
+// 最近 14 天裡有收盤價、開高低收卻缺一成以上的日子：[日期, 缺幾檔]
+function ohLack(){const d0=new Date(Date.parse(today+'T00:00:00Z')-14*864e5).toISOString().slice(0,10),out=[];
+ for(const m of new Set([d0.slice(0,7),today.slice(0,7)])){const A=arcGet(m);for(const d of Object.keys(A.d).sort()){if(d<d0||d<OH0||d>today)continue;const o=ohGot(d),C=A.codes.filter((c,i)=>A.d[d][i]!=null),n=C.filter(c=>!o[c]).length;if(n>C.length*0.1)out.push([d,n])}}return out}
+async function ohFill(){for(const [d,n] of ohLack()){say(`${d}：有收盤價、缺 ${n} 檔開高低收，補抓`);ohPut(await tseDay(d));await sleep(1500);ohPut(await otcDay(d));await sleep(1500)}
+ for(const [d,n] of ohLack()){say(`⚠️ ${d} 還缺 ${n} 檔開高低收（來源沒有回應，或欄位名稱改了）`);console.log(`::warning::${d} 缺 ${n} 檔開高低收`)}}
 function ohSave(){for(const d of Object.keys(ohs).sort()){const f=`data/ohl/${d}.json`,old=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')).s:{},s=Object.assign({},old,ohs[d]),n=Object.keys(s).length;
  if(!n||JSON.stringify(Object.keys(s).sort().map(c=>[c,s[c]]))==JSON.stringify(Object.keys(old).sort().map(c=>[c,old[c]])))continue;fs.mkdirSync('data/ohl',{recursive:true});
  fs.writeFileSync(f,`{"d":"${d}","s":{\n`+Object.keys(s).sort().map(c=>`"${c}":${JSON.stringify(s[c])}`).join(',\n')+'\n}}\n');say(`寫入 ${f}（${n} 檔，原本 ${Object.keys(old).length}；2330 開高低收 ${(s['2330']||[]).join('／')||'沒有'}）`)}}
@@ -67,4 +74,4 @@ if(ch){P.upd=new Date().toISOString();P.src='證交所 www.twse.com.tw、櫃買�
 // 產業別（月營收公開資料的「產業別」），網頁用來自動帶入族群標籤
 {const ind={};for(const u of['https://openapi.twse.com.tw/v1/opendata/t187ap05_L','https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O']){const j=await get(u);if(Array.isArray(j))for(const o of j){const c=String(o['公司代號']||'').trim(),g=String(o['產業別']||'').trim();if(keep(c)&&g)ind[c]=g}}
  const n=Object.keys(ind).length;if(n>500){const old=fs.existsSync('data/industry.json')?fs.readFileSync('data/industry.json','utf8'):'',nw=JSON.stringify({src:'證交所 t187ap05_L、櫃買中心 mopsfin_t187ap05_O（月營收公開資料的產業別）',ind},null,0);if(old.replace(/"upd":"[^"]*",?/,'')!=nw){fs.writeFileSync('data/industry.json',nw);say(`寫入 data/industry.json（${n} 檔）`)}}else say(`產業別：只抓到 ${n} 檔，不更新`)}
-arcSave();ohSave();if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,log.map(s=>'- '+s).join('\n')+'\n');
+await ohFill();arcSave();ohSave();if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,log.map(s=>'- '+s).join('\n')+'\n');

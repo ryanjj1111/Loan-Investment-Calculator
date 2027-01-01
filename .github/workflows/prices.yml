@@ -29,7 +29,11 @@ jobs:
         with:
           node-version: 20
       - name: 抓收盤價
-        run: node tools/fetch-prices.mjs "${{ github.event_name == 'push' && '2026-09-01' || inputs.from }}"
+        # 分支測試只實跑最近 10 天（從 9 月抓起會超過 20 分鐘的上限）
+        run: |
+          F="${{ inputs.from }}"
+          if [ "${{ github.event_name }}" = "push" ]; then F=$(date -u -d '-10 days' +%F); fi
+          node tools/fetch-prices.mjs "$F"
       - name: 存檔
         # 推送 claude/ 分支觸發的是測試實跑：只看結果、不存檔（存了會和 main 的資料衝突，2026-11-18 PR #45）
         if: github.event_name != 'push'
