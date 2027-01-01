@@ -8,7 +8,8 @@ let src=files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n;\n').re
 if(!src.includes(`let TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const el=()=>new Proxy(function(){},{get:(t,k)=>k==='style'||k==='dataset'||k==='classList'?new Proxy({},{get:()=>()=>{}}):k==='value'||k==='innerHTML'||k==='textContent'?'':k==='children'||k==='options'?[]:k===Symbol.toPrimitive?()=>'':el(),set:()=>true,apply:()=>el()});
 class FD extends Date{constructor(...a){a.length?super(...a):super(FD.now())}static now(){return Date.parse(TODAY+'T12:00:00Z')}}
-const ctx=vm.createContext({console,Math,JSON,Intl,Promise,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:new Proxy({},{get:(t,k)=>k==='querySelectorAll'||k==='getElementsByClassName'?()=>[]:k==='getElementById'||k==='querySelector'?()=>el():k==='addEventListener'?()=>{}:el()}),
+const H=[];   // 表單打字的處理
+const ctx=vm.createContext({console,Math,JSON,Intl,Promise,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:new Proxy({},{get:(t,k)=>k==='querySelectorAll'||k==='getElementsByClassName'?()=>[]:k==='getElementById'||k==='querySelector'?()=>el():k==='addEventListener'?(n,f)=>{if(n==='input')H.push(f)}:el()}),
  localStorage:{getItem:()=>null,setItem(){},removeItem(){}},navigator:{userAgent:''},location:{href:'',protocol:'file:',search:''},addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),indexedDB:{open(){return{}}},fetch:async()=>({ok:false,json:async()=>({}),text:async()=>''}),requestAnimationFrame:()=>0,getComputedStyle:()=>({getPropertyValue:()=>''}),confirm:()=>true,alert(){},Blob:class{},URL:{createObjectURL:()=>''},TextEncoder,TextDecoder,Date:FD});
 ctx.window=ctx;ctx.globalThis=ctx;ctx.AS_HOUR=20;ctx.__ASK=[];ctx.__ANS='';ctx.prompt=q=>{ctx.__ASK.push(q);return ctx.__ANS};ctx.tipI=()=>'';
 vm.runInContext(src,ctx,{filename:'app.js'});const run=c=>vm.runInContext(c,ctx),J=c=>JSON.parse(run(`JSON.stringify(${c})`)??'null');
@@ -18,7 +19,7 @@ run(`S=migrate(__S).o;stSync(S);__TO=[];__OV='';for(const k of['upd','stBuild','
 // 一個策略 S01（預設停損 20%）、2330 現價 80、2454 現價 120、0050 一直 50
 const reset=(o={})=>run(`(()=>{const o=${JSON.stringify(o)};S.strategies=[Object.assign({id:'S01',name:'測試',ver:1,on:1,stopPct:20,riskPct:2,stressP:20,entry:'',screen:'',exit:'1. 停利：回到前高，賣出一半\\n2. 停損：跌破均價 −20%'},o.st||{}),{id:'S02',name:'另一個',ver:1,on:1,stopPct:20,riskPct:2,exit:''}];
  S.trades=o.tr||[];S.init=o.init||[];S.theses=(o.th||[]).map(t=>Object.assign(stNewThesis(S,{code:t.code,sid:t.sid,status:t.status||'hold'}),t));S.thLog=[];S.events=[];S.watch=[];S.use=o.use;S.px={2330:80,2454:120,'0050':50};S.pxd={2330:TODAY,2454:TODAY,'0050':TODAY};S.pxa={};
- for(const d in PXH)delete PXH[d];for(const d of['2026-12-01','2027-01-04','2027-01-18',TODAY])PXH[d]={'0050':50,2330:100,2454:100};if(S.dd)PXH[S.dd]={'0050':50,2330:100,2454:100};
+ for(const d in PXH)delete PXH[d];for(const d of['2026-12-01','2027-01-04','2027-01-18',TODAY])PXH[d]={'0050':50,2330:d==TODAY?80:100,2454:d==TODAY?120:100};if(S.dd)PXH[S.dd]={'0050':50,2330:100,2454:100};
  CK={d:TODAY,dC:TODAY,f:['c','hi250','m20'],s:{2330:[80,150,90],2454:[120,110,100]},mkt:{taiex:{c:95,hi250:100}}};for(const k in CKM)delete CKM[k];__TO=[];AT=null;ST_RG=null})()`);
 const buy=(o={})=>Object.assign({i:null,k:'buy',dt:TODAY,c:'2330',cOk:1,ac:'a',q:'10',px:'80',rs:'',note:'',sid:'',why:'',stop:'',fol:'1',met:[]},o),j=JSON.stringify;
 const tr=(id,c,dt,px,q,th='',k='buy')=>({id,dt,ac:'a',k,n:c,q:String(q),px:String(px),fee:'0',tax:'0',thesisId:th});
@@ -112,16 +113,21 @@ const rows=L=>run(`QT={rows:${j(L)}.map(o=>Object.assign({on:null,err:[],warn:[]
   // 期初持股歸在舊論點、賣光後再買回：不再算進新論點
   reset({init:[{n:'2330',ac:'a',q:100,px:100}],th:[{id:'T001',code:'2330',sid:'S01',status:'exit',useInit:1,exit:{date:'2027-01-04',reason:'stop'}}],tr:[tr('a','2330','2027-01-04',100,100,'T001','sell')]});
   save({sid:'U',rev:'2027-04-20',ustop:'70',why:'x'},'');const n=J('S.theses[1]');T(+n.useInit===0&&run('stPerf(S,S.theses[1]).q')===10,'期初持股賣光後再買回：新論點只有這次買的股數');
-  run(`S.theses.pop();S.trades[1].thesisId='';asNewTh('2330','S01')`);T(run('stPerf(S,S.theses[1]).q')===10,'個股頁建論點也一樣');}else T(false,'測試設定檔要有期初持股'+d);}
+  run(`S.theses.pop();S.trades[1].thesisId='';asNewTh('2330','S01')`);T(run('stPerf(S,S.theses[1]).q')===10,'個股頁建論點也一樣');
+  // 賣出記錯、刪掉：舊論點停在已出場，但期初持股還在，重建論點要算進來
+  reset({init:[{n:'2330',ac:'a',q:100,px:100}],th:[{id:'T001',code:'2330',sid:'S01',status:'exit',useInit:1,exit:{date:'2027-01-04',reason:'stop'}}]});run(`asNewTh('2330','S01')`);T(run('stPerf(S,S.theses[1]).q')===100&&run('S.theses[1].status')==='hold','賣出記錯刪掉後重建論點：期初持股照算');}else T(false,'測試設定檔要有期初持股'+d);}
 {reset({st:{pz:1}});const b={code:'2330',date:TODAY,side:'買進',qty:10,price:80,acct:'主動'},go=(o,f='')=>J(`(()=>{const P=AIP=aiPlan(Object.assign({format:'投資帳本 v1',ai:'測試'},${j(o)}));${f};const w=P.tr.map(t=>t.warn.join()),e=P.tr.map(t=>t.err.join()),on=P.tr.map(t=>t.on),h=P.th.map(t=>t.on);aiApplyTo(P);return{w,e,on,h,n:S.trades.length,note:S.trades.map(x=>x.note),th:S.trades.map(x=>x.thesisId)}})()`),th={code:'2330',strategy:'S01',why:'x'};
  let r=go({trades:[b],theses:[th]},'P.th[0].on=0');T(r.n===0,'匯入：論點沒勾，買進也不會記');
  r=go({trades:[b],theses:[th]},`P.th[0].on=0;nbImpTog(P,'h',0)`);T(r.on[0]===0&&r.n===0,'預覽裡取消論點，買進一起取消');
  r=go({trades:[b],theses:[th]},`P.th[0].on=0;P.tr[0].on=0;P.tr[0].on=1;nbImpTog(P,'t',0)`);T(r.h[0]===1&&r.n===1&&r.th[0]!=='','勾買進，論點一起勾');
  T(/S01 目前暫停新買進/.test(r.w[0])&&/^暫停新買進時買的/.test(r.note[0]),'匯入暫停中的策略：預覽提醒、備註寫明');
- reset();r=go({trades:[b],theses:[{code:'2330',strategy:'S99',why:'x'}]});T(r.n===0&&/論點有錯/.test(r.e[0]),'論點有錯：買進不能匯入');}
+ reset();r=go({trades:[b],theses:[{code:'2330',strategy:'S99',why:'x'}]});T(r.n===0&&/論點有錯/.test(r.e[0]),'論點有錯：買進不能匯入');
+ reset({th:[{id:'T001',code:'2330',sid:'S01',stop:60}],tr:[tr('a','2330','2026-12-01',100,10,'T001')]});r=go({trades:[b],theses:[{code:'2330',strategy:'S02',why:'x'}]},'P.th[0].on=0');T(r.n===2&&r.th[1]==='T001','已經有論點、回覆附的論點沒勾：加碼歸到原本的論點');
+ reset({th:[{id:'T001',code:'2330',sid:'',status:'plan'},{id:'T002',code:'2454',sid:'U',status:'plan'}]});r=go({trades:[b,Object.assign({},b,{code:'2454',price:120})]});T(r.n===0&&/還沒選策略/.test(r.e[0])&&/停損價和重新評估日/.test(r.e[1]),'規劃中缺資料的論點：匯入也要先補齊');}
 {reset({th:[{id:'T001',code:'2330',sid:'',status:'plan'},{id:'T002',code:'2454',sid:'U',status:'plan'}]});const e=c=>run(`asTradeErr(${j(buy({c}))})`);T(/還沒選策略/.test(e('2330'))&&/停損價和重新評估日/.test(e('2454')),'規劃中的論點沒選策略、不歸類沒填停損和重新評估日：先補齊');
  run(`S.theses[1].stop=100;S.theses[1].reviewD='2027-04-01'`);T(e('2454')==='','補齊就可以記');}
-{reset();run(`AT=${j(buy({sid:'U',ustop:'70',rev:'2027-04-20'}))};asAtSet('sid','S01');asPrev();asAtSet('sid','U')`);T(run('AT.ustop')==='70'&&run('AT.stop')!=='70','不歸類和策略來回切換：填好的停損還在');run(`asAtPick('2454')`);T(run('AT.ustop')==='','換代號：停損清掉');}
+{reset();run(`AT=${j(buy({sid:'U',ustop:'70',rev:'2027-04-20'}))};asAtSet('sid','S01');asPrev();asAtSet('sid','U')`);T(run('AT.ustop')==='70'&&run('AT.stop')!=='70','不歸類和策略來回切換：填好的停損還在');run(`asAtPick('2454')`);T(run('AT.ustop')==='','換代號：停損清掉');
+ const type=(f,v)=>H.forEach(h=>{try{h({target:{dataset:{at:f},value:v}})}catch(e){}});type('ustop','66');T(run('AT.ustop')==='66','表單打字有進來');type('c','2454');T(run('AT.ustop')==='66','代號沒變：停損留著');type('c','2317');T(run('AT.c')==='2317'&&run('AT.ustop')==='','打字換代號：停損也清掉');}
 {const h=u=>{reset(u?{use:{loan:1,strat:0}}:{});return run(`(()=>{let H='';const g=$;AT=${j(buy())};const e={set innerHTML(v){H=v},get innerHTML(){return H}};document.__at=e;return nbOff()+'|'+nbNeed(AT)})()`)};T(h(1)==='true|false'&&h(0)==='false|true','關掉策略頁：照原本的方式記');}
 
 console.log(bad?`\n${bad} 項失敗`:'\n全部通過');process.exit(bad?1:0);

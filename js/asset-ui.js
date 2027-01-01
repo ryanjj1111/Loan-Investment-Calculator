@@ -274,8 +274,8 @@ window.asAtPick=c=>{if(c!=AT.c){AT.ustop='';AT.stop='';AT.stopEd=0}AT.c=c;const 
 const asCodeOk=c=>{c=cU(c);return!!c&&(!!(typeof PXL!='undefined'&&PXL[c])||!!(CK&&CK.s&&CK.s[c])||holdings(S).some(o=>cU(o.n)==c))};
 function asNmHtml(){const c=cU(AT&&AT.c);if(!c)return'';if(asCodeOk(c)||AT.cOk)return esc(nameOf(c))+(AT.cOk&&!asCodeOk(c)?' <span class=wn>（不在今天的全市場收盤檔，照你填的用）</span>':'');
  return`<span class=wn>找不到代號「${esc(c)}」：請從下面的建議選一檔</span> <button class=lk onclick="AT.cOk=1;$('atNm').innerHTML=asNmHtml();asTh();asPrev()">仍要使用</button>`}
-document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.at;if(!f||!AT)return;AT[f]=e.target.value;
- if(f=='c'){const v=e.target.value.trim(),V=v.toUpperCase();if(V!=AT.c){AT.ustop='';AT.stop='';AT.stopEd=0}AT.c=V;AT.cOk=0;$('atNm').innerHTML=asNmHtml();const el=$('atSug');if(el){const hits=[];if(v&&!STK[V]){const asc=/^[0-9A-Z]+$/.test(V);for(const c in STK){if(asc?c.startsWith(V):STK[c].includes(v)){hits.push(c);if(hits.length>=6)break}}}el.innerHTML=hits.map(c=>`<button onclick="asAtPick('${c}')">${c} ${esc(STK[c])}</button>`).join('')}asTh()}
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.at;if(!f||!AT)return;const c0=AT.c;AT[f]=e.target.value;
+ if(f=='c'){const v=e.target.value.trim(),V=v.toUpperCase();if(V!=c0){AT.ustop='';AT.stop='';AT.stopEd=0}AT.c=V;AT.cOk=0;$('atNm').innerHTML=asNmHtml();const el=$('atSug');if(el){const hits=[];if(v&&!STK[V]){const asc=/^[0-9A-Z]+$/.test(V);for(const c in STK){if(asc?c.startsWith(V):STK[c].includes(v)){hits.push(c);if(hits.length>=6)break}}}el.innerHTML=hits.map(c=>`<button onclick="asAtPick('${c}')">${c} ${esc(STK[c])}</button>`).join('')}asTh()}
  if(f=='stop')AT.stopEd=1;if(f=='dt')asTh();asPrev()});
 // 記交易建新論點時選所屬主題（族群上限用主題算）
 function asThemeL(){const s=new Set(Object.keys(S.themes||{}));for(const c in S.attr||{}){const t=(S.attr[c]||{}).theme;if(t)s.add(t)}return[...s].sort()}

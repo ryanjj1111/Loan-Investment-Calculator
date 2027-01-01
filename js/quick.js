@@ -258,7 +258,7 @@ window.qtGo = () => {
   if (/^[\s\S]*\{[\s\S]*"(?:trades|positions|theses|format)"/.test(t) && typeof aiOpen == 'function') { AIX = t; QT.txt = ''; QT.msg = ''; aiOpen({ tab: 'paste' }); aiRun(); return }
   const R = qtParse(t, qtEnv()).map(qtFit); QT.rows = R; QT.list = 0; QT.src = null;
   qtHide(0); if (!R.length) { qtMsg('<div class=wn>看不出是哪一筆交易。要有股票、買或賣、股數、價格，例如「賣 2330 100股 1500」。</div>'); return }
-  if (R.length > 1) { qtList(); return } qtOne(R[0]);
+  if (R.length > 1) { if (QTB) { QT.rows = QTB.rows.concat(R); QTB = null } qtList(); return } qtOne(R[0]);   // 單獨記的時候又貼好幾筆：接在原本的清單後面
 };
 // 一筆：還有要問的就先問；都清楚了就打開原本的表單填好
 function qtOne(r) {

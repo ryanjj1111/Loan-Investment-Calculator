@@ -314,7 +314,8 @@ function aiApplyTo(P){
   idOf[it.ref]=T.id;
   if(it.tags.length){B.tags.push({c:it.c,old:(S.tags||{})[it.c]});S.tags=S.tags||{};S.tags[it.c]=it.tags}else if(typeof asTagDef=='function'&&!(S.tags||{})[it.c]){B.tags.push({c:it.c,old:undefined});asTagDef(it.c)}}
  const made=[];
- P.tr.forEach((it,i)=>{if(!it.on||it.err.length||nbImpNo(P,it))return;const x=Object.assign(NEW.trades(),it.x,{src:'ai',batch:B.id},it.pz?{note:nbNote({},it.x.note)}:{},it.noAdd?{note:`規則外加碼：${it.x.note||'AI 匯入，沒寫原因'}`}:{}),tid=it.ref?idOf[it.ref]:it.tid;if(tid)x.thesisId=tid;S.trades.push(x);B.tr.push(x.id);made[i]=x;
+ P.tr.forEach((it,i)=>{if(!it.on||it.err.length||nbImpNo(P,it))return;const x=Object.assign(NEW.trades(),it.x,{src:'ai',batch:B.id},it.pz?{note:nbNote({},it.x.note)}:{},it.noAdd?{note:`規則外加碼：${it.x.note||'AI 匯入，沒寫原因'}`}:{}),T9=it.ref&&!idOf[it.ref]&&x.ac=='a'?asThesisOf(S,x.n):null,tid=it.ref?idOf[it.ref]||(T9?T9.id:''):it.tid;   // 回覆附的論點沒勾：歸到 App 裡已有的那個
+ if(tid)x.thesisId=tid;S.trades.push(x);B.tr.push(x.id);made[i]=x;
   const T=tid?stThesis(S,tid):null,was=T?T.status:'';if(T&&x.k=='buy'){const h=P.th.find(z=>z.ref==it.ref);const pr=h&&h.plan.find(p=>p.trade===i);const row=pr?(T.plan||[]).find(r=>r.n==pr.n):null;if(row&&!row.tid){row.tid=x.id;B.plan.push({id:T.id,tid:x.id})}else{const r0=(T.plan||[]).find(r=>!r.tid);stLinkPlan(T,x);if(r0&&r0.tid==x.id)B.plan.push({id:T.id,tid:x.id})}
    if(!B.th.includes(T.id)&&typeof dfOnBuy=='function'){const o0=T.stop,v=dfOnBuy(T,x,was=='plan'?'plan':'hold');if(v!=null)B.upd.push({id:T.id,f:'stop',old:o0,nw:v});if(was=='plan')T.status='hold'}}});
  for(const it of P.up){if(!it.on||it.err.length)continue;const T=stThesis(S,it.T.id);if(T)for(const d of it.diff)setF(T,d.f,d.nw)}

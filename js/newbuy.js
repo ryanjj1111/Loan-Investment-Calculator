@@ -18,8 +18,9 @@ const nbU=a=>a.i==null&&a.ac=='a'&&a.k=='buy'&&a.sid==ST_U&&!asThesisOf(S,cU(a.c
 // 不歸類的停損用自己的欄位 ustop：和策略算出來的 stop 分開，來回切換不會互相蓋掉
 function nbErr(a){if(nbU(a)){const s=num(a.ustop),p=num(a.px);if(!(s>0))return'不歸類要先填停損價';if(p!=null&&s>=p)return`停損價要低於成交價 ${f2(p)}`;if(!/^\d{4}-\d{2}-\d{2}$/.test(a.rev||'')||a.rev<=TODAY)return'重新評估日要在今天之後';return''}
  if(nbNeed(a))return stStrat(S,a.sid)?'':'這檔還沒有論點：先選一個策略，或按「不歸類」填停損價和重新評估日';
- // 規劃中的論點第一次買：該填的要先補齊
- const T=nbRecent(a)?asThesisOf(S,cU(a.c)):null;if(!T||T.status!='plan')return'';if(!stIsU(T))return stStrat(S,T.sid)?'':`${T.id} 還沒選策略：先到個股頁「完整論點」選策略或「不歸類」`;
+ return nbPlanErr(a)}
+// 規劃中的論點第一次買：該填的要先補齊
+function nbPlanErr(a){const T=nbRecent(a)?asThesisOf(S,cU(a.c)):null;if(!T||T.status!='plan')return'';if(!stIsU(T))return stStrat(S,T.sid)?'':`${T.id} 還沒選策略：先到個股頁「完整論點」選策略或「不歸類」`;
  const no=[num(T.stop)>0?'':'停損價',T.reviewD?'':'重新評估日'].filter(Boolean);return no.length?`${T.id} 是不歸類的規劃，先到個股頁填${no.join('和')}`:''}
 // 規則開始以後買進、到現在還持有，卻沒有論點的（從交易紀錄表、AI 匯入這些地方記的）
 function nbNoTh(S){if(nbOff()||S.demo)return[];const M=new Map(),H=new Set(holdings(S).filter(h=>h.ac=='a'&&h.q>0).map(h=>cU(h.n)));
@@ -28,8 +29,9 @@ function nbNoTh(S){if(nbOff()||S.demo)return[];const M=new Map(),H=new Set(holdi
 // 記買進時選了「不歸類」：建立論點，這檔原本沒有論點的交易、期初持股一起歸入
 function nbMkU(a,x){const c=cU(a.c),h=holdings(S).find(o=>o.ac=='a'&&cU(o.n)==c),T=stNewThesis(S,{code:c,sid:ST_U,status:'hold',created:x.dt,why:String(a.why||'').trim(),wrongIf:String(a.wrongIf||'').trim(),stop:num(a.ustop),useInit:nbIni(c,h)});
  T.reviewD=a.rev;nbTake(T);S.theses.push(T);if(typeof tlNewM=='function')tlNewM(T,'記交易時建立（不歸類）');if(typeof asTagDef=='function')asTagDef(c);return T}
-// 期初持股只能歸給一個論點：以前的論點納入過（例如賣光後又買回），新的就不再算
-const nbIni=(c,h)=>h&&h.iq>0&&!(S.theses||[]).some(t=>+t.useInit&&cU(t.code)==cU(c))?1:0;
+// 期初持股只能歸給一個論點：以前的論點納入過、而且真的賣完了（之後又買回），新的就不再算。
+// 出場的論點還剩股數（賣出記錯、後來刪掉）的，期初持股還在，照算
+const nbIni=(c,h)=>h&&h.iq>0&&!(S.theses||[]).some(t=>+t.useInit&&cU(t.code)==cU(c)&&(t.status!='exit'||!(stPerf(S,t).q>0.0001)))?1:0;
 function nbTake(T){let n=0;for(const x of S.trades||[])if(x.ac=='a'&&cU(x.n)==cU(T.code)&&!x.thesisId&&x.k!='div'){x.thesisId=T.id;n++}return n}
 
 // ---------- 不歸類的成績：不屬於任何策略的主動部位（不歸類論點、沒有論點的買進和期初持股），和同樣的錢同時間買基準 ETF 比
@@ -50,9 +52,9 @@ const nbAskQ=a=>{const w=/^暫停新買進時買的/.test(String(a.note||''))?''
 
 // ---------- AI 匯入：買進的論點有錯、或預覽裡沒勾，都算沒有論點，不能匯入
 const nbImpTh=(P,it)=>it.ref?P.th.find(z=>z.ref==it.ref&&!z.err.length)||null:null,nbImpA=(P,it)=>({i:null,ac:it.x.ac,k:it.x.k,c:it.x.n,dt:it.x.dt,sid:(nbImpTh(P,it)||{}).sid||''});
-const nbImpNo=(P,it)=>!it.err.length&&!it.tid&&!(nbImpTh(P,it)||{}).on&&nbNeed(nbImpA(P,it));
+const nbImpNo=(P,it)=>!it.err.length&&!(nbImpTh(P,it)||{}).on&&(!it.tid&&nbNeed(nbImpA(P,it))||!!nbPlanErr(nbImpA(P,it)));
 function nbImpChk(P){for(const it of P.tr){if(it.err.length)continue;const h=nbImpTh(P,it),w=nbWhy(nbImpA(P,it));
-  if(!h&&nbImpNo(P,it)){it.err.push(`${it.x.n} 還沒有論點${P.th.some(z=>z.c==it.x.n&&z.err.length)?'（回覆裡的論點有錯）':''}：到「＋記交易」選策略或「不歸類」來記，或先建好論點再匯入`);continue}
+  if(!h&&nbImpNo(P,it)){it.err.push(nbPlanErr(nbImpA(P,it))||`${it.x.n} 還沒有論點${P.th.some(z=>z.c==it.x.n&&z.err.length)?'（回覆裡的論點有錯）':''}：到「＋記交易」選策略或「不歸類」來記，或先建好論點再匯入`);continue}
   if(w){it.pz=1;it.warn.push(`⏸ ${w}。已經買了才匯入，備註會寫明`)}if(nbImpNo(P,it))it.on=0}}
 // 預覽裡論點和買進連著勾：取消論點，沒有論點的買進也取消；勾買進，論點一起勾。回傳跟著改的 [[種類, 第幾筆, 勾不勾]]
 function nbImpTog(P,k,i){const out=[];if(k=='h'&&!P.th[i].on)P.tr.forEach((t,j)=>{if(t.on&&t.ref==P.th[i].ref&&nbImpNo(P,t)){t.on=0;out.push(['t',j,0])}});
