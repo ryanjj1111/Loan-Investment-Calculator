@@ -1,0 +1,21 @@
+// 影子帳本頁的模擬帳戶（js/shadow-view.js）：只顯示私人 repo 算好的結果。數字都是虛構的
+import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const box = { innerHTML: '' }, LS = {}, ctx = vm.createContext({ console, document: { getElementById: () => box }, TODAY: '2027-02-10', addMon: d => d });
+vm.runInContext(`window=globalThis;const $=()=>document.getElementById(),esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),tipI=t=>'ⓘ',asC=()=>'',asPct=v=>v,ckMD=d=>d.slice(5).replace('-','/');
+const ls=(k,v)=>{if(v!==undefined)__LS[k]=v;return __LS[k]||null};`.replace('window=globalThis;', 'globalThis.window=globalThis;'), Object.assign(ctx, { __LS: LS }));
+vm.runInContext(rd('js/trend-ui.js') + '\n;\n' + rd('js/shadow-view.js'), ctx);
+let bad = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) bad++; }, run = c => vm.runInContext(c, ctx);
+const st = id => ({ id, name: '測試' + id, ver: 1, light: '⚪', lightTxt: '', sig: {}, open: {}, live: {}, replay: {}, base: {} });
+const a = (o = {}) => Object.assign({ nav: [100, 110, 104], b0: [100, 101, 99], be: [100, 100.5, 99.8], ex: [0, 50, 55], ret: 4, mdd: -5.5, rb0: -1, rbe: -0.2, mb0: -2, mbe: -0.7, exA: 35, n: { sig: 9, buy: 4, part: 1, cash: 5, grp: 0, px: 0 }, hold: [{ id: 'Q1', c: '2330', n: '台積電', d: '2027-01-05', w: 30.1 }], rnd: { n: 200, ret: [-2, 1, 6], mdd: [-8, -5, -3], rank: 70 } }, o), none = { nav: [], b0: [], be: [], ex: [], ret: 0, mdd: 0, rb0: 0, rbe: 0, mb0: 0, exA: 0, n: { sig: 0, buy: 0 }, hold: [] };
+const show = (D, k = 'replay', ac = '') => { LS.lcsh = JSON.stringify(D); run(`SH.k='${k}';SH.ac='${ac}';shRender()`); return box.innerHTML; };
+const base = { strat: [st('S01'), st('S02')], trades: [], lastD: '2027-01-07', upd: '', live: '2027-01-08' }, acct = { v: 1, days: { live: [], replay: ['2027-01-05', '2027-01-06', '2027-01-07'] }, s: { S01: { w: 3.3, def: 1, live: none, replay: a() }, S02: { w: 5, def: 0, live: none, replay: none } } };
+{ const h = show(base); ok(!/模擬帳戶/.test(h) && !/<b>逐筆<\/b>/.test(h) && /測試S01/.test(h), '舊的摘要沒有模擬帳戶：照原本顯示'); }
+{ const h = show({ ...base, acct }); ok(/模擬帳戶/.test(h) && /\+4\.0%/.test(h) && /同曝險 0050 -0\.2%・最多跌 -5\.5%/.test(h) && /1 檔、投入 55%/.test(h) && !/<svg/.test(h), '一列：報酬、同曝險、最多跌、持股；沒點開不畫圖');
+  ok((h.match(/shSet\('ac'/g) || []).length === 1, '沒有訊號的策略不列'); ok(/<b>逐筆<\/b>/.test(h), '下面的逐筆另外標題'); }
+{ const h = show({ ...base, acct }, 'replay', 'S01'); ok(/<svg/.test(h) && (h.match(/<path/g) || []).length === 3 && /錢用完 5/.test(h) && /-2\.0%～\+6\.0%/.test(h) && /2330 台積電 30\.1%/.test(h) && /還是用預設值/.test(h), '點開：三條線、買不到的原因、隨機範圍、持股、上限用預設的提醒');
+  run(`shTog('b0')`); ok((box.innerHTML.match(/<path/g) || []).length === 2, '點圖例可以關掉線'); run(`SH.hid=''`); }
+ok(/還沒開始/.test(show({ ...base, acct }, 'live')), '正式期間還沒有交易日：寫還沒開始');
+ok(/滿 2 個交易日才畫圖/.test(show({ ...base, acct: { ...acct, days: { ...acct.days, replay: ['2027-01-05'] }, s: { S01: { w: 3, def: 0, live: none, replay: a({ nav: [100], b0: [100], be: [100], ex: [3], rnd: undefined }) } } } }, 'replay', 'S01')) && /先買誰都一樣/.test(box.innerHTML), '只有一天不畫圖；全部買得到時不列隨機');
+ok(!/<img/.test(show({ ...base, acct: { ...acct, s: { S01: { w: 3, def: 0, live: none, replay: a({ hold: [{ c: '<img src=x>', n: '<img>', w: 1 }] }) } } } }, 'replay', 'S01')), '文字會轉義');
+console.log(bad ? `\n${bad} 項失敗` : '\n全部通過'); process.exit(bad ? 1 : 0);

@@ -57,7 +57,7 @@ function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.si
 // 啟用中策略的規則（給每週候選篩選用）：只有規則文字，沒有個人金額
 function bsStrat(S){const L=['## 啟用中的策略',''],SL=(S.strategies||[]).filter(s=>+s.on).sort((a,b)=>a.id<b.id?-1:1),ln=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
  for(const st of SL){L.push(`### ${st.id} ${st.name||''}（v${st.ver||1}${st.term?`｜${st.term}期`:''}）`,'');if(st.logic)L.push(`- 邏輯：${String(st.logic).trim()}`);
-  {const P=[];if(num(st.stopPct))P.push(`預設停損 ${num(st.stopPct)}%`);if(num(st.sizeStop))P.push(`算股數的停損距離 ${num(st.sizeStop)}%`);if(num(st.sysStop))P.push(`系統性下跌停損 均價 −${num(st.sysStop)}%`);if(num(st.riskPct))P.push(`每筆風險 ${num(st.riskPct)}%`);if(P.length)L.push(`- 參數：${P.join('｜')}`)}
+  {const P=[];if(num(st.stopPct))P.push(`預設停損 ${num(st.stopPct)}%`);if(num(st.sizeStop))P.push(`算股數的停損距離 ${num(st.sizeStop)}%`);if(num(st.sysStop))P.push(`系統性下跌停損 均價 −${num(st.sysStop)}%`);if(num(st.riskPct))P.push(`每筆風險 ${num(st.riskPct)}%`);P.push(`個股上限 ${num(st.capStock)??ST_CAP.stock}%`,`主題上限 ${num(st.capGroup)??ST_CAP.group}%`);L.push(`- 參數：${P.join('｜')}`)}
   if(nbPz(st))L.push('- 暫停新買進：條件符合也先不買新的一檔；已經持有的照原本的計畫');
   for(const[k,lb]of[['screen','選什麼'],['entry','何時買'],['exit','何時賣']]){const X=ln(st[k]);if(!X.length)continue;L.push(`- ${lb}：`);for(const x of X)L.push('  '+(/^\d+[.、]/.test(x)?x:'- '+x))}L.push('')}
  if(!SL.length)L.push('（沒有啟用中的策略）','');return L.join('\n')}
