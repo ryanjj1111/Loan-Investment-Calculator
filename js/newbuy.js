@@ -26,10 +26,11 @@ function nbMkU(a,x){const c=cU(a.c),h=holdings(S).find(o=>o.ac=='a'&&cU(o.n)==c)
 function nbTake(T){let n=0;for(const x of S.trades||[])if(x.ac=='a'&&cU(x.n)==cU(T.code)&&!x.thesisId&&x.k!='div'){x.thesisId=T.id;n++}return n}
 
 // ---------- 不歸類的成績：不屬於任何策略的主動部位（不歸類論點、沒有論點的買進和期初持股），和同樣的錢同時間買基準 ETF 比
-function nbScore(S){const u=stUntagged(S,'a'),L=stThesisItems(S).filter(o=>stIsU(o.T)||!stStrat(S,o.T.sid)).concat(u.unc.concat(u.ini).map(p=>({p,closed:!p.open}))),a=stAgg(L),ex=a.plOk?a.ex:null;
- return{n:a.n,open:a.open,inv:a.inv,pl:a.pl,ret:a.plOk?a.ret:null,ex,over:ex!=null&&ex<=-NB_LAG}}
-function nbScoreTxt(z){if(!z.n)return'還沒有不歸類的部位。';if(z.ex==null)return`和同金流 ${bmC(S)} 的比較還算不出來（缺現價，或缺買進當天的 ${bmC(S)} 價格）。`;
- return`不歸類目前 ${stPct(z.ret)}，同樣的錢買 ${bmC(S)} 是 ${stPct(z.ret-z.ex)}，${z.ex>=0?'領先':'落後'} ${Math.abs(z.ex).toFixed(1)} 個百分點。`}
+// 買進當天還沒收盤、或缺現價的，基準 ETF 算不出來：先不算進來（skip 幾檔）
+function nbScore(S){const u=stUntagged(S,'a'),P=stThesisItems(S).filter(o=>stIsU(o.T)||!stStrat(S,o.T.sid)).map(o=>o.p).concat(u.unc,u.ini).filter(p=>p.inv>0),K=P.filter(p=>p.pl!=null&&p.bmRet!=null);
+ const inv=K.reduce((a,p)=>a+p.inv,0),pl=K.reduce((a,p)=>a+p.pl,0),bm=K.reduce((a,p)=>a+p.bmRet/100*p.inv,0),ret=inv>0?pl/inv*100:null,ex=inv>0?(pl-bm)/inv*100:null;return{n:P.length,skip:P.length-K.length,inv,pl,ret,ex,over:ex!=null&&ex<=-NB_LAG}}
+function nbScoreTxt(z){if(!z.n)return'還沒有不歸類的部位。';if(z.ex==null)return`和同金流 ${bmC(S)} 的比較還算不出來（缺現價，或缺買進當天的 ${bmC(S)} 收盤價）。`;
+ return`不歸類目前 ${stPct(z.ret)}，同樣的錢買 ${bmC(S)} 是 ${stPct(z.ret-z.ex)}，${z.ex>=0?'領先':'落後'} ${Math.abs(z.ex).toFixed(1)} 個百分點。${z.skip?`（${z.skip} 檔缺價格，先沒算）`:''}`}
 const nbScoreTip=()=>`不歸類沒有策略規則，也沒有回測，所以單獨算成績。算的是所有不屬於策略的主動部位：不歸類的論點、沒有論點的買進和期初持股（從撥款日收盤起算），含已經賣掉的。\n落後同金流 ${bmC(S)} ${NB_LAG} 個百分點，就先暫停不歸類的新買進。App 只提醒，不會擋。`;
 function nbScoreHtml(big){const z=nbScore(S);if(big&&!z.n)return'';return`<div class="${z.over?'wn':big?'':'h'}">${big?'<b>不歸類的成績</b>：':''}${esc(nbScoreTxt(z))}${z.over?`<b>⏸ 落後超過 ${NB_LAG} 個百分點，照規則先暫停不歸類的新買進。</b>`:''}${big&&!z.over&&z.ex!=null?`<span class=h>落後 ${NB_LAG} 個百分點就暫停新買進。</span>`:''}${tipI(nbScoreTip(),'不歸類的成績')}</div>`}
 
@@ -44,7 +45,7 @@ const nbTgPx=(T,X)=>nbOwn(T,X)?num(T&&T.tgtPx):null;   // 手填的目標價；�
 const nbTg=T=>{try{return typeof exTrig=='function'?exTrig(T).filter(o=>o.dir=='≥'):[]}catch(e){return[]}};
 const nbTgTxt=T=>nbOwn(T)?String(num(T.tgtPx)??'—'):nbTg(T).map(o=>`${o.ap?'約 ':''}${f2(o.px)}（${o.what}）`).join('、')||'照策略規則';
 function nbTgHtml(T,inpH){if(nbOwn(T))return`<label>目標價（選填）${inpH}</label>`;const L=nbTg(T),old=num(T.tgtPx);
- return`<div class=nbtg><span>目標價${tipI('照這個策略的【何時賣】算：App 算得出價位的（回到前高、本益比或股價淨值比到區間上緣）。會跟著股價和財報更新；已經到了的看「要做的事」。','目標價')}</span>${L.length?L.map(o=>`<div><b>${o.ap?'約 ':''}${f2(o.px)}</b> <span class=h>${esc(o.what)}${o.act?' → '+esc(o.act):''}</span></div>`).join(''):'<div class=h>策略沒有還沒到的停利價位</div>'}${old!=null?`<div class=h>以前手填的 ${f2(old)} 不再用</div>`:''}</div>`}
+ return`<div class=nbtg><span>目標價${tipI('照這個策略的【何時賣】算：App 算得出價位的（回到前高、本益比或股價淨值比到區間上緣）。會跟著股價和財報更新；已經到了的看「要做的事」。','目標價')}</span>${L.length?L.map(o=>`<div><b>${o.ap?'約 ':''}${f2(o.px)}</b> <span class=h>${esc(o.what)}${o.act?' → '+esc(o.act):''}</span></div>`).join(''):'<div class=h>這個策略現在沒有算得出的停利價位</div>'}${old!=null?`<div class=h>以前手填的 ${f2(old)} 不再用</div>`:''}</div>`}
 
 // ---------- 和現有主動持股的相關：近 60 個交易日的每日漲跌，逐檔算相關係數再平均。只提醒，不影響能不能買
 let NB_PX={K:new Set(),D:{}},NB_Q=null,NB_F={};
