@@ -263,9 +263,11 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
   const sh=p.px!=null&&num(T.stop)!=null&&p.px<=num(T.stop),SY=typeof exSysStop=='function'?exSysStop(T):null,EV=T.status=='hold'&&typeof exEval=='function'?exEval(T):[];
   if(SY){if(p.px!=null&&p.px<=SY.px)A.push({k:'stop',lv:'bad',th:T.id,sys:SY.px,t:`${T.id} ${nm(c)} 系統性下跌：現價 ${p.px} 已跌破均價 −${SY.pct}%（${SY.px}）`});
    else if(sh||EV.some(x=>x.r&&x.r.v===true&&exSysOff(x,SY)))A.push({k:'sys',lv:'wn',th:T.id,t:`${T.id} ${nm(c)} ${exSysTxt(SY)}`})}
-  else if(sh)A.push({k:'stop',lv:'bad',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已跌破停損價 ${T.stop}`});
+  else if(sh)A.push({k:'stop',lv:'bad',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已跌破${T.df?'最後防線':'停損價'} ${T.stop}`});
   if(T.status=='hold'){for(const x of EV){if(!x.r||x.r.v!==true||(T.exAck||{})[x.key])continue;if(/停損/.test(x.lb)&&(sh||SY))continue;if(SY&&exSysOff(x,SY))continue;
    const nt=typeof exNewTxt=='function'?exNewTxt(T,x.key):'',w=nt?nt.split('（')[0]:String(x.hit||x.r.why||'').split('；')[0];A.push({k:'exit',lv:x.frac===1?'bad':'wn',th:T.id,key:x.key,t:`${T.id} ${nm(c)}：${x.lb||'出場條件'}成立 → ${x.act||'照規則處理'}${w?'（'+(w.length>36?w.slice(0,36)+'…':w)+'）':''}`})}}
+  // 不照做的期限到了、規則還成立（2027-01-01）：沒有寫新理由就照規則賣；已經跌破最後防線的看上面那一條
+  if(!sh&&typeof dfDue=='function'&&dfDue(T)){const k0=T.df.keys[0],x=EV.find(z=>z.key==k0);A.push({k:'exit',lv:'bad',th:T.id,key:k0,due:1,t:`${T.id} ${nm(c)}：不照做的期限 ${stMD(T.df.by)} 到了，沒有寫新理由就照規則賣 → ${x&&x.act||'全部賣出'}`})}
   if(p.px!=null&&num(T.tgtPx)!=null&&p.px>=num(T.tgtPx))A.push({k:'tgt',lv:'ok',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已達目標價 ${T.tgtPx}`});
 
   if(since<=rd&&!(T.reviews||[]).some(r=>r.kind=='營收'&&r.date>=rd))A.push({k:'rev',lv:'wn',th:T.id,t:`${T.id} ${nm(c)}：請檢查上月營收是否仍支持論點`});
@@ -285,7 +287,7 @@ window.stAdjApply=id=>{const T=stThesis(S,id);if(!T)return;const E2=stAdjPend(T)
  const F=[['stop','停損價'],['tgtPx','目標價'],['stop0','進場停損'],['px0','進場價'],['hi0','進場時 52 週高點']];if(!(T.baseAuto&&String(T.baseAuto).endsWith('|'+T.basePx)))F.push(['basePx','起算價']);
  const ch=F.filter(([k])=>num(T[k])!=null).map(([k,l])=>[k,l,num(T[k]),+(num(T[k])*K).toFixed(2)]);
  if(!confirm(`${c} ${nameOf(c)}：${stMD(d)} 股價單位改變（×${K.toFixed(4)}）。換算這些數字？\n`+(ch.map(x=>`${x[1]}：${x[2]} → ${x[3]}`).join('\n')||'（沒有要換算的數字）')))return;
- T.adjLog=(T.adjLog||[]).concat([{d:TODAY,ev:E2.map(e=>e[0]),k:+K.toFixed(6),ch:ch.map(x=>[x[0],x[2],x[3]])}]);for(const x of ch){T[x[0]]=x[3];if(typeof tlAdd=='function'&&(x[0]=='stop'||x[0]=='tgtPx'))tlAdd(S,{id:T.id,f:x[0],o:x[2],n:x[3],src:'app'})}T.adjD=d;
+ T.adjLog=(T.adjLog||[]).concat([{d:TODAY,ev:E2.map(e=>e[0]),k:+K.toFixed(6),ch:ch.map(x=>[x[0],x[2],x[3]])}]);for(const x of ch){T[x[0]]=x[3];if(typeof tlAdd=='function'&&(x[0]=='stop'||x[0]=='tgtPx'))tlAdd(S,{id:T.id,f:x[0],o:x[2],n:x[3],src:'app'})}if(T.df&&num(T.df.from)!=null)T.df.from=+(num(T.df.from)*K).toFixed(2);T.adjD=d;
  const has=(S.trades||[]).some(x=>x.k=='sdiv'&&cU(x.n)==c&&x.dt>=E2[0][0]);if(!has){const pd=new Date(d+'T00:00:00Z');pd.setUTCDate(pd.getUTCDate()-1);const q0=(sharesAt(S,pd.toISOString().slice(0,10))['a|'+c]||0),add=Math.round(q0*(1/K-1));
   if(add>0&&confirm(`同時記一筆配股 ${add.toLocaleString()} 股（${stMD(d)}，${q0.toLocaleString()} 股 × ${(1/K-1).toFixed(4)}）？\n股數以券商 App 為準，之後可以在交易紀錄修改。`)){const x=NEW.trades();Object.assign(x,{dt:d,ac:'a',k:'sdiv',n:c,q:String(add),px:'',note:'配股／分割（換算時自動建議）',thesisId:T.id});S.trades.push(x)}}
  save();if(typeof stBuild=='function')stBuild();if(typeof upd=='function')upd();if(typeof asCalc=='function')asCalc();toast(`${T.id} 已換算`,0)};
@@ -321,7 +323,7 @@ function stThDefaults(S,T,px){const st=stStrat(S,T.sid);if(!st)return T;if(!T.wr
 // 狀態自動：沒買過＝規劃中、有股數＝持有中、股數歸零＝已出場（手動標記的已出場不會改回）
 function stSync(S){let ch=stBaseFix(S);for(const T of S.theses||[]){if(T.status=='exit')continue;const p=stPerf(S,T),s=!p.first?'plan':p.open?'hold':'exit';
  if(s!=T.status){T.status=s;if(s=='exit'){T.exit=T.exit||{};if(!T.exit.date)T.exit.date=p.end||TODAY}ch++}
- if(T.status=='hold'){ch+=stEntryRec(S,T,p);if(typeof exSnap=='function')ch+=exSnap(T);if(typeof exRearm=='function')ch+=exRearm(T)}}return ch}
+ if(T.status=='hold'){ch+=stEntryRec(S,T,p);if(typeof exSnap=='function')ch+=exSnap(T);if(typeof exRearm=='function')ch+=exRearm(T);if(typeof dfSync=='function')ch+=dfSync(T)}}return ch}
 // 第一次持有時記下：進場時的停損價（之後改停損不影響，用來算 R 倍數）、進場價、每股風險，以及 52 週高點、融資餘額（出場條件用）
 // 之前就持有的論點用「第一次看到」的值補記，標示 rec0='補記'
 function stEntryRec(S,T,p){let ch=0;const c=cU(T.code);

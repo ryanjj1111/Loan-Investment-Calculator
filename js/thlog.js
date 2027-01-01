@@ -10,6 +10,7 @@ function tlClip(s){s=String(s??'');return s.length>TL_MAX?s.slice(0,TL_MAX)+'…
 // 記一筆；值沒有變就不記。回傳記下的那筆（或 null）
 function tlAdd(S,e){if(!e||!e.id||!TL_F[e.f])return null;const o=tlVal(e.o),n=tlVal(e.n);if(e.f!='_new'&&o===n)return null;
  const r={at:e.at||new Date().toISOString(),id:e.id,f:e.f,o:tlClip(o),n:tlClip(n),src:e.src=='ai'||e.src=='app'?e.src:'m'};if(e.b)r.b=e.b;if(e.ai)r.ai=String(e.ai);if(e.undo)r.undo=1;
+ if(e.w)r.w=e.w;if(e.why)r.why=tlClip(e.why);if(e.tr)r.tr=e.tr;if(e.p)r.p=1;   // 停損往下改的種類與原因、App 依哪一筆買進調的（stopline.js）
  S.thLog=Array.isArray(S.thLog)?S.thLog:[];S.thLog.push(r);return r}
 // 停損往下調（放寬）：只看停損價，兩邊都是數字、新的比舊的低
 function tlLoose(r){if(!r||r.f!='stop')return false;const o=parseFloat(r.o),n=parseFloat(r.n);return isFinite(o)&&isFinite(n)&&n<o}
@@ -37,14 +38,17 @@ if(typeof document!='undefined'&&document.addEventListener){
   const m=d.p&&TL_P.exec(d.p);if(m){const T=(S.theses||[])[+m[1]];if(T)TL_FOC={el:t,id:T.id,f:m[2],o:tlCopy(T[m[2]])};return}
   if(d.pl!==undefined){const id=String(d.pl).split('|')[0],T=typeof stThesis=='function'?stThesis(S,id):null;if(T&&!(TL_FOC&&TL_FOC.id==id&&TL_FOC.f=='pillars'&&TL_FOC.el===t))TL_FOC={el:t,id,f:'pillars',o:tlCopy(T.pillars)}}});
  document.addEventListener('change',e=>{const F=TL_FOC;if(!F||F.el!==e.target||typeof S=='undefined')return;tlChanged(F)});}
-function tlChanged(F){const T=typeof stThesis=='function'?stThesis(S,F.id):null;if(!T)return null;const r=tlAdd(S,{id:F.id,f:F.f,o:F.o,n:T[F.f],src:'m'});if(r){F.o=tlCopy(T[F.f]);if(typeof save=='function')save()}return r}
+function tlChanged(F){const T=typeof stThesis=='function'?stThesis(S,F.id):null;if(!T)return null;
+ // 持有中的停損只能往上；往下改整檔 1 次，不准就改回原本的（2027-01-01）
+ const g=F.f=='stop'&&typeof dfEdit=='function'?dfEdit(T,F.o,T.stop):null;if(g===false){T.stop=F.o;if(F.el&&'value'in F.el)F.el.value=F.o??'';if(typeof save=='function')save();return null}
+ const r=tlAdd(S,{id:F.id,f:F.f,o:F.o,n:T[F.f],src:'m',...(g||{})});if(r){F.o=tlCopy(T[F.f]);if(typeof save=='function')save()}return r}
 // 手動建立論點（記交易、從持股、觀察名單轉入、換策略、策略頁新增）也記一筆
 function tlNewM(T,how){if(!T||typeof S=='undefined')return null;return tlAdd(S,{id:T.id,f:'_new',o:'',n:`${T.code||'（代號未填）'}（${T.sid||'未指定策略'}）停損 ${T.stop===''||T.stop==null?'—':T.stop}、目標價 ${T.tgtPx===''||T.tgtPx==null?'—':T.tgtPx}${how?'；'+how:''}`,src:'m'})}
 // ---------- 個股頁「📜 修改紀錄」
 const tlT=s=>{try{const d=new Date(s);return d.toLocaleDateString('sv-SE')+' '+d.toTimeString().slice(0,5)}catch(e){return String(s||'')}};
-function tlSrcN(r){return r.src=='ai'?`AI${r.ai?'｜'+r.ai:''}${r.undo?'｜整批復原':''}`:r.src=='app'?'App 換算':'手動'}
+function tlSrcN(r){return r.src=='ai'?`AI${r.ai?'｜'+r.ai:''}${r.undo?'｜整批復原':''}`:r.src=='app'?(r.tr?'App 依買進價調整':'App 換算'):'手動'}
 function tlOrigin(T){const at=T.src=='ai'?tlBatchAt(T.batch):'';return`建立：${T.created||'—'}${T.src=='ai'?`，由 AI 匯入${at?'（'+tlT(at)+'）':''}`:T.convFrom?`，由 ${T.convFrom.id} 換策略`:''}；改版（2026-12-17）前的修改沒有紀錄`}
 function tlHtml(T){if(!T||typeof S=='undefined')return'';const L=tlOf(S,T.id).slice().reverse(),nl=L.filter(tlLoose).length,ori=L.some(r=>r.f=='_new')?'':tlOrigin(T);
  const e=typeof esc=='function'?esc:x=>String(x);
- const row=r=>`<div class=aslr><span>${e(tlT(r.at))}</span><span>${r.f=='_new'?`建立論點：${e(r.n)}`:`${e(TL_F[r.f]||r.f)}：${e(r.o||'（空白）')} → ${e(r.n||'（空白）')}`} <small class=h>（${e(tlSrcN(r))}）</small>${tlLoose(r)?' <b class=bad>⬇ 停損放寬</b>':''}</span></div>`;
+ const row=r=>`<div class=aslr><span>${e(tlT(r.at))}</span><span>${r.f=='_new'?`建立論點：${e(r.n)}`:`${e(TL_F[r.f]||r.f)}：${e(r.o||'（空白）')} → ${e(r.n||'（空白）')}`} <small class=h>（${e(tlSrcN(r))}）</small>${tlLoose(r)?r.w=='df0'?' <b class=wn>不照做：設最後防線</b>':r.w=='ok'?'':r.src=='app'?' <span class=h>照新均價算</span>':' <b class=bad>⬇ 停損放寬</b>':''}${r.why?`<div class=h>原因：${e(r.why)}</div>`:''}</span></div>`;
  return`<details><summary class=h>📜 修改紀錄（${L.length} 筆${nl?`，停損放寬 ${nl} 次`:''}）</summary>${L.map(row).join('')||'<div class=h>還沒有修改過。</div>'}${ori?`<div class=h>${e(ori)}</div>`:''}</details>`}

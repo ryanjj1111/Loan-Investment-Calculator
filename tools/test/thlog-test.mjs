@@ -28,13 +28,14 @@ T(run('S.impLog.length')===2&&run(`S.impLog[0].id`)==='b2','舊批次搬進永�
 T(run(`JSON.stringify(S.impLog[1].ch)`)==='[{"id":"T001","f":"stop","o":"90"}]'&&run(`S.impLog[0].undone`)==='2026-11-22','舊批次的欄位舊值保留（不在清單的欄位略過）、已復原照記');
 // AI 匯入修改論點：記舊值和新值、標 AI 和批次；建立新論點記一筆「建立論點」含停損和目標價
 const th0=run(`S.theses.find(t=>t.status!='exit').id`);ctx.__id=th0;
-run(`S.thLog=[];S.impLog=[];S.imports=[];__P=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',updates:[{thesis:__id,stop:1,target:999}],theses:[{code:'0050',strategy:'S01',why:'測試',stop:80,target:150,targetNote:'到價先賣一半'}]})`);
+run(`__st0=num(stThesis(S,__id).stop);S.thLog=[];S.impLog=[];S.imports=[];__P=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',updates:[{thesis:__id,stop:__st0+1,target:999}],theses:[{code:'0050',strategy:'S01',why:'測試',stop:80,target:150,targetNote:'到價先賣一半'}]})`);
 run(`for(const it of __P.up)it.on=1;for(const it of __P.th)it.on=1;__B=aiApplyTo(__P);__B.sum='測試';tlMigrate(S);S.impLog.unshift(tlImpSum(S,__B,0));`);
 const L=JSON.parse(run('JSON.stringify(S.thLog)'));
 const st=L.find(r=>r.id==th0&&r.f=='stop'),tg=L.find(r=>r.id==th0&&r.f=='tgtPx'),nw=L.find(r=>r.f=='_new');
-T(st&&st.n==='1'&&st.src=='ai'&&st.ai=='Claude'&&st.b==run('__B.id'),'AI 改停損：記新值、來源 AI、批次');
+T(st&&+st.n===run('__st0')+1&&st.src=='ai'&&st.ai=='Claude'&&st.b==run('__B.id'),'AI 改停損：記新值、來源 AI、批次');
 T(tg&&tg.n==='999','AI 改目標價也記');
-T(st&&run(`tlLoose(${JSON.stringify(st)})`)===(+st.o>1),'AI 把停損往下調標成放寬');
+T(st&&run(`tlLoose(${JSON.stringify(st)})`)===false,'AI 把停損往上調，不算放寬');
+{const r=JSON.parse(run(`(()=>{const T=stThesis(S,__id),p=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',updates:[{thesis:__id,stop:1,target:998}]}),u=p.up[0];return JSON.stringify({s:T.status,f:u.diff.map(d=>d.f),w:u.warn.join()})})()`));T(r.s=='hold'&&r.f.join()=='tgtPx'&&/不能用匯入/.test(r.w),'持有中的停損不能用匯入往下改，其他欄位照改');}
 T(nw&&/0050/.test(nw.n)&&/停損 80/.test(nw.n)&&/目標價 150/.test(nw.n)&&/到價先賣一半/.test(nw.n),'AI 建立論點：記停損、目標價和出場文字');
 T(run(`__B.upd.every(u=>'nw' in u)`)===true,'批次裡的修改多存新值（整批復原用舊值，顯示用新值）');
 T(run(`S.impLog[0].id`)===run('__B.id')&&!run('S.impLog[0].ch'),'新批次的摘要進永久紀錄（欄位修改在 thLog，不重複存）');

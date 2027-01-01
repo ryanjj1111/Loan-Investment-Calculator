@@ -44,6 +44,7 @@ function aaStock(c){const T=aaThOf(c),st=T?stStrat(S,T.sid):(AA.sid?stStrat(S,AA
  const pos=[];if(E.tot>0&&E.by[c])pos.push(`占主動資本 ${(E.by[c]/E.tot*100).toFixed(1)}%`);if(px!=null){const pd=PN.d||'',sl=pxStale(pd);pos.push(`現價 ${f2(px)}（${pd?ckMD(pd)+' ':''}${PN.auto?'收盤':'自己填的'}${sl?`；⚠️ 不是最新，最近交易日是 ${ckMD(sl)}`:''}）`)}if(avg!=null){pos.push(`策略均價 ${f2(avg)}`);if(px!=null)pos.push(`起算後損益 ${aaPct((px/avg-1)*100)}`)}
  if(stop!=null&&px!=null){if(stStopBroken(stop,px)){pos.push(`停損 ${f2(stop)}：已觸發、還沒執行（現價比停損低 ${((1-px/stop)*100).toFixed(1)}%）`);if(qty)pos.push(`停損風險：損失已經發生，看未實現損益${avg!=null?`（起算後 ${aaPct((px/avg-1)*100)}）`:''}`)}
   else{pos.push(`停損 ${f2(stop)}（距現價 ${aaPct((stop/px-1)*100)}）`);if(E.tot>0&&qty)pos.push(`停損風險占主動資本 ${(qty*(px-stop)/E.tot*100).toFixed(1)}%${st&&num(st.riskPct)!=null?'（策略每筆 '+st.riskPct+'%）':''}`)}}
+ if(T&&T.df)pos.push(`不照做中（${T.df.d} 起）：收盤跌破 ${f2(num(T.stop))} 就賣，期限 ${T.df.by}${dfDue(T)?'（已經到了，沒有新理由就照規則賣）':''}`);
  {const SY=T&&typeof exSysStop=='function'?exSysStop(T):null;if(SY)pos.push(exSysTxt(SY)+'（策略版本的規則，三項客觀檢查都成立）')}
  const rm=T&&p&&typeof stRmul=='function'?stRmul(T,p.ret):null;if(rm!=null)pos.push(`${rm>=0?'+':''}${rm.toFixed(2)}R`);
  if(AA.amt&&qty)pos.push(`股數 ${qty.toLocaleString()}｜市值 ${W2(mv)} 萬`);
@@ -83,7 +84,7 @@ function aaBuyLine(c,T,st){const PN=pxNow(c),px=PN?PN.v:null;if(px==null)return'
  const add=q*px,cap=stCapStock(S,c,st),g=stGrpOf(S,c)[0],gv=g?(E.grp[g]||0):0,gc=g?stCapGroup(S,g,st):null,H=z&&z.H,dH=H&&H.q!=null&&z.gap!=null?q*(px*z.gap/100)*H.q:null;
  return`買進試算（${fq!=null?'表單上的':'建議'} ${q.toLocaleString()} 股 × ${f2(px)}${stop!=null?`，停損 ${f2(stop)}`:''}${fq==null&&z?`，受限於${z.by}`:''}）：買進後這檔占主動 ${((E.by[c]||0)/E.tot*100).toFixed(1)}% → ${(((E.by[c]||0)+add)/E.tot*100).toFixed(1)}%（上限 ${cap}%）${g?`；主題「${g}」${(gv/E.tot*100).toFixed(1)}% → ${((gv+add)/E.tot*100).toFixed(1)}%（上限 ${gc}%）`:''}${dH!=null?`；壓力虧損 +${W2(dH)} 萬（目前 ${W2(H.tot)} 萬，剩下額度 ${W2(H.cap)} 萬）`:''}${z&&z.warn?`；⚠️ ${z.warn}`:''}${z&&z.block?`；⛔ ${z.block}`:z&&z.rwarn?`；⚠️ ${z.rwarn}`:''}`}
 // 月底復盤：這個月每一筆「不照做」「不適用」的原因
-function aaMonthSkips(){const d0=ckAddD(TODAY,-31),L=[];for(const T of S.theses||[])for(const x of T.exLog||[]){if(!x.d||x.d<d0||(x.k!='skip'&&x.k!='na'))continue;L.push(`- ${x.d} ${T.id} ${cU(T.code)} ${nameOf(T.code)}「${x.lb||x.key}」${EX_KN[x.k]||x.k}：${String(x.n||'（沒寫原因）').replace(/\n+/g,' ').slice(0,300)}`)}return L}
+function aaMonthSkips(){const d0=ckAddD(TODAY,-31),L=[];for(const T of S.theses||[])for(const x of T.exLog||[]){if(!x.d||x.d<d0||(x.k!='skip'&&x.k!='na'))continue;L.push(`- ${x.d} ${T.id} ${cU(T.code)} ${nameOf(T.code)}「${x.lb||x.key}」${EX_KN[x.k]||x.k}：${String(x.n||'（沒寫原因）').replace(/\n+/g,' ').slice(0,300)}${x.df?`（最後防線 ${x.df.px}、期限 ${x.df.by}）`:''}${x.ext?'（到期延長）':''}${x.vio?'（沒有照規則）':''}`)}return L}
 function aaPortfolio(){const L=['【組合】'],E=stExposure(S);const by={};for(const T of S.theses||[]){if(T.status!='hold')continue;(by[T.sid]=by[T.sid]||[]).push(T.id+' '+cU(T.code))}
  for(const st of S.strategies||[])if(by[st.id])L.push(`- ${st.id} ${st.name} v${st.ver}：${by[st.id].join('、')}`);
  const pas=holdings(S).filter(h=>h.ac=='p'&&h.q>0).map(h=>cU(h.n));if(pas.length)L.push(`- 被動：${[...new Set(pas)].join('、')}`);
