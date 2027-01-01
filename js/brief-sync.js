@@ -61,7 +61,7 @@ function bsStrat(S){const L=['## 啟用中的策略',''],SL=(S.strategies||[]).f
   if(nbPz(st))L.push('- 暫停新買進：條件符合也先不買新的一檔；已經持有的照原本的計畫');
   for(const[k,lb]of[['screen','選什麼'],['entry','何時買'],['exit','何時賣']]){const X=ln(st[k]);if(!X.length)continue;L.push(`- ${lb}：`);for(const x of X)L.push('  '+(/^\d+[.、]/.test(x)?x:'- '+x))}L.push('')}
  if(!SL.length)L.push('（沒有啟用中的策略）','');return L.join('\n')}
-function bsSgMd(body,at){return`# 策略規則（每週候選篩選用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 的策略頁改，不要直接改這個檔。\n> 只有規則文字，不放個人金額。〔基〕〔技〕〔籌〕〔盤〕是資料類型；（股票屬性）（前瞻資料）（主題指標）是要另外查的資料。\n> 格式 v2（2026-12-20）：每個策略多一行「參數」（預設停損、算股數的停損距離、系統性下跌停損、每筆風險）。\n\n${body}`}
+function bsSgMd(body,at){return`# 策略規則（每週候選篩選用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 的策略頁改，不要直接改這個檔。\n> 只有規則文字，不放個人金額。〔基〕〔技〕〔籌〕〔盤〕是資料類型；（股票屬性）（前瞻資料）（主題指標）是要另外查的資料。\n> 格式 v2（2026-12-20）：每個策略多一行「參數」（預設停損、算股數的停損距離、系統性下跌停損、每筆風險、個股上限、主題上限）。\n\n${body}`}
 function bsMd(body,at){return`# 台股持股論點摘要（盤前判斷用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 裡改論點，不要直接改這個檔，改了下次會被蓋掉。\n> 只放判斷需要的文字與價位，不放股數、成本、金額。\n\n${body}`}
 function bsHash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
 

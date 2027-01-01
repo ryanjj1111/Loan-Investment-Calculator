@@ -18,7 +18,7 @@ window.shSet=(k,v)=>{if(k=='open'){SH.open.has(v)?SH.open.delete(v):SH.open.add(
 window.shTog=k=>{SH.hid=trTog(SH.hid,k);shRender()};
 // 模擬帳戶（2027-01-01）：錢有限、照著做會怎樣。淨值以 100 起算，本金是虛構的；計算都在私人 repo，這裡只畫
 function shAcct(D,k){const A=D.acct;if(!A||!A.s)return'';const L=Object.entries(A.s).filter(([,a])=>a[k]&&a[k].n&&a[k].n.sig),d=(A.days||{})[k]||[],z0=(Object.values(A.s)[0]||{})[k]||{},nm=id=>((D.strat||[]).find(s=>s.id==id)||{}).name||'';
- const tip=tipI('每個策略一個虛構帳戶，本金 100 萬，和你的錢無關。買賣和下面逐筆的一樣，只是錢有限：照 App 建議股數的算法買，同一天訊號太多先買成交金額大的，錢用完就不買；只買第 1 批。\n「同曝險 0050」＝每天投入的比例和帳戶一樣，全部換成 0050 的結果。帳戶常常沒買滿，只和 0050 比會把剛好空手也當成功勞，所以主要看這個。\n「隨機先買誰」＝同一天誰先買改用抽籤，跑 200 次的範圍；正式成績離中間很遠，多半是剛好挑到。\n不含股利，已扣手續費、稅、滑價。','模擬帳戶');
+ const tip=tipI('每個策略一個虛構帳戶，本金 100 萬，和你的錢無關。買賣和下面逐筆的一樣，只是錢有限：照 App 建議股數的算法買，同一天訊號太多先買成交金額大的，錢用完就不買；只買第 1 批。\n「同曝險 0050」＝每天投入的比例和帳戶一樣，全部換成 0050 的結果。帳戶常常沒買滿，只和 0050 比會把剛好空手也當成功勞，所以主要看這個。\n「隨機先買誰」＝同一天誰先買改用抽籤，跑 200 次的範圍；正式成績離中間很遠，多半是剛好挑到。\n帳戶已扣手續費、稅、滑價，兩個 0050 沒有扣；都不含股利，0050 除息那天會像下跌，那陣子帳戶會看起來比較好。','模擬帳戶');
  const head=`<div style="margin:4px 0"><b>模擬帳戶</b> <span class=h>錢有限、照著做會怎樣</span>${tip}</div>`;
  if(!d.length)return head+'<div class=h>還沒開始：等正式期間第一個交易日收盤。可以先看「回放」。</div>';
  const row=([id,a])=>{const x=a[k],op=SH.ac==id,ex=x.ex&&x.ex.length?x.ex[x.ex.length-1]:0,n=x.n||{},no=[n.cash?`錢用完 ${n.cash}`:'',n.grp?`主題滿 ${n.grp}`:'',n.px?`一股都買不起 ${n.px}`:''].filter(Boolean).join('、');let b='';
@@ -29,7 +29,7 @@ function shAcct(D,k){const A=D.acct;if(!A||!A.s)return'';const L=Object.entries(
     ${a.def?'<div class=h>⚠️ 個股、主題上限還是用預設值：晨報同步上傳一次後就會換成你設的。</div>':''}
     ${(x.hold||[]).length?`<details><summary class=h>持股 ${x.hold.length} 檔</summary><div class=h>${x.hold.map(h=>`${esc(h.c)} ${esc(h.n||'')} ${esc(h.w)}%`).join('、')}</div></details>`:''}</div>`}
   return`<div class=asr onclick="shSet('ac','${esc(id)}')"><div class=a1><span><b>${esc(id)} ${esc(nm(id))}</b></span><span class="${shCl(x.ret)}">${shPct(x.ret)}</span></div><div class=a2><span>同曝險 0050 ${shPct(x.rbe)}・最多跌 ${shPct(x.mdd)}</span><span class=h>${(x.hold||[]).length} 檔、投入 ${ex}%</span></div>${b}</div>`};
- return head+`<div class=h>${esc(ckMD(d[0]))}～${esc(ckMD(d[d.length-1]))}，同期間 0050 ${shPct(z0.rb0)}、最多跌 ${shPct(z0.mb0)}。</div>${L.length?L.map(row).join(''):'<div class=h>還沒有買進。</div>'}`}
+ return head+`<div class=h>${esc(ckMD(d[0]))}～${esc(ckMD(d[d.length-1]))}，同期間 0050 ${shPct(z0.rb0)}、最多跌 ${shPct(z0.mb0)}。</div>${L.length?L.map(row).join(''):'<div class=h>還沒有買進。</div>'}${(A.no||[]).length?`<div class=h>${A.no.map(esc).join('、')} 沒有填「每筆風險」，算不出一檔買多少，所以沒有帳戶。在策略庫填了就會有。</div>`:''}`}
 function shRender(){const el=$('st_sh');if(!el)return;const D=shData(),k=SH.k;
  const head=`<div class=p><div style="display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap"><b>🧪 影子帳本</b><button onclick="shLoad(1)" ${SH.busy?'disabled':''}>${SH.busy?'讀取中…':'↻ 重新讀取'}</button></div>
   <div class=h>照策略規則<b>假裝</b>買賣全名單，每一筆都記下來，看策略在新的行情裡還有沒有效。不是你的交易。${tipI('每天晚上私人 repo 的排程用 App 同一套判斷程式跑一次：科技類、近 20 日平均成交金額 ≥ 5,000 萬的股票，新符合策略就隔天開盤買，【何時賣】成立就隔天開盤賣（2027-01 以前的版本用隔天收盤）；不限資金，每個訊號都買，和自己的現金無關；法人預估、股票屬性這些前瞻條件當作成立（和回測一樣）。\n「比名單平均」＝同一段期間比名單等權平均多幾 %（回測的比法）。買賣都用開盤價，還沒賣的用最新收盤；不含股利，已扣手續費、稅、滑價。\n回放＝用現行策略重跑 11 月起的資料，策略是看過這段才定的，只當參考；正式期間才算數。\n燈號：⚪ 正式平倉不到 30 筆、🟢 正常、🟡 有單筆虧損超過門檻、🔴 比回測差而且不像運氣。要不要改策略照私人 repo 的 shadow/改版流程.md。','影子帳本')}</div>

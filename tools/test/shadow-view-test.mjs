@@ -15,6 +15,13 @@ const base = { strat: [st('S01'), st('S02')], trades: [], lastD: '2027-01-07', u
   ok((h.match(/shSet\('ac'/g) || []).length === 1, '沒有訊號的策略不列'); ok(/<b>逐筆<\/b>/.test(h), '下面的逐筆另外標題'); }
 { const h = show({ ...base, acct }, 'replay', 'S01'); ok(/<svg/.test(h) && (h.match(/<path/g) || []).length === 3 && /錢用完 5/.test(h) && /-2\.0%～\+6\.0%/.test(h) && /2330 台積電 30\.1%/.test(h) && /還是用預設值/.test(h), '點開：三條線、買不到的原因、隨機範圍、持股、上限用預設的提醒');
   run(`shTog('b0')`); ok((box.innerHTML.match(/<path/g) || []).length === 2, '點圖例可以關掉線'); run(`SH.hid=''`); }
+// 正式和回放、兩個 0050 的數字都不一樣：不能拿錯
+{ const two = { ...acct, no: ['S09'], days: { live: ['2027-01-08', '2027-01-11'], replay: acct.days.replay }, s: { S01: { w: 3.3, def: 0, replay: a(), live: a({ nav: [100, 107], be: [100, 103], b0: [100, 92], ex: [10, 20], ret: 7, mdd: -1.5, rb0: -8, rbe: 3, mb0: -9, exA: 15, n: { sig: 2, buy: 2, part: 0, cash: 0, grp: 0, px: 0 }, rnd: undefined }) } } };
+  const h = show({ ...base, acct: two }, 'live', 'S01'), svg = [...h.matchAll(/<path[^>]*>/g)].map(m => m[0]);
+  ok(/\+7\.0%/.test(h) && /同曝險 0050 \+3\.0%・最多跌 -1\.5%/.test(h) && /同期間 0050 -8\.0%、最多跌 -9\.0%/.test(h) && /投入 20%/.test(h) && !/\+4\.0%/.test(h), '正式頁只用正式的數字；同曝險 0050 和 0050 沒有放反');
+  const endY = c => { const p = svg.find(x => x.includes(c)); return p ? +/ d="[^"]*?([\d.]+)"/.exec(p)[1] : NaN; };
+  ok(endY('--c1') < endY('--c3') && endY('--c3') < endY('--c8'), '圖上三條線：帳戶最高、同曝險 0050 中間、0050 最低');
+  ok(!/還是用預設值/.test(h), '已經上傳上限：不出現用預設的提醒'); ok(/S09 沒有填「每筆風險」/.test(h), '沒填每筆風險的策略寫出原因'); }
 ok(/還沒開始/.test(show({ ...base, acct }, 'live')), '正式期間還沒有交易日：寫還沒開始');
 ok(/滿 2 個交易日才畫圖/.test(show({ ...base, acct: { ...acct, days: { ...acct.days, replay: ['2027-01-05'] }, s: { S01: { w: 3, def: 0, live: none, replay: a({ nav: [100], b0: [100], be: [100], ex: [3], rnd: undefined }) } } } }, 'replay', 'S01')) && /先買誰都一樣/.test(box.innerHTML), '只有一天不畫圖；全部買得到時不列隨機');
 ok(!/<img/.test(show({ ...base, acct: { ...acct, s: { S01: { w: 3, def: 0, live: none, replay: a({ hold: [{ c: '<img src=x>', n: '<img>', w: 1 }] }) } } } }, 'replay', 'S01')), '文字會轉義');
