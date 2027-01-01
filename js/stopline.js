@@ -76,15 +76,19 @@ function dfLast(T){const X=(T&&T.exLog)||[],z=X[X.length-1];if(z&&z.vio&&z.d==TO
 // 撤銷最近一次不照做：只准當天（不然撤銷再重填，等於可以一直往下改、一直延期）。停損價、期限、規則的狀態都回到之前
 // 回傳錯誤文字，成功是空字串，null＝這條規則不是不照做中的（照舊的方式撤銷）
 function dfUndo(T,key){if(!T)return null;const L=dfLast(T),X=T.exLog||[];
- if(L&&L.vio&&(L.key==key||(L.ks||[]).includes(key))){T.exAck=L.ak;X.splice(X.indexOf(L),1);return''}
+ // 只還原這次動過的規則；之後已經照規則賣出的、停損又變過的，不倒回去
+ const back=(K,ak)=>{T.exAck=T.exAck||{};for(const k of K){if((T.exAck[k]||{}).k=='sell')continue;if(ak[k]!=null)T.exAck[k]=ak[k];else delete T.exAck[k]}};
+ if(L&&L.vio&&(L.key==key||(L.ks||[]).includes(key))){back([...new Set((L.ks||[]).concat(L.key,'stop'))],L.ak);X.splice(X.indexOf(L),1);return''}
  if(!T.df||!(T.df.keys||[]).includes(key))return null;if(!L||L.vio)return'只能在當天撤銷：之後要改，等期限到了或跌破最後防線再決定';
- const D=L.df,O=D.old;if(D.at){const G=S.thLog||[],j=G.findIndex(r=>r.id==T.id&&r.f=='stop'&&r.at==D.at);if(j>=0)G.splice(j,1)}
- T.stop=O.stop;T.exAck=O.ak;if(O.df)T.df=O.df;else delete T.df;if(O.dfL!=null)T.dfL=O.dfL;else delete T.dfL;
+ const D=L.df,O=D.old;if(num(T.stop)===num(D.px)){if(D.at){const G=S.thLog||[],j=G.findIndex(r=>r.id==T.id&&r.f=='stop'&&r.at==D.at);if(j>=0)G.splice(j,1)}T.stop=O.stop}
+ back(D.keys||[],O.ak);if(O.df)T.df=O.df;else delete T.df;if(O.dfL!=null)T.dfL=O.dfL;else delete T.dfL;
  if(D.fill){delete L.df;delete L.aid}else X.splice(X.indexOf(L),1);return''}
 // 規則都不成立了就結束（stSync 呼叫，在 exRearm 之後）：停損價回到不照做之前的，最後防線記在 T.dfL
-//   「全部賣出」的規則只賣一部分，剩下的還在，期限照算；規則文字打到一半暫時讀不到時不結束
-function dfSync(T){const F=T.df;if(!F)return 0;const px=dfPx(T),E=typeof exEval=='function'?exEval(T):[],chg=F.sid!=null&&F.sid!=T.sid;let fix=0;
- const live=(F.keys||[]).filter(k=>{const x=E.find(z=>z.key==k),r=k=='stop'?{frac:1}:dfRule(T,k);if(k!='stop'&&chg)return false;
+//   「全部賣出」的規則只賣一部分，剩下的還在，期限照算
+function dfSync(T){const F=T.df;if(!F)return 0;const px=dfPx(T),E=typeof exEval=='function'?exEval(T):[],chg=F.sid!=null&&F.sid!=T.sid,gone=k=>k!='stop'&&(chg||!dfRule(T,k));let fix=0;
+ // 換了策略編號、或那條規則不見了：當天先留著（可能只是還在改字、選錯），隔天還是這樣才結束
+ if((F.keys||[]).some(gone)){if(!F.off){F.off=TODAY;fix=1}}else if(F.off){delete F.off;fix=1}
+ const live=(F.keys||[]).filter(k=>{const x=E.find(z=>z.key==k),r=k=='stop'?{frac:1}:dfRule(T,k);if(gone(k))return F.off>=TODAY;
   // 還成立嗎：true／false／null（判斷不出來，當作還成立）
   const on=k=='stop'?(px==null||!dfAuto(T)||num(F.from)==null?null:px<=num(F.from)):!x||!x.r||x.r.v==null?null:x.r.v===true||null;
   if(k=='stop'&&on===false)return false;let a=exAckOf(T,k);
@@ -121,19 +125,22 @@ function dfAvg(T){const ev=stThesisEvents(S,T).filter(e=>(e.k=='buy'||e.k=='sell
   else if(e.k=='sell'){const u=Math.min(e.q,q);if(u<=0)continue;c-=c/q*u;q-=u;if(q<=1e-4){q=0;c=0;f=null}}
   else if(q>0){const a=c/q;q+=e.q;if(f!=null&&a>0)f*=(c/q)/a}}
  return q>0&&f!=null?f:null}
-// 買進帶動的停損價。was：'plan' 第一次買（規劃中的、或剛用策略新建的）、'hold' 加碼；cur＝買進前的停損。回傳新的停損價，不用動＝null。不歸類自己填，不動
-function dfCalc(T,x,was,cur){const st=stStrat(S,T.sid),px=num(x.px);if(stIsU(T)||!st||!(px>0)||!(num(x.q)>0))return null;
- if(was=='plan'){const z=stHasStop(st)?stStopCalc(st,T.code,px):null;return z?z.v:null}
- const pct=num(st.stopPct),p=stPerf(S,T),now=dfPx(T);if(!pct||!(p.q>0))return null;const v=+(p.cost/p.q*(1-pct/100)).toFixed(2);
- if(now!=null&&v>=now)return null;   // 算出來已經在現價之上：不動，照原本的停損看
- return cur==null||v>cur?v:dfPlanBuy(T,x)&&!T.df&&num(T.dfL)==null&&!(now!=null&&cur>=now)&&!dfLow(T).length?v:null}
-// T.sb＝{tr 哪一筆買進, sg 那一筆的內容, o 買進前的停損, n 買進後的停損, p 1＝第一次買}：只記最近一筆買進。
-// 那一筆改了、刪了、又復原，dfReBuy 從 o 重算（stSync 呼叫，所有改交易的入口都管得到；打字打到一半也可以重跑）
+// 買進帶動的停損價。was：'plan' 第一次買（規劃中的、或剛用策略新建的）、'hold' 加碼；cur＝買進前的停損；M＝記那筆買進時的 {now 現價, tk 技術停損}
+// 回傳新的停損價，不用動＝null。不歸類自己填，不動
+function dfCalc(T,x,was,cur,M){const st=stStrat(S,T.sid),px=num(x.px),pct=st?num(st.stopPct):null;if(stIsU(T)||!st||!(px>0)||!(num(x.q)>0))return null;
+ if(was=='plan'){const L=(pct?[px*(1-pct/100)]:[]).concat((M.tk||[]).filter(v=>v<px));return L.length?+Math.max(...L).toFixed(2):null}
+ const p=stPerf(S,T);if(!pct||!(p.q>0))return null;const v=+(p.cost/p.q*(1-pct/100)).toFixed(2);
+ if(M.now!=null&&v>=M.now)return null;   // 算出來已經在現價之上：不動，照原本的停損看
+ return cur==null||v>cur?v:M.dn?v:null}
+// T.sb＝{tr 哪一筆買進, sg0 n0 記的時候的內容和停損, sg n 現在的, o 買進前的停損, p 1＝第一次買, now tk 當時的現價和技術停損, dn 1＝計畫批次可以往下}：只記最近一筆買進。
+// 那一筆改了、刪了、又復原，dfReBuy 用當時的條件從 o 重算；內容改回原樣就直接用 n0（stSync 呼叫，所有改交易的入口都管得到，打字打到一半也可以重跑）
 const dfSg=x=>[x.dt,num(x.q),num(x.px)].join('|');
-function dfOnBuy(T,x,was){if(!T||stIsU(T))return null;const o=T.stop??'',v=dfCalc(T,x,was,num(o));if(v!=null)dfSet(T,v,{src:'app',tr:x.id});T.sb={tr:x.id,sg:dfSg(x),o,n:T.stop??'',...(was=='plan'?{p:1}:{})};return v!=null&&num(o)!==v?v:null}
-function dfReBuy(T){const B=T&&T.sb;if(!B)return 0;if(num(T.stop)!==num(B.n)||T.df){delete T.sb;return 1}   // 之後自己改過、或不照做了：不再跟著那一筆
- const x=(S.trades||[]).find(t=>t.id==B.tr&&t.thesisId==T.id&&t.k=='buy'),sg=x?dfSg(x):'';if(sg===B.sg)return 0;if(!x&&num(B.o)==null)return 0;
- B.sg=sg;const v=(x?dfCalc(T,x,B.p?'plan':'hold',num(B.o)):null)??(num(B.o)!=null?num(B.o):T.stop),G=S.thLog||[];
+function dfSb(T,x,was){const st=stStrat(S,T.sid),z=was=='plan'&&stHasStop(st)?stStopCalc(st,T.code,num(x.px)):null,o=T.stop??'',now=dfPx(T);
+ return{tr:x.id,o,...(was=='plan'?{p:1}:{}),now,...(z?{tk:z.all.filter(y=>!/^−/.test(y.t)).map(y=>+y.v.toFixed(2))}:{}),...(was!='plan'&&dfPlanBuy(T,x)&&!T.df&&num(T.dfL)==null&&!(now!=null&&num(o)>=now)&&!dfLow(T).length?{dn:1}:{})}}
+function dfOnBuy(T,x,was){if(!T||stIsU(T))return null;const B=dfSb(T,x,was),v=dfCalc(T,x,was,num(B.o),B);if(v!=null)dfSet(T,v,{src:'app',tr:x.id});B.sg0=B.sg=dfSg(x);B.n0=B.n=T.stop??'';T.sb=B;return v!=null&&num(B.o)!==v?v:null}
+function dfReBuy(T){const B=T&&T.sb;if(!B)return 0;if(num(T.stop)!==num(B.n)){delete T.sb;return 1}   // 之後停損自己改過、或設了最後防線：不再跟著那一筆
+ const x=(S.trades||[]).find(t=>t.id==B.tr&&t.thesisId==T.id&&t.k=='buy'),sg=x?dfSg(x):'';if(sg===B.sg)return 0;if(!x&&num(B.o)==null)return 0;B.sg=sg;
+ const same=x&&(sg===B.sg0||B.p&&num(x.px)===num(String(B.sg0).split('|')[2])),v=same?B.n0:(x?dfCalc(T,x,B.p?'plan':'hold',num(B.o),B):null)??(num(B.o)!=null?num(B.o):T.stop),G=S.thLog||[];
  if(num(v)!==num(T.stop)){const i=G.map(r=>r.id==T.id&&r.f=='stop'&&r.tr==B.tr).lastIndexOf(true);if(i>=0)G.splice(i,1);T.stop=B.o;dfSet(T,v,{src:'app',tr:B.tr})}B.n=T.stop;return 1}
 // 已跌破停損不能加碼：回傳原因，可以加碼＝空字串
 function dfNoAdd(T){if(!T||T.status!='hold')return'';const px=dfPx(T),s=num(T.stop),F=T.df,SY=F?null:dfSY(T);
