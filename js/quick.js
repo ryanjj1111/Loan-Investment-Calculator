@@ -269,7 +269,7 @@ function qtOne(r) {
   QT.msg = `<div class=ok>✓ 已帶入，核對後按「${r.mk == 'us' ? '記下' : '儲存'}」${nd.length ? '；<span class=wn>還沒寫' + nd.join('、') + '</span>' : ''}</div>` + qtNotes(r); if (r.mk == 'us') qtToUs(r); else qtToTw(r);
 }
 function qtToTw(r) {
-  const txt = QT.txt, msg = QT.msg, sw = QT.sw; asTradeOpen({ k: r.k, dt: r.dt, c: r.c, ac: r.ac }); Object.assign(AT, { q: r.q != null ? String(r.q) : '', px: r.px != null ? String(r.px) : '', rs: r.rs || '' }); if (r.k == 'div') AT.dps = r.px != null ? String(r.px) : '', AT.q = '', AT.px = '';
+  const txt = QT.txt, msg = QT.msg, sw = QT.sw, back = QTB; asTradeOpen({ k: r.k, dt: r.dt, c: r.c, ac: r.ac }); QTB = back; Object.assign(AT, { q: r.q != null ? String(r.q) : '', px: r.px != null ? String(r.px) : '', rs: r.rs || '' }); if (r.k == 'div') AT.dps = r.px != null ? String(r.px) : '', AT.q = '', AT.px = '';
   QT.txt = txt; QT.msg = msg; QT.sw = sw; qtForm('tw');
 }
 function qtToUs(r) {
@@ -314,15 +314,15 @@ function qtList() {
   };
   const top = $('asOv').style.display == 'flex' && $('qtL') ? $('asOvB').scrollTop : 0;
   asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>一次記好幾筆</b></div><div id=qtL></div><div class=h>${QT.src || '核對每一筆，勾選的才會記下。'}</div>${rows.map(card).join('')}
-   <div class=asbtn><button class=pri id=qtSv onclick="qtSave()"></button>${QT.txt ? '<button onclick="qtRetype()">✎ 改文字</button>' : ''}<button onclick="asClose()">取消</button></div><div class=h>記下前會自動存還原點（「🤖 AI 討論 → 📥 貼上回覆 → 還原點」）。</div>`);
+   <div class=wn id=qtNt></div><div class=asbtn><button class=pri id=qtSv onclick="qtSave()"></button>${QT.txt ? '<button onclick="qtRetype()">✎ 改文字</button>' : ''}<button onclick="asClose()">取消</button></div><div class=h>記下前會自動存還原點（「🤖 AI 討論 → 📥 貼上回覆 → 還原點」）。</div>`);
   $('asOvB').scrollTop = top; qtSum();
 }
 // 單獨記其中一筆；QTB 記著原本的清單，記好或取消都回來
 let QTB = null;
 window.qtSolo = i => { const r = QT.rows[i], keep = { rows: QT.rows, txt: QT.txt, src: QT.src, i }; asTradeOpen({ k: 'buy', dt: r.dt, c: r.c, ac: 'a' }); Object.assign(AT, { q: String(r.q), px: String(r.px), note: String(r.note || '').trim(), from: null }); QTB = keep; qtForm('tw') };
-function qtSoloEnd(done) { const b = QTB; if (!b) return false; QTB = null; if (done) { b.rows[b.i].done = 1; b.rows[b.i].on = 0 } AT = null; QT = Object.assign({}, QT, { rows: b.rows, txt: b.txt, src: b.src, list: 1, msg: '' }); b.rows.forEach(r => { if (!r.done) qtFit(r) }); qtList(); return true }
+function qtSoloEnd(done, c) { const b = QTB; if (!b) return false; QTB = null; if (done && b.rows[b.i].c == c) { b.rows[b.i].done = 1; b.rows[b.i].on = 0 } AT = null; QT = Object.assign({}, QT, { rows: b.rows, txt: b.txt, src: b.src, list: 1, msg: '' }); b.rows.forEach(r => { if (!r.done) qtFit(r) }); qtList(); return true }
 const qtSel = () => (QT.rows || []).filter(r => r.on && qtOk(r) && !r.done);
-window.qtSum = () => { const b = $('qtSv'); if (!b) return; const n = qtSel().length; b.innerText = `💾 記下 ${n} 筆`; b.disabled = !n };
+window.qtSum = () => { const b = $('qtSv'); if (!b) return; const n = qtSel().length; b.innerText = `💾 記下 ${n} 筆`; b.disabled = !n; const e = $('qtNt'), nt = (QT.rows || []).filter(qtNoTh).length; if (e) e.innerText = nt ? `另外 ${nt} 筆還沒有論點，不會一起記下：按「選策略，單獨記」。` : '' };
 window.qtSet = (i, k, v) => {
   const r = QT.rows[i]; r.ed = 1; r.on = null; r.err = r.err.filter(e => !/數字太多|整數|明細不完整|日期/.test(e));
   if (k == 'dt') r.dt = v; else r[k] = v === '' ? null : +v; delete r.alt; if (r.mk == 'tw' && r.q != null && !Number.isInteger(r.q)) r.err.push('台股股數要是整數'); if (r.q != null && !(r.q > 0)) r.err.push('股數要大於 0'); if (r.px != null && !(r.px > 0)) r.err.push('成交價要大於 0'); if (!r.dt) r.err.push('日期要填'); if (r.dt > TODAY) r.err.push('日期不能是未來');
@@ -338,6 +338,8 @@ window.qtSave = async () => {
   QT.busy = 0; if (us) { usHistSync() } if (tw) asTradeDone(); if (us) save();
   const bad = QT.rows.filter(r => !r.done);
   if (bad.some(r => L.includes(r))) { qtList(); toast(`記下 ${n} 筆，${L.length - n} 筆沒記，看下面的原因`, 0); return }
+  // 還有沒有論點的買進：留在清單，不然會以為都記好了
+  const nt = bad.filter(qtNoTh).length; if (nt) { qtList(); toast(`記下 ${n} 筆，還有 ${nt} 筆要先選策略，按「選策略，單獨記」`, 0); return }
   if (us && !tw) { AV = 'us'; ls('lcav', 'us') } else if (tw && !us) { AV = 'tw'; ls('lcav', 'tw') } qtReset(); if (typeof avApply == 'function') avApply(); asClose(); toast(`已記下 ${n} 筆${bad.length ? `（${bad.length} 筆沒勾）` : ''}`, 0);
 };
 // AI 匯入（投資帳本 v1 的 trades）裡的美股：不能記成台股交易，帶到這裡用美股記買賣

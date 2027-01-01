@@ -104,8 +104,6 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
  // 已跌破停損的不能加碼（2027-01-01）：預設不勾；停損照策略用買價算的，寫明 AI 給的不採用
  for(const it of P.tr){const T=it.tid?stThesis(S,it.tid):null,w=!it.err.length&&it.x.k=='buy'&&T&&typeof dfNoAdd=='function'?dfNoAdd(T):'';if(w){it.noAdd=1;it.on=0;it.warn.push(`⛔ ${T.id} ${w}：照規則不能加碼。已經買了才勾，會標「規則外加碼」`)}}
  for(const it of P.th){if(it.err.length||it.merge||it.stop==null||!stHasStop(it.st))continue;const b=aiBuy0(P,it),z=b?stStopCalc(it.st,it.c,num(b.x.px)):null;if(z&&z.v!==it.stop)it.info.push(`停損照 ${it.sid} 用買價 ${b.x.px} 算 ${z.v}，AI 給的 ${it.stop} 不採用`)}
- // 買進要有論點（2027-01-01）：最近的買進，這份回覆沒有附論點、App 裡也沒有的，先不能匯入
- for(const it of P.tr)if(!it.err.length&&!it.ref&&!it.tid&&nbNeed({i:null,ac:it.x.ac,k:it.x.k,c:it.x.n,dt:it.x.dt}))it.err.push(`${it.x.n} 還沒有論點：到「＋記交易」選策略或「不歸類」來記，或先建好論點再匯入`);
  // 買進後占比（依預覽裡勾選的買進累加）
  {const E=stExposure(S),by=Object.assign({},E.by);let add=0;for(const it of P.tr){if(it.err.length||it.x.k!='buy'||it.x.ac!='a'||it.dup)continue;const v=it.x.q*it.x.px;by[it.x.n]=(by[it.x.n]||0)+v;add+=v;const tot=E.after(add),w=by[it.x.n]/tot*100,cap=stCapStock(S,it.x.n);it.info.push(`買進後占主動部位 ${w.toFixed(1)}%（上限 ${cap}%）`);if(w>cap)it.warn.push(`買進後超過個股上限 ${cap}%`)}}
  // 修改既有論點
@@ -170,7 +168,7 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
  arr('manual').forEach((o,i)=>{const it={i,o,err:[],warn:[],info:[],on:1},c=cU(o.code||o.symbol||'');P.mn.push(it);it.c=c;const cond=String(o.cond||o.condition||'').trim();
   if(!c)it.err.push(`manual 第 ${i+1} 筆缺代號`);if(!cond)it.err.push(`manual 第 ${i+1} 筆缺 cond（條件原文）`);const src=(Array.isArray(o.src)?o.src:o.src?[o.src]:[]).map(z=>typeof z=='string'?z:[z.name,z.date,z.url].filter(Boolean).join('，')).filter(Boolean);if(!src.length)it.warn.push('沒有附來源');
   it.h={t:cond,ok:o.ok===true||o.ok==='true'?true:o.ok===false||o.ok==='false'?false:null,why:String(o.why||'').trim(),src,d:TODAY,ai:P.meta.ai||''}});
- if((P.meta.q=='eval'||P.meta.q=='co')&&typeof evImpPre=='function')evImpPre(P);aiFlag(P);return P}
+ if((P.meta.q=='eval'||P.meta.q=='co')&&typeof evImpPre=='function')evImpPre(P);aiFlag(P);nbImpChk(P);return P}   // 最近的買進要有論點（newbuy.js）；放最後，論點的錯誤都檢查完了
 // 前瞻資料的 EPS 預估有沒有疑點（2026-12-25）：
 //   同一來源、同一年度已經有較新的一筆 → 是「3 個月前」的比較基準，本來就舊，不算過期、不比差距，只列出前後變化
 //   超過 45 天，但 App 已有同一來源、同一天的其他年度 → 同一份報告補年度，不算過期
@@ -248,7 +246,7 @@ window.aiRun=()=>{AIX=$('aiTx').value;const r=aiExtract(AIX);if(!r.err&&typeof u
 const aiMsgs=it=>it.err.map(s=>`<div class=bad>❌ ${esc(s)}</div>`).join('')+it.warn.map(s=>`<div class=wn>⚠️ ${esc(s.replace(/^⚠️ /,''))}</div>`).join('')+it.info.map(s=>`<div class=h>ℹ️ ${esc(s)}</div>`).join('');
 const aiCk=(k,it)=>`<input type=checkbox data-ai="${k}" ${it.on&&!it.err.length?'checked':''} ${it.err.length?'disabled':''} onchange="aiTog('${k}',this.checked)">`;
 window.aiSgAs=(i,v)=>{const it=AIP&&AIP.sg[i];if(it)it.asNew=+v?1:0;aiSum()};
-window.aiTog=(k,v)=>{const t={t:'tr',h:'th',u:'up',e:'ev',o:'ol',m:'tm',g:'sg',r:'rv',n:'mn',w:'wl',f:'fu'}[k[0]],it=AIP[t][+k.slice(1)];if(it)it.on=v?1:0;aiSum();if(typeof aiDiffRun=='function')aiDiffRun()};
+window.aiTog=(k,v)=>{const t={t:'tr',h:'th',u:'up',e:'ev',o:'ol',m:'tm',g:'sg',r:'rv',n:'mn',w:'wl',f:'fu'}[k[0]],it=AIP[t][+k.slice(1)];if(it){it.on=v?1:0;for(const[a,j,o]of nbImpTog(AIP,k[0],+k.slice(1))){const e=document.querySelector(`[data-ai="${a+j}"]`);if(e)e.checked=!!o;toast(o?'論點一起勾：買進要有論點':'買進一起取消：買進要有論點',0)}}aiSum();if(typeof aiDiffRun=='function')aiDiffRun()};
 function aiTh(it){if(it.ref&&AIP){const h=AIP.th.find(z=>z.ref==it.ref);if(h)return h.merge?h.merge.id:h.id?h.id+'（新）':'（新論點有錯）'}return it.tid||''}
 function aiPrevRender(){const P=AIP,el=$('aiPv');let h='';
  h+=`<div class=h>這次回覆：${esc(P.meta.ai||'沒寫是哪個 AI')}｜${esc((typeof AA_Q!='undefined'&&AA_Q[P.meta.q])||'沒寫問題類型')}${P.meta.snap?'｜快照 '+esc(P.meta.snap):''}</div><div class=h>🎯 會改變自動判斷　🔔 會改變提醒　📝 只是紀錄；🎯 有疑點的預設不勾，確認後再勾。</div>`;
@@ -316,7 +314,7 @@ function aiApplyTo(P){
   idOf[it.ref]=T.id;
   if(it.tags.length){B.tags.push({c:it.c,old:(S.tags||{})[it.c]});S.tags=S.tags||{};S.tags[it.c]=it.tags}else if(typeof asTagDef=='function'&&!(S.tags||{})[it.c]){B.tags.push({c:it.c,old:undefined});asTagDef(it.c)}}
  const made=[];
- P.tr.forEach((it,i)=>{if(!it.on||it.err.length)return;const x=Object.assign(NEW.trades(),it.x,{src:'ai',batch:B.id},it.noAdd?{note:`規則外加碼：${it.x.note||'AI 匯入，沒寫原因'}`}:{}),tid=it.ref?idOf[it.ref]:it.tid;if(tid)x.thesisId=tid;S.trades.push(x);B.tr.push(x.id);made[i]=x;
+ P.tr.forEach((it,i)=>{if(!it.on||it.err.length||nbImpNo(P,it))return;const x=Object.assign(NEW.trades(),it.x,{src:'ai',batch:B.id},it.pz?{note:nbNote({},it.x.note)}:{},it.noAdd?{note:`規則外加碼：${it.x.note||'AI 匯入，沒寫原因'}`}:{}),tid=it.ref?idOf[it.ref]:it.tid;if(tid)x.thesisId=tid;S.trades.push(x);B.tr.push(x.id);made[i]=x;
   const T=tid?stThesis(S,tid):null,was=T?T.status:'';if(T&&x.k=='buy'){const h=P.th.find(z=>z.ref==it.ref);const pr=h&&h.plan.find(p=>p.trade===i);const row=pr?(T.plan||[]).find(r=>r.n==pr.n):null;if(row&&!row.tid){row.tid=x.id;B.plan.push({id:T.id,tid:x.id})}else{const r0=(T.plan||[]).find(r=>!r.tid);stLinkPlan(T,x);if(r0&&r0.tid==x.id)B.plan.push({id:T.id,tid:x.id})}
    if(!B.th.includes(T.id)&&typeof dfOnBuy=='function'){const o0=T.stop,v=dfOnBuy(T,x,was=='plan'?'plan':'hold');if(v!=null)B.upd.push({id:T.id,f:'stop',old:o0,nw:v});if(was=='plan')T.status='hold'}}});
  for(const it of P.up){if(!it.on||it.err.length)continue;const T=stThesis(S,it.T.id);if(T)for(const d of it.diff)setF(T,d.f,d.nw)}

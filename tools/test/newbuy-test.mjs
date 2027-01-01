@@ -31,16 +31,16 @@ T([{dt:'2026-12-31'},{dt:'2027-01-05'},{ac:'p'},{k:'sell'},{i:0},{c:''}].every(o
 T(run(`asTradeErr(${j(buy({sid:'S01'}))})`)===''&&/先選一個策略/.test(run(`asTradeErr(${j(buy({sid:'S99'}))})`)),'選了策略就可以；策略不存在不行');
 reset({th:[{id:'T001',code:'2330',sid:'S01',stop:70}],tr:[tr('a','2330','2026-12-01',100,10,'T001')]});T(need()===false,'已經有論點：照常加碼');
 reset({use:{loan:1,strat:0}});T(need()===false&&run(`asTradeErr(${j(buy())})`)==='','關掉策略頁的人不用論點');
-reset();{const e=o=>run(`asTradeErr(${j(buy(Object.assign({sid:'U',rev:'2027-04-20',stop:'70'},o)))})`);
- T(e({})===''&&/停損價/.test(e({stop:''}))&&/低於成交價/.test(e({stop:'80'}))&&/重新評估日/.test(e({rev:''}))&&/重新評估日/.test(e({rev:TODAY})),'不歸類：停損要填、要低於成交價，重新評估日要在今天之後');}
+reset();{const e=o=>run(`asTradeErr(${j(buy(Object.assign({sid:'U',rev:'2027-04-20',ustop:'70'},o)))})`);
+ T(e({})===''&&/停損價/.test(e({ustop:''}))&&/低於成交價/.test(e({ustop:'80'}))&&/停損價/.test(e({ustop:'',stop:'70'}))&&/重新評估日/.test(e({rev:''}))&&/重新評估日/.test(e({rev:TODAY})),'不歸類：停損要填、要低於成交價，重新評估日要在今天之後');}
 
 // ---- 2) 記買進時建立不歸類論點：原本沒有論點的交易和期初持股一起歸入
 reset({tr:[tr('a','2330','2026-12-01',100,10),tr('b','2454','2026-12-01',100,10)],init:[{n:'2330',ac:'a',q:5,px:90}]});
-T(j(save({sid:'U',rev:'2027-04-20',stop:'70',why:'新產品'},''))==='[0,1]','有寫為什麼買：不問，直接存');
+T(j(save({sid:'U',rev:'2027-04-20',ustop:'70',why:'新產品'},''))==='[0,1]','有寫為什麼買：不問，直接存');
 {const t=J('S.theses[0]');T(t.sid==='U'&&t.stop===70&&t.reviewD==='2027-04-20'&&t.why==='新產品'&&t.status==='hold'&&+t.useInit===(run('hasInit(S)')?1:0),'論點帶入停損、重新評估日、理由、期初持股');
  T(J('S.trades').filter(x=>x.n==='2330').every(x=>x.thesisId===t.id)&&J('S.trades').find(x=>x.n==='2454').thesisId===''&&J('S.trades')[2].rs==='new','同一檔沒有論點的交易一起歸入，別檔不動');
  T(run(`num(stThesis(S,'${t.id}').stop)`)===70&&!/停損/.test(run('__TO.join()')),'停損照填的，不重算');}
-reset();T(j(save({sid:'U',rev:'2027-04-20',stop:'70'},'跟單'))==='[1,1]'&&/為什麼買/.test(ctx.__ASK[0])&&run('S.trades[0].note')==='跟單','沒寫為什麼買：照舊問一句');
+reset();T(j(save({sid:'U',rev:'2027-04-20',ustop:'70'},'跟單'))==='[1,1]'&&/為什麼買/.test(ctx.__ASK[0])&&run('S.trades[0].note')==='跟單','沒寫為什麼買：照舊問一句');
 
 // ---- 3) 暫停新買進：只提醒新的一檔
 reset({st:{pz:1}});T(j(save({sid:'S01'},'還是想買'))==='[1,1]'&&/S01 目前暫停新買進/.test(ctx.__ASK[0])&&run('S.trades[0].note')==='暫停新買進時買的：還是想買'&&run('S.theses[0].sid')==='S01','暫停的策略：存之前問一句，備註寫明');
@@ -50,7 +50,7 @@ T(j(save({sid:'S02'},''))==='[0,1]','沒有暫停的策略不問');
 reset({st:{pz:1},th:[{id:'T001',code:'2330',sid:'S01',status:'plan',why:'x'}]});T(/暫停新買進/.test(run(`nbWhy(${j(buy())})`)),'規劃中的論點第一次買：也提醒');
 reset({st:{pz:1},th:[{id:'T001',code:'2330',sid:'S01',stop:70}],tr:[tr('a','2330','2026-12-01',100,10,'T001')]});T(run(`nbWhy(${j(buy())})`)==='','已經持有的照計畫分批：不提醒');
 T(run('stDirty(Object.assign({},S.strategies[0],{hist:[{snap:stSnapOf(S.strategies[0])}]}))')===false,'勾暫停不算改策略，不用升版本');
-{reset({st:{pz:1}});run(`CK.s['2330']=[80,150,90];__st=S.strategies[0]`);const h=run(`evCard('2330',__st)`),s=run(`(()=>{delete __st.pz;return evCard('2330',__st)})()`);T(/先不買/.test(h)&&!/記交易（第 1 批/.test(h)&&/可以買/.test(s),'評估卡：條件符合也寫「先不買」，沒有記交易按鈕；取消暫停後恢復');
+{reset({st:{pz:1}});run(`CK.s['2330']=[80,150,90];__st=S.strategies[0]`);const h=run(`evCard('2330',__st)`),s=run(`(()=>{delete __st.pz;return evCard('2330',__st)})()`);T(/先不買/.test(h)&&/<button onclick[^>]*>＋記交易（第 1 批/.test(h)&&/可以買/.test(s)&&/<button class=pri onclick[^>]*>＋記交易（第 1 批/.test(s),'評估卡：條件符合也寫「先不買」，記交易按鈕還在但不是主要按鈕；取消暫停後恢復');
  T(run(`(()=>{S.strategies[0].pz=1;const a=bsStrat(S);delete S.strategies[0].pz;const b=bsStrat(S);return /暫停新買進/.test(a)&&!/暫停/.test(b)&&a.split('\\n').filter(x=>!/暫停/.test(x)).join('\\n')===b})()`)===true,'上傳給晨報的策略檔多一行，其他不變');}
 
 // ---- 4) 不歸類的成績：和同樣的錢買 0050 比；落後 15 個百分點提醒
@@ -93,8 +93,35 @@ reset();{const P=o=>J(`(()=>{const P=aiPlan(Object.assign({format:'投資帳本 
  const c=P({trades:[b('2330',TODAY)],theses:[{code:'2330',strategy:'S01',why:'x',target:150}]});T(c.tr[0][0]===0&&c.th[0][0]===null&&/目標價照策略規則算/.test(c.th[0][1]),'同一份附了論點就可以；AI 給的目標價不採用');}
 {reset();run(`QT.rows=[{k:'buy',c:'2330'},{k:'buy',c:'2454'}].map(o=>Object.assign({on:null,err:[],warn:[],info:[],need:[],q:1,px:80,dt:TODAY,rs:'',src:'',mk:'tw',ac:'a'},o));QT.list=1;qtList()`);
  T(run('qtSel().length')===0&&/選策略，單獨記/.test(run('__OV')),'一次記好幾筆：沒有論點的買進不能直接記');
- run(`qtSolo(0);AT.sid='S01';AT.stop='64'`);ask('');run('asTradeSave()');T(run('S.theses.length')===1&&run('QT.rows[0].done')===1&&run('QT.rows[1].done')===undefined&&run('QT.list')===1&&/一次記好幾筆/.test(run('__OV')),'單獨記好一筆後回到清單，標成已記');
+ T(run('qtSel().length')===0,'沒有可以一起記的');run(`qtSolo(0);AT.sid='S01';AT.stop='64'`);ask('');run('asTradeSave()');T(run('S.theses.length')===1&&run('QT.rows[0].done')===1&&run('QT.rows[1].done')===undefined&&run('QT.list')===1&&/一次記好幾筆/.test(run('__OV')),'單獨記好一筆後回到清單，標成已記');
  run('qtSolo(1);asBack()');T(run('QT.rows.length')===2&&!run('QT.rows[1].done')&&run('AT')===null&&run('S.trades.length')===1,'取消也回到清單，沒有記');
  run(`__ST='';asTradeOpen({k:'buy',c:'2330',ac:'a'});asBack()`);T(run('QT.rows')===null,'之後另外記一筆，不會跳回舊清單');}
+
+{reset({st:{pz:1},th:[{id:'T001',code:'2330',sid:'S01',status:'plan',why:'x',stop:60}]});run(`QT={rows:[{k:'buy',c:'2330',on:1,err:[],warn:[],info:[],need:[],q:1,px:80,dt:TODAY,rs:'',src:'',mk:'tw',ac:'a',note:'跌深'}],list:1,txt:'',msg:''}`);run('qtList()');const w=/S01 目前暫停新買進/.test(run('__OV'));await run('qtSave()');T(w&&run('S.trades[0].note')==='暫停新買進時買的：跌深','一次記好幾筆：暫停中的提醒、備註寫明');}
+{reset();run('S.outlook={}');const r=J(`ckEval('2330','法人預估明年 EPS 年增 ≥ 15%（前瞻資料）',S.strategies[0])`);T(r&&r.v!==true&&/不算過關/.test(r.why||r.miss||'')&&/還沒有驗證/.test(r.why||r.miss||''),'沒有法人預估：不算過關，寫替代做法還沒驗證');}
+{reset({st:{pz:1}});run(`S.watch=[{c:'2330',sid:'S01',d:TODAY,px0:80}];WLC={k:'',L:[]}`);const a=run('wlHtml()');run('delete S.strategies[0].pz');T(/暫停新買進/.test(a)&&!/可以準備買/.test(a)&&/可以準備買/.test(run(`WLC={k:'',L:[]};wlHtml()`)),'觀察名單：暫停的不算「可以準備買」');}
+{reset({tr:[tr('a','2330','2026-12-01',100,10)]});let miss=1;ctx.pxMonth0=run('pxMonth');run(`pxMonth=async m=>m=='2026-11'&&__miss?null:{codes:['2330','2454'],d:{[m+'-05']:[1,1],[m+'-06']:[2,2]}};__miss=1;NB_PX={K:new Set(),D:{}};NB_F={}`);await run(`nbLoad(['2454'])`);const a=run('nbCor("2454")'),b=run(`nbHas('2454')`),h=run(`nbCorHtml('2454')`),n=await run(`nbLoad(['2454'])`);T(a===null&&b===false&&/讀不到歷史股價/.test(h)&&n===0,'歷史股價少一個月：不算、寫明，5 分鐘內不重讀');
+ run('__miss=0;NB_F={}');T(await run(`nbLoad(['2454'])`)===1&&run(`nbHas('2454')`)===true&&await run(`nbLoad(['2454'])`)===0,'讀齊了才算，不重讀');run('pxMonth=pxMonth0');}
+
+// ---- 10) 獨立審查找到的（2027-01-01）
+const rows=L=>run(`QT={rows:${j(L)}.map(o=>Object.assign({on:null,err:[],warn:[],info:[],need:[],q:1,px:80,dt:TODAY,rs:'',src:'',mk:'tw',ac:'a',k:'buy'},o)),list:1,txt:'',msg:''};qtList()`);
+{reset({th:[{id:'T001',code:'2330',sid:'S01',stop:70}],tr:[tr('a','2330','2026-12-01',100,10,'T001')]});rows([{k:'sell',c:'2330'},{c:'2454'},{c:'2454',q:2}]);await run('qtSave()');
+ T(run('S.trades.length')===2&&run('QT.rows&&QT.rows.length')===3&&run('QT.rows.filter(r=>!r.done).length')===2&&/還有 2 筆要先選策略/.test(run('__TO.join()')),'一次記好幾筆：記好能記的，沒有論點的買進留在清單並提醒');
+ run(`qtSolo(1);AT.c='2317';AT.cOk=1;AT.sid='S01';AT.stop='64'`);ask('');run('asTradeSave()');T(run('QT.rows[1].done')===undefined&&run('QT.list')===1,'單獨記時改成別的代號：原本那筆不標成已記');}
+{const d=run('S.dd');reset({init:[{n:'2330',ac:'a',q:100,px:100}]});if(run('hasInit(S)')){const a=run('nbScore(S).ex');run(`nbUOpen('2330');NBU.stop='60';nbUGo()`);const t=J('S.theses[0]');T(+t.useInit===1&&a<-15&&Math.abs(run('nbScore(S).ex')-a)<0.01,'撥款前的持股補建不歸類論點：成績不重新起算，之前的落後還在');
+  // 期初持股歸在舊論點、賣光後再買回：不再算進新論點
+  reset({init:[{n:'2330',ac:'a',q:100,px:100}],th:[{id:'T001',code:'2330',sid:'S01',status:'exit',useInit:1,exit:{date:'2027-01-04',reason:'stop'}}],tr:[tr('a','2330','2027-01-04',100,100,'T001','sell')]});
+  save({sid:'U',rev:'2027-04-20',ustop:'70',why:'x'},'');const n=J('S.theses[1]');T(+n.useInit===0&&run('stPerf(S,S.theses[1]).q')===10,'期初持股賣光後再買回：新論點只有這次買的股數');
+  run(`S.theses.pop();S.trades[1].thesisId='';asNewTh('2330','S01')`);T(run('stPerf(S,S.theses[1]).q')===10,'個股頁建論點也一樣');}else T(false,'測試設定檔要有期初持股'+d);}
+{reset({st:{pz:1}});const b={code:'2330',date:TODAY,side:'買進',qty:10,price:80,acct:'主動'},go=(o,f='')=>J(`(()=>{const P=AIP=aiPlan(Object.assign({format:'投資帳本 v1',ai:'測試'},${j(o)}));${f};const w=P.tr.map(t=>t.warn.join()),e=P.tr.map(t=>t.err.join()),on=P.tr.map(t=>t.on),h=P.th.map(t=>t.on);aiApplyTo(P);return{w,e,on,h,n:S.trades.length,note:S.trades.map(x=>x.note),th:S.trades.map(x=>x.thesisId)}})()`),th={code:'2330',strategy:'S01',why:'x'};
+ let r=go({trades:[b],theses:[th]},'P.th[0].on=0');T(r.n===0,'匯入：論點沒勾，買進也不會記');
+ r=go({trades:[b],theses:[th]},`P.th[0].on=0;nbImpTog(P,'h',0)`);T(r.on[0]===0&&r.n===0,'預覽裡取消論點，買進一起取消');
+ r=go({trades:[b],theses:[th]},`P.th[0].on=0;P.tr[0].on=0;P.tr[0].on=1;nbImpTog(P,'t',0)`);T(r.h[0]===1&&r.n===1&&r.th[0]!=='','勾買進，論點一起勾');
+ T(/S01 目前暫停新買進/.test(r.w[0])&&/^暫停新買進時買的/.test(r.note[0]),'匯入暫停中的策略：預覽提醒、備註寫明');
+ reset();r=go({trades:[b],theses:[{code:'2330',strategy:'S99',why:'x'}]});T(r.n===0&&/論點有錯/.test(r.e[0]),'論點有錯：買進不能匯入');}
+{reset({th:[{id:'T001',code:'2330',sid:'',status:'plan'},{id:'T002',code:'2454',sid:'U',status:'plan'}]});const e=c=>run(`asTradeErr(${j(buy({c}))})`);T(/還沒選策略/.test(e('2330'))&&/停損價和重新評估日/.test(e('2454')),'規劃中的論點沒選策略、不歸類沒填停損和重新評估日：先補齊');
+ run(`S.theses[1].stop=100;S.theses[1].reviewD='2027-04-01'`);T(e('2454')==='','補齊就可以記');}
+{reset();run(`AT=${j(buy({sid:'U',ustop:'70',rev:'2027-04-20'}))};asAtSet('sid','S01');asPrev();asAtSet('sid','U')`);T(run('AT.ustop')==='70'&&run('AT.stop')!=='70','不歸類和策略來回切換：填好的停損還在');run(`asAtPick('2454')`);T(run('AT.ustop')==='','換代號：停損清掉');}
+{const h=u=>{reset(u?{use:{loan:1,strat:0}}:{});return run(`(()=>{let H='';const g=$;AT=${j(buy())};const e={set innerHTML(v){H=v},get innerHTML(){return H}};document.__at=e;return nbOff()+'|'+nbNeed(AT)})()`)};T(h(1)==='true|false'&&h(0)==='false|true','關掉策略頁：照原本的方式記');}
 
 console.log(bad?`\n${bad} 項失敗`:'\n全部通過');process.exit(bad?1:0);
