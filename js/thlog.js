@@ -10,7 +10,7 @@ function tlClip(s){s=String(s??'');return s.length>TL_MAX?s.slice(0,TL_MAX)+'…
 // 記一筆；值沒有變就不記。回傳記下的那筆（或 null）
 function tlAdd(S,e){if(!e||!e.id||!TL_F[e.f])return null;const o=tlVal(e.o),n=tlVal(e.n);if(e.f!='_new'&&o===n)return null;
  const r={at:e.at||new Date().toISOString(),id:e.id,f:e.f,o:tlClip(o),n:tlClip(n),src:e.src=='ai'||e.src=='app'?e.src:'m'};if(e.b)r.b=e.b;if(e.ai)r.ai=String(e.ai);if(e.undo)r.undo=1;
- if(e.w)r.w=e.w;if(e.why)r.why=tlClip(e.why);if(e.tr)r.tr=e.tr;if(e.sg)r.sg=e.sg;if(e.p)r.p=1;   // 停損往下改的種類與原因、App 依哪一筆買進調的（stopline.js）
+ if(e.w)r.w=e.w;if(e.why)r.why=tlClip(e.why);if(e.tr)r.tr=e.tr;   // 停損往下改的種類與原因、App 依哪一筆買進調的（stopline.js）
  S.thLog=Array.isArray(S.thLog)?S.thLog:[];S.thLog.push(r);return r}
 // 停損往下調（放寬）：只看停損價，兩邊都是數字、新的比舊的低
 function tlLoose(r){if(!r||r.f!='stop')return false;const o=parseFloat(r.o),n=parseFloat(r.n);return isFinite(o)&&isFinite(n)&&n<o}
@@ -46,7 +46,7 @@ function tlChanged(F){const T=typeof stThesis=='function'?stThesis(S,F.id):null;
 function tlNewM(T,how){if(!T||typeof S=='undefined')return null;return tlAdd(S,{id:T.id,f:'_new',o:'',n:`${T.code||'（代號未填）'}（${T.sid||'未指定策略'}）停損 ${T.stop===''||T.stop==null?'—':T.stop}、目標價 ${T.tgtPx===''||T.tgtPx==null?'—':T.tgtPx}${how?'；'+how:''}`,src:'m'})}
 // ---------- 個股頁「📜 修改紀錄」
 const tlT=s=>{try{const d=new Date(s);return d.toLocaleDateString('sv-SE')+' '+d.toTimeString().slice(0,5)}catch(e){return String(s||'')}};
-function tlSrcN(r){return r.src=='ai'?`AI${r.ai?'｜'+r.ai:''}${r.undo?'｜整批復原':''}`:r.src=='app'?(r.tr?'App 依買進價調整':'App 換算'):'手動'}
+function tlSrcN(r){return r.src=='ai'?`AI${r.ai?'｜'+r.ai:''}${r.undo?'｜整批復原':''}`:r.src=='app'?(r.w=='end'?'不照做結束，回到原本的停損':r.tr?'App 依買進價調整':'App 換算'):'手動'}
 function tlOrigin(T){const at=T.src=='ai'?tlBatchAt(T.batch):'';return`建立：${T.created||'—'}${T.src=='ai'?`，由 AI 匯入${at?'（'+tlT(at)+'）':''}`:T.convFrom?`，由 ${T.convFrom.id} 換策略`:''}；改版（2026-12-17）前的修改沒有紀錄`}
 function tlHtml(T){if(!T||typeof S=='undefined')return'';const L=tlOf(S,T.id).slice().reverse(),nl=L.filter(r=>tlLoose(r)&&r.src!='app'&&r.w!='df0'&&r.w!='ok').length,ori=L.some(r=>r.f=='_new')?'':tlOrigin(T);
  const e=typeof esc=='function'?esc:x=>String(x);

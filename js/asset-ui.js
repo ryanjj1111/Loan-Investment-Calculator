@@ -223,7 +223,7 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
    ${typeof olHtml=='function'?olHtml(c):''}
    <label>為什麼買（補充一句）${stTxt(`theses.${ti}.why`,T.why,'一句話就好',2)}</label>
    <label>什麼情況代表我錯了${stTxt(`theses.${ti}.wrongIf`,T.wrongIf,'例如：月營收連 2 個月年減',2)}</label>
-   <div class=g><label><span>${T.df?'最後防線':'停損價'}${T.status=='hold'&&typeof tipI=='function'?tipI('持有中只能往上調。往下改整檔只有 1 次，大盤離一年高點 10% 以上的期間不能用；「不照做」第一次設的最後防線不算。','停損價'):''}</span>${inp(`theses.${ti}.stop`,T.stop,'o')}<span class=h id=asStopD></span></label><label>目標價（選填）${inp(`theses.${ti}.tgtPx`,T.tgtPx,'o')}</label></div>${typeof dfHtml=='function'?dfHtml(T):''}
+   <div class=g><label><span>${T.df?'最後防線':'停損價'}${T.status=='hold'&&typeof tipI=='function'?tipI('持有中只能往上調。往下改整檔只有 1 次，要寫原因，大盤離一年高點 10% 以上的期間不能用。「不照做」設的最後防線，沒有低於上次的就不算。','停損價'):''}</span>${inp(`theses.${ti}.stop`,T.stop,'o')}<span class=h id=asStopD></span></label><label>目標價（選填）${inp(`theses.${ti}.tgtPx`,T.tgtPx,'o')}</label></div>${typeof dfHtml=='function'?dfHtml(T):''}
    ${st?`<details><summary class=h>${esc(st.id)} 的規則</summary><div class=h style="white-space:pre-wrap;margin-top:4px">${st.screen?'選什麼：\n'+esc(st.screen)+'\n':''}${st.entry?'何時買：\n'+esc(st.entry)+'\n':''}${st.exit?'何時賣：\n'+esc(st.exit):''}</div></details>`:''}
    ${typeof tlHtml=='function'?tlHtml(T):''}
    <div class=asbtn><button onclick="asRev('${T.id}','其他',1)">✅ 論點仍成立</button><button onclick="asRev('${T.id}','其他',0)">⚠️ 有疑慮</button><button onclick="asClose();setWs('st');stOpenTh('${T.id}')">完整論點 ›</button>${T.status=='hold'?`<button onclick="asConvOpen('${T.id}')">🔁 換策略</button>`:''}</div>
@@ -337,7 +337,7 @@ function asTradeErr(a){const c=cU(a.c);if(!c)return'請填代號';
  if(a.k!='div'&&(!(num(a.q)>0)||!(num(a.px)>0)))return'請填股數與成交價';
  if(a.k=='div'&&num(a.dps)==null)return'請填每股配息';return''}
 function asTradeDo(a){const err=asTradeErr(a);if(err)return{err};const c=cU(a.c);
- const isNew=a.i==null,x=isNew?NEW.trades():S.trades[a.i],sg0=isNew?'':dfSg(x);if(isNew)S.trades.push(x);
+ const isNew=a.i==null,x=isNew?NEW.trades():S.trades[a.i];if(isNew)S.trades.push(x);
  Object.assign(x,{dt:a.dt||TODAY,ac:a.ac,k:a.k,n:c,note:a.note||'',rs:a.rs||''});if(a.k=='div'){x.dps=a.dps;x.pdt=a.pdt||'';x.q='';x.px=''}else{x.q=a.q;x.px=a.px}
  if(a.k=='sell'&&a.ac=='a'&&typeof exMark=='function')asRuleLink(x,a,isNew);
  let msg=isNew?'已記錄':'已修改';
@@ -345,11 +345,11 @@ function asTradeDo(a){const err=asTradeErr(a);if(err)return{err};const c=cU(a.c)
   if(a.k=='buy'&&T&&T.status=='plan'&&!T.ovr&&typeof ckVerdict=='function'){try{const v=ckVerdict(T);if(v&&v.cls=='bad')T.ovr={d:x.dt,v:'bad',why:v.t}}catch(e){}}
   if(a.k=='buy'&&!T&&a.sid){const st=stStrat(S,a.sid);T=stNewThesis(S,{code:c,sid:a.sid,sver:st?st.ver:1,status:'hold',created:x.dt,why:a.why||'',stop:a.stop||'',met:(a.met||[]).slice(),metAt:x.dt});if(typeof ckEval=='function'&&CK){T.metNote=T.metNote||{};for(const t of T.met){const r=ckEval(c,t);if(r&&r.v===true)T.metNote[t]=`自動 ${ckMD(CK.d)}：${r.why}`}}stThDefaults(S,T,num(a.px));if(typeof ckVerdict=='function')try{const v=ckVerdict(Object.assign({},T,{status:'plan'}));if(v&&v.cls=='bad')T.ovr={d:x.dt,v:'bad',why:v.t}}catch(e){}S.theses.push(T);
    // 停損是照這一筆成交價算的：記下來，之後價格改了會跟著重算
-   if(stHasStop(st)&&num(T.stop)!=null&&typeof tlAdd=='function')tlAdd(S,{id:T.id,f:'stop',o:'',n:T.stop,src:'app',tr:x.id,sg:dfSg(x),p:1});if(typeof tlNewM=='function')tlNewM(T,'記交易時建立');if(a.theme){S.attr=S.attr||{};const at=S.attr[c]=S.attr[c]||{};if(at.theme!=a.theme){at.theme=a.theme;at.d=x.dt}}for(const t of T.met){const h=asHintOf(c,t);if(h&&h.ok===true&&!(T.metNote||{})[t]){T.metNote=T.metNote||{};T.metNote[t]=`${h.ai||'AI'} ${typeof ckMD=='function'?ckMD(h.d):h.d}：${h.why||'認為符合'}${(h.src||[]).length?'（'+h.src.join('；')+'）':''}`}}
+   if(stHasStop(st)&&num(T.stop)!=null&&typeof dfSg=='function')T.sb={tr:x.id,sg:dfSg(x),o:'',n:T.stop,p:1};if(typeof tlNewM=='function')tlNewM(T,'記交易時建立');if(a.theme){S.attr=S.attr||{};const at=S.attr[c]=S.attr[c]||{};if(at.theme!=a.theme){at.theme=a.theme;at.d=x.dt}}for(const t of T.met){const h=asHintOf(c,t);if(h&&h.ok===true&&!(T.metNote||{})[t]){T.metNote=T.metNote||{};T.metNote[t]=`${h.ai||'AI'} ${typeof ckMD=='function'?ckMD(h.d):h.d}：${h.why||'認為符合'}${(h.src||[]).length?'（'+h.src.join('；')+'）':''}`}}
    if(a.preAI&&!a.preAI.ok){const g=stCondEval(st,T.met).find(g=>/選什麼/.test(g.sec));if(g&&g.ok)T.metLate=`買進當下問 AI 後才補齊「選什麼」（${a.preAI.d}）`}if(typeof asTagDef=='function')asTagDef(c);if(!x.rs)x.rs='new';msg+=`，並建立論點 ${T.id}`}
   if(T){const was=T.status;x.thesisId=T.id;if(T.status=='plan')T.status='hold';stLinkPlan(T,x);
    // 買進後的停損（2027-01-01）：規劃中的第一次買照策略算；加碼只能往上，依序加碼的計畫批次照新均價算
-   if(a.k=='buy'&&typeof dfOnBuy=='function'){const o0=T.stop;if(!isNew){if(!dfReBuy(T)&&sg0!=dfSg(x))dfOnBuy(T,x,'hold')}else if(hadT)dfOnBuy(T,x,was=='plan'?'plan':'hold');if(num(T.stop)!==num(o0))msg+=`，停損 ${T.stop}`}
+   if(a.k=='buy'&&typeof dfOnBuy=='function'){const o0=T.stop;if(!isNew)dfReBuy(T);else if(hadT)dfOnBuy(T,x,was=='plan'?'plan':'hold');if(num(T.stop)!==num(o0))msg+=`，停損 ${T.stop}`}
    if(a.k=='sell'){const h=holdings(S).find(z=>z.ac=='a'&&cU(z.n)==c);if(!h||h.q<=0){T.status='exit';T.exit=Object.assign(T.exit||{},{date:x.dt,reason:AS_RS2EXIT[x.rs]||'other',followed:a.fol});msg+=`，${T.id} 已標記為已出場`}}}}
  else if(a.ac!='a')x.thesisId='';
  return{x,msg}}
@@ -497,7 +497,7 @@ const TMR_N=30;
 function asTmrLog(R){if(!R.D.final)return;const d=R.D.d;S.tmrLog=S.tmrLog||[];if(S.tmrLog.some(x=>x.d==d))return;
  S.tmrLog.unshift({d,it:R.orders.map(o=>{const T=o.th?stThesis(S,o.th):null,st=T?num(T.stop):null;return{c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0,...(st!=null&&!o.buy?{st}:{}),...(o.due?{du:1}:{})}})});try{save()}catch(e){}}
 // 這份計畫（資料日 d）之後，這條規則有沒有寫過決定：對帳和「該賣沒賣」共用（停損看決定的計畫日 pd）
-const asTmrDec=(T,k,d,ks)=>(T.exLog||[]).some(z=>(z.key==k||z.df&&(z.df.keys||[]).includes(k))&&ks.includes(z.k)&&(z.pd||z.d)>=d);   // 一次不照做可以涵蓋好幾條同時成立的停損
+const asTmrDec=(T,k,d,ks)=>(T.exLog||[]).some(z=>(z.key==k||z.df&&(z.df.keys||[]).includes(k)||(z.ks||[]).includes(k))&&ks.includes(z.k)&&(z.pd||z.d)>=d);   // 一次不照做可以涵蓋好幾條同時成立的停損
 function asTmrCheck(){const L=(S.tmrLog||[]).filter(x=>x.d<asExpTd()&&x.it.length).slice(0,1)[0];if(!L)return null;const nx=asNextTd(L.d);let done=0,dec=0,miss=[];
  for(const o of L.it){const tr=(S.trades||[]).some(x=>cU(x.n)==o.c&&x.dt>L.d&&x.dt<=nx&&(o.s=='賣'?x.k=='sell':x.k=='buy'));const T=o.th?stThesis(S,o.th):null,ak=T&&o.k&&o.k!='stop'&&!o.du?(T.exAck||{})[o.k]:null;
   if(tr)done++;else if((ak&&(ak.k=='skip'||ak.k=='na'))||(T&&!o.b&&asTmrDec(T,o.k||'stop',L.d,['skip','na'])))dec++;else if(!o.b)miss.push(o)}
@@ -523,7 +523,7 @@ window.asMissAck=(id,d)=>{const m=asTmrMiss().find(z=>z.T.id==id&&z.k=='stop');i
  const n=`${asD(d)}${m.n>1?` 起 ${m.n} 次`:''}收盤${x.pc!=null?' '+x.pc+' ':''}跌破當時的停損${x.from!=null?' '+x.from:''}，沒有賣；之後停損改成 ${x.to}${x.at?`（${asD(x.at)}）`:''}。放寬停損，一鍵確認`;
  exMark(m.T,'stop','skip',n,TODAY,m.last);
  // 停損已經放寬的，期限照預設補上（2027-01-01）
- if(!m.T.df&&typeof dfBy=='function'&&x.from!=null&&dfPx(m.T)!=null&&dfPx(m.T)<=x.from){const by=dfBy(m.T).d,L=m.T.exLog[m.T.exLog.length-1];m.T.df={d:TODAY,by,keys:['stop'],from:x.from,n};L.df={px:num(m.T.stop),by,keys:['stop'],s0:num(m.T.stop)}}
+ if(!m.T.df&&typeof dfBy=='function'&&x.from!=null&&dfPx(m.T)!=null&&dfPx(m.T)<=x.from){const by=dfBy(m.T).d,L=m.T.exLog[m.T.exLog.length-1];m.T.df={d:TODAY,by,keys:['stop'],from:x.from,s0:num(m.T.stop),n,sid:m.T.sid,aid:''};m.T.dfL=num(m.T.stop);L.df={px:num(m.T.stop),by,keys:['stop']}}
  save();if(typeof asCalc=='function')asCalc();toast('已記成不照做：放寬停損')};
 const asAlBtns=a=>{const m=asAlRow(a).match(/<button[\s\S]*<\/button>/);return m?' '+m[0]:''};
 // 自動資料過期警示：資料比應該要到的交易日舊（當天 19:00 前只看前一個交易日，因為當天的資料可能還在路上）
