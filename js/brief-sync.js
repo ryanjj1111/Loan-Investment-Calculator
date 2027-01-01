@@ -52,12 +52,13 @@ function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.si
  if(w)L.push(`- 買進理由（${T.created||''} 寫的，數字不是現況）：${w}`);if(f)L.push(`- 什麼情況代表我錯了：${f}`);
  if(P.length){L.push('- 支柱（盤前判斷逐一對照）：');P.forEach((p,j)=>L.push(`  ${j+1}. ${p.t||'（沒寫名稱）'}${p.chk?`｜檢查：${p.chk}`:''}`))}else L.push('- 支柱：還沒寫');
  L.push(pe.length?`- 同業（比價用）：${pe.map(x=>x+(nm(x)?' '+nm(x):'')).join('、')}`:'- 同業：還沒寫');
- if(full){if(num(T.stop)!=null)L.push(`- 停損價：${num(T.stop)}`);if(num(T.tgtPx)!=null)L.push(`- 目標價：${num(T.tgtPx)}`);if(tg)L.push(`- 停利／期限：${tg}`);if(T.df)L.push(`- 不照做中：停損價就是最後防線，期限 ${T.df.by}，到期要重新決定`)}
+ if(full){if(num(T.stop)!=null)L.push(`- 停損價：${num(T.stop)}`);if(nbTgPx(T,S)!=null)L.push(`- 目標價：${nbTgPx(T,S)}`);if(tg)L.push(`- 停利／期限：${tg}`);if(T.df)L.push(`- 不照做中：停損價就是最後防線，期限 ${T.df.by}，到期要重新決定`)}
  if(T.reviewD)L.push(`- 重新評估日：${T.reviewD}`);if(rk)L.push(`- 主要風險：${rk}`);L.push('')}
 // 啟用中策略的規則（給每週候選篩選用）：只有規則文字，沒有個人金額
 function bsStrat(S){const L=['## 啟用中的策略',''],SL=(S.strategies||[]).filter(s=>+s.on).sort((a,b)=>a.id<b.id?-1:1),ln=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
  for(const st of SL){L.push(`### ${st.id} ${st.name||''}（v${st.ver||1}${st.term?`｜${st.term}期`:''}）`,'');if(st.logic)L.push(`- 邏輯：${String(st.logic).trim()}`);
   {const P=[];if(num(st.stopPct))P.push(`預設停損 ${num(st.stopPct)}%`);if(num(st.sizeStop))P.push(`算股數的停損距離 ${num(st.sizeStop)}%`);if(num(st.sysStop))P.push(`系統性下跌停損 均價 −${num(st.sysStop)}%`);if(num(st.riskPct))P.push(`每筆風險 ${num(st.riskPct)}%`);if(P.length)L.push(`- 參數：${P.join('｜')}`)}
+  if(nbPz(st))L.push('- 暫停新買進：條件符合也先不買新的一檔；已經持有的照原本的計畫');
   for(const[k,lb]of[['screen','選什麼'],['entry','何時買'],['exit','何時賣']]){const X=ln(st[k]);if(!X.length)continue;L.push(`- ${lb}：`);for(const x of X)L.push('  '+(/^\d+[.、]/.test(x)?x:'- '+x))}L.push('')}
  if(!SL.length)L.push('（沒有啟用中的策略）','');return L.join('\n')}
 function bsSgMd(body,at){return`# 策略規則（每週候選篩選用）\n\n> 由投資帳本 App 自動上傳（${at}）。只在 App 的策略頁改，不要直接改這個檔。\n> 只有規則文字，不放個人金額。〔基〕〔技〕〔籌〕〔盤〕是資料類型；（股票屬性）（前瞻資料）（主題指標）是要另外查的資料。\n> 格式 v2（2026-12-20）：每個策略多一行「參數」（預設停損、算股數的停損距離、系統性下跌停損、每筆風險）。\n\n${body}`}

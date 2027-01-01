@@ -5,7 +5,7 @@
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),TODAY='2026-11-21';
 const rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
-const src=['js/engine.js','js/strategy-engine.js','js/us-engine.js','js/brief-sync.js'].map(rd).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`const TODAY='${TODAY}';`);
+const src=['js/engine.js','js/strategy-engine.js','js/us-engine.js','js/newbuy.js','js/brief-sync.js'].map(rd).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`const TODAY='${TODAY}';`);
 const noop=()=>null,el={style:{},classList:{add(){},remove(){},toggle(){}},appendChild(){},setAttribute(){}};
 const ctx=vm.createContext({console,document:{getElementById:noop,querySelector:noop,querySelectorAll:()=>[],addEventListener(){},createElement:()=>el,body:el},localStorage:{getItem:noop,setItem(){}},navigator:{},location:{href:''},setTimeout:()=>0,clearTimeout(){},addEventListener(){},ls:noop,fetch:async()=>({ok:false})});ctx.window=ctx;
 vm.runInContext(src+'\n;globalThis.__E={bsBuild,bsClean,bsHold,bsMd,bsBodyOf,bsHash,bsPillars};',ctx);

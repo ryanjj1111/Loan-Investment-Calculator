@@ -278,7 +278,7 @@ function qtToUs(r) {
 }
 const qtSize = () => { const e = $('qtT'); if (e && e.value.includes('\n')) qtIn(e) };
 // 從「＋記交易」「記買賣」重新打開時清掉上一次打的字
-const qtReset = () => { QT.txt = ''; QT.msg = ''; QT.rows = null; QT.list = 0; QT.sw = 0 };
+const qtReset = () => { QTB = null; QT.txt = ''; QT.msg = ''; QT.rows = null; QT.list = 0; QT.sw = 0 };
 // 底部「＋記交易」（四頁共用，2026-12-24）：在哪一頁打開就先停在哪個市場，表單上面可以切；一句話不用切，會自己分辨
 const qtUsOk = () => typeof usOn == 'function' && usOn(S) && S.us.accts.length > 0;
 const qtSw = cur => QT.sw && qtUsOk() ? `<div class="seg sm" style="margin-bottom:6px">${[['tw', '台股'], ['us', '美股']].map(([k, l]) => `<button class="${k == cur ? 'on' : ''}" onclick="${k == cur ? '' : `asMkt('${k}')`}">${l}</button>`).join('')}</div>` : '';
@@ -288,18 +288,22 @@ window.asNew = () => { QT.txt = ''; asMkt(typeof AV != 'undefined' && AV == 'us'
 
 // 好幾筆：預覽
 const qtCash = r => r.cash ?? usTxCash(r.acct, r.k == 'buy' ? 'b' : 's');
-const qtOk = r => !r.err.length && !r.need.length;
+const qtFull = r => !r.err.length && !r.need.length;
+// 買進還沒有論點的不能在這裡記（要選策略或不歸類）：按「選策略，單獨記」打開表單，記好再回到這份清單
+const qtNoTh = r => qtFull(r) && r.mk == 'tw' && !r.done && nbNeed(qtTwA(r));
+const qtOk = r => qtFull(r) && !qtNoTh(r);
 function qtTwA(r) { return { i: null, k: r.k, dt: r.dt, c: r.c, ac: r.ac, q: String(r.q), px: String(r.px), dps: '', pdt: '', rs: r.rs || '', note: String(r.note || '').trim(), sid: '', why: '', stop: '', fol: r.fol || '1', met: [] } }
 function qtList() {
   QT.list = 1; const rows = QT.rows;
   const card = (r, i) => {
-    const ok = qtOk(r); if (r.on == null) r.on = ok && !r.dup ? 1 : 0; let more = '';
-    if (ok && r.mk == 'tw') {
+    const full = qtFull(r), nt = qtNoTh(r), ok = full && !nt; if (r.on == null) r.on = full && !r.dup ? 1 : 0; let more = '';
+    if (full && r.mk == 'tw') {
       const T = r.ac == 'a' ? asThesisOf(S, r.c) : null, m = tradeAmt(S, { k: r.k, ac: r.ac, n: r.c, q: r.q, px: r.px, fee: '', tax: '' }), a = qtTwA(r); let rule = '';
       if (r.k == 'sell' && T) { asRulePick(T, stStrat(S, T.sid), a); const o = a.fol == '1' && a.rule ? asRuleCand(T, stStrat(S, T.sid)).find(z => z.key == a.rule) : null; r.rule = o ? o.key : ''; if (o) rule = `<div class=h>會記成照「${esc(o.lb)}」賣出</div>` }
       more = `<div class=h>手續費 ${R(m.fee)}${r.k == 'sell' ? '｜證交稅 ' + R(m.tax) : ''}｜${r.k == 'buy' ? '付出' : '收到'} ${R(Math.abs(m.cash))} 元｜${r.ac == 'a' ? asAcL('a') : asAcL('p')}${T ? '｜歸入 ' + esc(T.id) : ''}</div>`
         + (r.k == 'buy' && T && typeof dfNoAdd == 'function' && dfNoAdd(T) ? `<div class=bad>⛔ ${esc(dfNoAdd(T))}：照規則不能加碼。已經買了才記，並在下面寫原因。</div>` : '')
-        + (r.ac == 'a' && !T ? `<div class=wn>這檔還沒有論點：會記成「未分類」。要選策略就改成單筆記。</div>` : '')
+        + (nt ? `<div class=wn>這檔還沒有論點，買進要先選策略或「不歸類」。<button class=lk onclick="qtSolo(${i})">選策略，單獨記</button></div>` : r.ac == 'a' && !T && !nbOff() ? `<div class=wn>這檔還沒有論點：會記成「未分類」。</div>` : '')
+        + (!nt && nbWhy(a) ? `<div class=wn>⏸ ${esc(nbWhy(a))}。已經買了才記，並在下面寫原因。</div>` : '')
         + (r.k == 'sell' && T ? `<div class=chips>依據：${AS_RS.sell.map(([k, l]) => `<button class="${r.rs == k ? 'on' : ''}" onclick="qtPick(${i},'rs','${k}')">${l}</button>`).join('')}</div><div class=chips>有沒有照規則做：<button class="${(r.fol || '1') == '1' ? 'on' : ''}" onclick="qtPick(${i},'fol','1')">是</button><button class="${r.fol == '0' ? 'on' : ''}" onclick="qtPick(${i},'fol','0')">否</button></div>${rule}` : '');
     }
     if (ok && r.mk == 'us') { const amt = r.q * r.px, f = r.fee || 0; more = `<div class=h>${r.k == 'buy' ? '總花費' : '實拿'} US$${(r.k == 'buy' ? amt + f : amt - f).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${f ? `（手續費 ${f}）` : ''}</div>` + (S.us.accts.length > 1 ? `<div class=chips>帳戶：${(r.k == 'sell' ? qtHeld('us', r.c) : S.us.accts).map(a => `<button class="${a.id == r.acct ? 'on' : ''}" onclick="qtPick(${i},'acct','${esc(a.id)}')">${esc(a.name || a.id)}</button>`).join('')}</div>` : '') + `<label class=ck style="margin:4px 0"><input type=checkbox ${qtCash(r) ? 'checked' : ''} onchange="qtPick(${i},'cash',this.checked?1:0)"> ${r.k == 'buy' ? '錢從這個帳戶的美元現金扣' : '賣得的錢加進這個帳戶的美元現金'}</label>` }
@@ -313,6 +317,10 @@ function qtList() {
    <div class=asbtn><button class=pri id=qtSv onclick="qtSave()"></button>${QT.txt ? '<button onclick="qtRetype()">✎ 改文字</button>' : ''}<button onclick="asClose()">取消</button></div><div class=h>記下前會自動存還原點（「🤖 AI 討論 → 📥 貼上回覆 → 還原點」）。</div>`);
   $('asOvB').scrollTop = top; qtSum();
 }
+// 單獨記其中一筆；QTB 記著原本的清單，記好或取消都回來
+let QTB = null;
+window.qtSolo = i => { const r = QT.rows[i], keep = { rows: QT.rows, txt: QT.txt, src: QT.src, i }; asTradeOpen({ k: 'buy', dt: r.dt, c: r.c, ac: 'a' }); Object.assign(AT, { q: String(r.q), px: String(r.px), note: String(r.note || '').trim(), from: null }); QTB = keep; qtForm('tw') };
+function qtSoloEnd(done) { const b = QTB; if (!b) return false; QTB = null; if (done) { b.rows[b.i].done = 1; b.rows[b.i].on = 0 } AT = null; QT = Object.assign({}, QT, { rows: b.rows, txt: b.txt, src: b.src, list: 1, msg: '' }); b.rows.forEach(r => { if (!r.done) qtFit(r) }); qtList(); return true }
 const qtSel = () => (QT.rows || []).filter(r => r.on && qtOk(r) && !r.done);
 window.qtSum = () => { const b = $('qtSv'); if (!b) return; const n = qtSel().length; b.innerText = `💾 記下 ${n} 筆`; b.disabled = !n };
 window.qtSet = (i, k, v) => {
@@ -324,7 +332,7 @@ window.qtRetype = () => asMkt(QT.rows.every(r => r.mk == 'us') ? 'us' : 'tw');
 window.qtSave = async () => {
   const L = qtSel(); if (!L.length || QT.busy) return; QT.busy = 1; try { if (typeof rpSave == 'function') await rpSave(`一次記 ${L.length} 筆交易前`) } catch (e) { }
   let n = 0, tw = 0, us = 0; for (const r of L) {
-    let o; try { if (r.mk == 'us') o = usTxDo({ k: r.k == 'buy' ? 'b' : 's', n: r.c, acct: r.acct, d: r.dt, q: String(r.q), px: String(r.px), fee: r.fee != null ? String(r.fee) : '', cost: '', cash: qtCash(r), why: r.note }); else { const a = qtTwA(r); if (r.rule && a.fol == '1') a.rule = r.rule; if (typeof dfAddQ == 'function' && dfAddQ(a)) { if (!a.note) { r.fail = '停損已經跌破，照規則不能加碼：已經買了的話，在這一筆寫一句原因才能記'; continue } a.note = `規則外加碼：${a.note}` } o = asTradeDo(a) } } catch (e) { o = { err: String(e.message || e) } }
+    let o; try { if (r.mk == 'us') o = usTxDo({ k: r.k == 'buy' ? 'b' : 's', n: r.c, acct: r.acct, d: r.dt, q: String(r.q), px: String(r.px), fee: r.fee != null ? String(r.fee) : '', cost: '', cash: qtCash(r), why: r.note }); else { const a = qtTwA(r); if (r.rule && a.fol == '1') a.rule = r.rule; if (typeof dfAddQ == 'function' && dfAddQ(a)) { if (!a.note) { r.fail = '停損已經跌破，照規則不能加碼：已經買了的話，在這一筆寫一句原因才能記'; continue } a.note = `規則外加碼：${a.note}` } if (nbAskQ(a)) a.note = nbNote(Object.assign({}, a, { note: '' }), a.note); o = asTradeDo(a) } } catch (e) { o = { err: String(e.message || e) } }
     if (o.err) r.fail = o.err; else { r.done = 1; delete r.fail; n++; if (r.mk == 'us') us++; else tw++ }
   }
   QT.busy = 0; if (us) { usHistSync() } if (tw) asTradeDone(); if (us) save();

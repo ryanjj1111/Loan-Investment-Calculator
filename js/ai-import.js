@@ -69,7 +69,7 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
    if(!g||!n||n<1||n>g.items.length){it.warn.push(`條件「${m.sec||'?'} 第 ${m.no??'?'} 條」對不到 ${sid} v${ver} 的規則，已略過`);continue}
    const t=g.items[n-1];if(m.note)it.note[t]=String(m.note);(m.ok===true?it.met:m.ok===false?it.no:it.pend).push(t)}
   if(st){const E=stCondEval(Object.assign({},st,((st.hist||[]).find(h=>h.ver==ver)||{}).snap||{}),it.met).filter(g=>!g.ok);if(E.length)it.warn.push(`${E.map(g=>g.sec+' '+g.n+'／'+g.tot).join('、')}，還沒達到策略門檻`);if(it.pend.length)it.info.push(`${it.pend.length} 項條件待確認，會出現在提醒裡`)}
-  it.stop=aiNum(o.stop);it.tgt=aiNum(o.target);if(o.stop!=null&&it.stop==null)it.err.push(`${lb}：stop 要是數字`);
+  it.stop=aiNum(o.stop);it.tgt=null;if(aiNum(o.target)!=null)it.info.push('目標價照策略規則算，AI 給的不採用');if(o.stop!=null&&it.stop==null)it.err.push(`${lb}：stop 要是數字`);
   it.tags=Array.isArray(o.tags)?o.tags.map(String):o.tags?String(o.tags).split(/[、,，]/).map(s=>s.trim()).filter(Boolean):[];
   it.plan=(Array.isArray(o.plan)?o.plan:[]).map((p,k)=>({n:aiNum(p.n)||k+1,cond:String(p.cond||''),pct:aiNum(p.pct)??'',trade:p.trade==null?null:aiNum(p.trade)}));it.risk=String(o.risk||'').trim().slice(0,300);
   // 2026-11-13 評估新股票：論點只建「規劃中」；停損、分批、條件由 App 算，AI 給的略過
@@ -104,11 +104,13 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
  // 已跌破停損的不能加碼（2027-01-01）：預設不勾；停損照策略用買價算的，寫明 AI 給的不採用
  for(const it of P.tr){const T=it.tid?stThesis(S,it.tid):null,w=!it.err.length&&it.x.k=='buy'&&T&&typeof dfNoAdd=='function'?dfNoAdd(T):'';if(w){it.noAdd=1;it.on=0;it.warn.push(`⛔ ${T.id} ${w}：照規則不能加碼。已經買了才勾，會標「規則外加碼」`)}}
  for(const it of P.th){if(it.err.length||it.merge||it.stop==null||!stHasStop(it.st))continue;const b=aiBuy0(P,it),z=b?stStopCalc(it.st,it.c,num(b.x.px)):null;if(z&&z.v!==it.stop)it.info.push(`停損照 ${it.sid} 用買價 ${b.x.px} 算 ${z.v}，AI 給的 ${it.stop} 不採用`)}
+ // 買進要有論點（2027-01-01）：最近的買進，這份回覆沒有附論點、App 裡也沒有的，先不能匯入
+ for(const it of P.tr)if(!it.err.length&&!it.ref&&!it.tid&&nbNeed({i:null,ac:it.x.ac,k:it.x.k,c:it.x.n,dt:it.x.dt}))it.err.push(`${it.x.n} 還沒有論點：到「＋記交易」選策略或「不歸類」來記，或先建好論點再匯入`);
  // 買進後占比（依預覽裡勾選的買進累加）
  {const E=stExposure(S),by=Object.assign({},E.by);let add=0;for(const it of P.tr){if(it.err.length||it.x.k!='buy'||it.x.ac!='a'||it.dup)continue;const v=it.x.q*it.x.px;by[it.x.n]=(by[it.x.n]||0)+v;add+=v;const tot=E.after(add),w=by[it.x.n]/tot*100,cap=stCapStock(S,it.x.n);it.info.push(`買進後占主動部位 ${w.toFixed(1)}%（上限 ${cap}%）`);if(w>cap)it.warn.push(`買進後超過個股上限 ${cap}%`)}}
  // 修改既有論點
  arr('updates').forEach((o,i)=>{const it={i,o,err:[],warn:[],info:[],on:1},lb=`updates 第 ${i+1} 筆`;P.up.push(it);const T=stThesis(S,String(o.thesis||'').trim().toUpperCase());
-  if(!T){it.err.push(o.thesis?`${lb}：找不到論點 ${o.thesis}`:`${lb} 缺 thesis（論點編號，例如 T001）`);return}it.T=T;it.diff=aiDiff(T,o);aiStopDn(T,it);if(!it.diff.length){it.warn.push('沒有要改的欄位或內容相同，略過');it.on=0}});
+  if(!T){it.err.push(o.thesis?`${lb}：找不到論點 ${o.thesis}`:`${lb} 缺 thesis（論點編號，例如 T001）`);return}it.T=T;if(aiNum(o.target)!=null&&!nbOwn(T))it.info.push('目標價照策略規則算，AI 給的不採用');it.diff=aiDiff(T,o);aiStopDn(T,it);if(!it.diff.length){it.warn.push('沒有要改的欄位或內容相同，略過');it.on=0}});
  // 事件
  arr('events').forEach((o,i)=>{const it={i,o,err:[],warn:[],info:[],on:1},lb=`events 第 ${i+1} 筆`;P.ev.push(it);const d=aiDate(o.date),c=cU(o.code||'');
   if(!d)it.err.push(`${lb} 缺 date 或格式不對（YYYY-MM-DD）`);it.e={date:d,code:c,type:String(o.type||'其他'),note:String(o.note||'')};
@@ -211,7 +213,7 @@ const aiTg=it=>it.tg?` <span class="aitg t${it.tg}">${AI_TG[it.tg]}</span>`:'';
 const aiBuy0=(P,it)=>P.tr.filter(z=>z.on&&!z.err.length&&z.x&&z.x.k=='buy'&&z.ref==it.ref).sort((a,b)=>a.x.dt<b.x.dt?-1:a.x.dt>b.x.dt?1:0)[0]||null;
 // 持有中的停損不能用匯入往下改（2027-01-01）：拿掉那一項，寫明要到個股頁改
 function aiStopDn(T,it){if(!T||T.status!='hold')return;const d=(it.diff||[]).find(x=>x.f=='stop');if(!d)return;const a=num(d.old),b=num(d.nw);if(a==null||b==null||b>=a)return;it.diff=it.diff.filter(x=>x!==d);it.warn.push(`停損往下改（${a} → ${b}）不能用匯入：要改到個股頁改，整檔只有 1 次`)}
-function aiDiff(T,o){const D=[];for(const k in AI_UPD){if(o[k]===undefined||o[k]===null||o[k]==='')continue;const[f,lb]=AI_UPD[k],nv=['stop','tgtPx','expectM'].includes(f)?aiNum(o[k]):String(o[k]);if(nv==null)continue;if(String(T[f]??'')!==String(nv))D.push({f,lb,old:T[f]??'',nw:nv})}
+function aiDiff(T,o){const D=[];for(const k in AI_UPD){if(o[k]===undefined||o[k]===null||o[k]===''||k=='target'&&!nbOwn(T))continue;const[f,lb]=AI_UPD[k],nv=['stop','tgtPx','expectM'].includes(f)?aiNum(o[k]):String(o[k]);if(nv==null)continue;if(String(T[f]??'')!==String(nv))D.push({f,lb,old:T[f]??'',nw:nv})}
  const pl=aiPl(o.pillars);if(pl&&JSON.stringify(pl)!==JSON.stringify(aiPl(T.pillars)||[]))D.push({f:'pillars',lb:'支柱',old:aiPlTxt(T.pillars),nw:pl,show:aiPlTxt(pl)});
  const pe=aiPeers(o.peers,T.code);if(pe&&JSON.stringify(pe)!==JSON.stringify(T.peers||[]))D.push({f:'peers',lb:'同業',old:(T.peers||[]).join('、'),nw:pe,show:pe.join('、')});return D}
 // 同業（2026-11-21）：接受 ["2301","VRT"] 或 "2301, VRT"，最多 5 個

@@ -3,7 +3,7 @@
 import fs from 'fs';import vm from 'vm';import path from 'path';import {fileURLToPath} from 'url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),D=path.join(ROOT,'tools/test/ai');
 const TODAY='2026-11-12';
-const files=['data/stocks.js','js/engine.js','js/ui.js','js/strategy-engine.js','js/thlog.js','js/asset-engine.js','js/prices.js','js/check.js','js/outlook.js','js/strategy-ui.js','js/asset-ui.js','js/eval.js','js/ai-import.js','js/ai-ask.js'];
+const files=['data/stocks.js','js/engine.js','js/ui.js','js/strategy-engine.js','js/thlog.js','js/asset-engine.js','js/prices.js','js/check.js','js/newbuy.js','js/outlook.js','js/strategy-ui.js','js/asset-ui.js','js/eval.js','js/ai-import.js','js/ai-ask.js'];
 let src=files.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n;\n').replace(/const TODAY=\(\(\)=>\{[^\n]*?\}\)\(\);/,`const TODAY='${TODAY}';`);
 if(!src.includes(`const TODAY='${TODAY}'`))throw new Error('engine.js 的 TODAY 寫法改了，請更新測試');
 const el=()=>new Proxy(function(){},{get:(t,k)=>k==='style'||k==='dataset'||k==='classList'?new Proxy({},{get:()=>()=>{}}):k==='value'||k==='innerHTML'||k==='textContent'?'':k==='children'||k==='options'?[]:k===Symbol.toPrimitive?()=>'':el(),set:()=>true,apply:()=>el()});
@@ -33,10 +33,11 @@ run(`for(const it of __P.up)it.on=1;for(const it of __P.th)it.on=1;__B=aiApplyTo
 const L=JSON.parse(run('JSON.stringify(S.thLog)'));
 const st=L.find(r=>r.id==th0&&r.f=='stop'),tg=L.find(r=>r.id==th0&&r.f=='tgtPx'),nw=L.find(r=>r.f=='_new');
 T(st&&+st.n===run('__st0')+1&&st.src=='ai'&&st.ai=='Claude'&&st.b==run('__B.id'),'AI 改停損：記新值、來源 AI、批次');
-T(tg&&tg.n==='999','AI 改目標價也記');
+T(!tg,'有策略的論點：AI 給的目標價不採用');
+T(run(`(()=>{const T=stThesis(S,__id),s=T.sid;T.sid='U';const d=aiDiff(T,{target:999});T.sid=s;return d.length==1&&d[0].f=='tgtPx'&&d[0].nw===999})()`)===true,'不歸類的論點：AI 給的目標價照用');
 T(st&&run(`tlLoose(${JSON.stringify(st)})`)===false,'AI 把停損往上調，不算放寬');
-{const r=JSON.parse(run(`(()=>{const T=stThesis(S,__id),p=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',updates:[{thesis:__id,stop:1,target:998}]}),u=p.up[0];return JSON.stringify({s:T.status,f:u.diff.map(d=>d.f),w:u.warn.join()})})()`));T(r.s=='hold'&&r.f.join()=='tgtPx'&&/不能用匯入/.test(r.w),'持有中的停損不能用匯入往下改，其他欄位照改');}
-T(nw&&/0050/.test(nw.n)&&/停損 80/.test(nw.n)&&/目標價 150/.test(nw.n)&&/到價先賣一半/.test(nw.n),'AI 建立論點：記停損、目標價和出場文字');
+{const r=JSON.parse(run(`(()=>{const T=stThesis(S,__id),p=aiPlan({format:'投資帳本 v1',ai:'Claude',q:'fill',updates:[{thesis:__id,stop:1,target:998,why:'新的說明'}]}),u=p.up[0];return JSON.stringify({s:T.status,f:u.diff.map(d=>d.f),w:u.warn.join()})})()`));T(r.s=='hold'&&r.f.join()=='why'&&/不能用匯入/.test(r.w),'持有中的停損不能用匯入往下改，其他欄位照改');}
+T(nw&&/0050/.test(nw.n)&&/停損 80/.test(nw.n)&&/目標價 —/.test(nw.n)&&/到價先賣一半/.test(nw.n),'AI 建立論點：記停損和出場文字，目標價不採用');
 T(run(`__B.upd.every(u=>'nw' in u)`)===true,'批次裡的修改多存新值（整批復原用舊值，顯示用新值）');
 T(run(`S.impLog[0].id`)===run('__B.id')&&!run('S.impLog[0].ch'),'新批次的摘要進永久紀錄（欄位修改在 thLog，不重複存）');
 // 匯入紀錄展開的內容
