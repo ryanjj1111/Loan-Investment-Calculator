@@ -35,7 +35,7 @@ window.wkWatch=(c,sid)=>{c=cU(c);const o=wkData()||{};wlAdd(c,sid);const w=wlAll
 function wkRow(x,o){const b=WK.R&&WK.R[x.c],T=typeof asThesisOf=='function'?asThesisOf(S,x.c):null,why=(o.why||{})[x.c];
  let st='<span class=h>計算中…</span>';
  if(b){const id=esc(b.st.id),nm=esc(evNm(b.st));
-  if(b.o==0)st=`<span class=ok>✅ 符合 ${id} ${nm}</span>`;
+  if(b.o==0)st=nbPz(b.st)?`<span class=h>✅ 符合 ${id} ${nm}，⏸ 暫停新買進</span>`:`<span class=ok>✅ 符合 ${id} ${nm}</span>`;
   else{const M=wkMiss(b.r);st=`<span class="${b.o==1?'h':'wn'}">${b.o==1?`⏳ ${id} ${nm} 只差資料`:`最接近 ${id} ${nm}，差 ${b.n} 項`}</span>${M.length?`<div class=h>${esc(M.slice(0,3).join('；'))}${M.length>3?`…等 ${M.length} 項`:''}</div>`:''}`}}
  const sid=b?b.st.id:'',inW=sid&&typeof wlHas=='function'&&wlHas(x.c,sid);
  return`<div class=tmr><b>${esc(x.c)} ${esc(x.n||nameOf(x.c))}</b> <span class=h>${esc(x.th)}</span>${T?` <span class="thc on">已有 ${esc(T.id)}（${esc(T.sid||'')}）</span>`:''}

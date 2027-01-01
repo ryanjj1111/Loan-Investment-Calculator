@@ -109,7 +109,7 @@ const CK_ATOMS=[
  [/^景氣循環產業$/,x=>m=>ckAttr('cyc',1,'景氣循環股')],
  [/^產業龍頭或寡占$/,x=>m=>ckAttr('lead',1,'產業龍頭')],
  // ---------- 前瞻資料（法人預估、法說指引、主題指標；資料超過 120 天顯示 ❔）
- [/^法人預估明年EPS年增≥(\d+)%$/,x=>m=>{const o=ckOut(CKX.c),y0=+TODAY.slice(0,4),a=o.lat(y0),b=o.lat(y0+1);if(a==null||b==null)return NA(o.old(y0)||o.old(y0+1)?`EPS 預估超過 4 個月，請更新（${y0}、${y0+1} 年）`:`前瞻資料沒有 ${y0}、${y0+1} 年的 EPS 預估`,'eps');if(a<=0)return NA(`${y0} 年 EPS 預估 ≤ 0`);
+ [/^法人預估明年EPS年增≥(\d+)%$/,x=>m=>{const o=ckOut(CKX.c),y0=+TODAY.slice(0,4),a=o.lat(y0),b=o.lat(y0+1);if(a==null||b==null)return NA(o.old(y0)||o.old(y0+1)?`EPS 預估超過 4 個月，請更新（${y0}、${y0+1} 年）`:`前瞻資料沒有 ${y0}、${y0+1} 年的 EPS 預估，不算過關（查過沒有法人在追的也一樣：改看累計 EPS、營收的做法還沒有驗證）`,'eps');if(a<=0)return NA(`${y0} 年 EPS 預估 ≤ 0`);
   const g=(b/a-1)*100;return R_(g>=+x[1],`${y0+1} 年 EPS 預估 ${f2(b)} ÷ ${y0} 年 ${f2(a)}，年增 ${f1(g)}%（${o.srcL(y0+1)}）`)}],
  // 2026-11-23：只拿同一來源的前後兩筆比（有 FactSet 就以 FactSet 為準，沒有才看各家券商，任何一家下修超過 2% 就不算持平）
  // 沒有可以比較的預估 → ⏳（不再用月營收代替判斷；月營收只寫在說明裡當參考）

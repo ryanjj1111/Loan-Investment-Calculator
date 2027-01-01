@@ -105,7 +105,7 @@ let CO_LD=0;
 // 載入後重畫：評估頁或 AI 討論頁還開著「先看公司」才畫；正在打字就不畫
 function coRe(){const op=$('asOv')&&$('asOv').style.display=='flex',ae=document.activeElement;if(!op)return;if(EV.mode=='stock'&&EV.view=='co'&&EV.codes.length&&document.querySelector('#asOvB .cobox')){if(($('evIn')||{}).value)return;const b=$('asOvB'),y=b.scrollTop;evRender();b.scrollTop=y}
  else if($('aiAsk')&&AA.q=='co'&&!(ae&&$('aiAsk').contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))aaRender()}
-function coLoad(){const C=(AA.q=='co'&&$('aiAsk')?AA.codes:[]).concat(EV.view=='co'?EV.codes:[]),mv=()=>{if(C.length&&CK)coMvLoad(C).then(n=>{if(n)coRe()},()=>{})};
+function coLoad(){if(EV.view=='co'&&EV.codes.length&&!(AA.q=='co'&&$('aiAsk')))nbAfter(EV.codes);else if(AA.q=='co'&&$('aiAsk'))nbLoad(AA.codes).then(n=>{if(n)coRe()},()=>{});const C=(AA.q=='co'&&$('aiAsk')?AA.codes:[]).concat(EV.view=='co'?EV.codes:[]),mv=()=>{if(C.length&&CK)coMvLoad(C).then(n=>{if(n)coRe()},()=>{})};
  if(GRPP||typeof grpLoad!='function'){mv();return}if(CO_LD)return;CO_LD=1;grpLoad().catch(()=>{}).then(()=>{CO_LD=0;if(GRPP)coRe();mv()})}
 function coCard(c){c=cU(c);const etf=coEtf(c),D=coData(c),px=typeof pxNow=='function'?pxNow(c):null,T0=asThesisOf(S,c),M=coMine(c),w=coW(c),ws=wlAll().filter(x=>x.c==c&&x.sid!=WL_X).map(x=>x.sid),held=holdings(S).some(h=>h.ac=='a'&&h.q>0&&cU(h.n)==c);
  const hd=`<b>${esc(c)} ${esc(nameOf(c))}</b> <button class=lk onclick="grpAsk('${c}')" title="所屬主題：族群上限、主題占比用">🏷 ${esc(stGrpOf(S,c)[0])}</button>${T0?` <span class="thc on">已有 ${esc(T0.id)}（${esc(stSidN(T0))}）</span>`:''}${px?`<div>現價 <b>${f2(px.v)}</b> <span class=h>${px.d?ckMD(px.d)+' ':''}${px.auto?'收盤':'自己填的'}</span></div>`:''}`;
@@ -115,7 +115,7 @@ function coCard(c){c=cU(c);const etf=coEtf(c),D=coData(c),px=typeof pxNow=='func
   ${D.top.length?`<details><summary>同族群成交值最大的 ${D.top.length} 檔</summary><div style="overflow-x:auto"><table><thead><tr><th style="text-align:left">股票</th><th>本益比</th><th>股價淨值比</th>${D.fin?'':'<th>毛利率</th><th>營收年增</th>'}</tr></thead><tbody>${D.top.map(o=>`<tr><td style="text-align:left">${esc(o.c+' '+nameOf(o.c))}</td><td>${f1(o.pe)}</td><td>${f2(o.pb)}</td>${D.fin?'':`<td>${o.gm==null?'—':f1(o.gm)+'%'}</td><td>${o.rev==null?'—':pc(o.rev)}</td>`}</tr>`).join('')}</tbody></table></div><div class=h>營收年增是近 3 個月平均。只照成交值排，生意不一定像，要自己挑。</div></details>`:''}
   ${coMvHtml(c)}
   <div class=h>${D.peer?`同族群＝「${esc(D.peer)}」${D.cnt} 檔（不含自己）。`:''}指標是 ${esc(asD(CK.d))} 的檢核資料${D.m.live?'，本益比、股價淨值比和價格位置已換成現價':''}。</div>`;
- const mine=M?`<div class=sub>和我手上的重疊</div><div class=tmr>${M.own>0?`這檔占主動 ${M.own.toFixed(1)}%（上限 ${M.cap}%）`:''}${M.own>0&&M.g?'；':''}${M.g?`「${esc(M.g)}」占主動 ${M.gp.toFixed(1)}%（上限 ${M.gc}%）`:M.own>0?'':'這檔還沒有分類，看不出和持股的重疊'}${M.same.length?`<div class=h>同族群持股：${M.same.map(x=>esc(x+' '+nameOf(x))).join('、')}</div>`:''}</div>`:'';
+ const mine=M?`<div class=sub>和我手上的重疊</div><div class=tmr>${M.own>0?`這檔占主動 ${M.own.toFixed(1)}%（上限 ${M.cap}%）`:''}${M.own>0&&M.g?'；':''}${M.g?`「${esc(M.g)}」占主動 ${M.gp.toFixed(1)}%（上限 ${M.gc}%）`:M.own>0?'':'這檔還沒有分類，看不出和持股的重疊'}${M.same.length?`<div class=h>同族群持股：${M.same.map(x=>esc(x+' '+nameOf(x))).join('、')}</div>`:''}</div>${nbCorHtml(c)}`:'';
  return`<div class="asth evc cobox">${hd}${flag}${btn}${body}${mine}</div>`}
 
 // ---------- 建成「不歸類」的規劃：自己填停損和重新評估日；股數上限用和策略同一套算法，每筆風險用 ST_U_RISK
@@ -135,7 +135,7 @@ window.coPlan=(c,wsid)=>{c=cU(c);const T0=asThesisOf(S,c);if(T0){toast(`這檔�
  const w=wsid!=null?wlAll().find(x=>x.c==c&&x.sid==wsid):coW(c)||wlAll().find(x=>x.c==c),d=(w&&w.draft)||{};CO_P={c,w,rm:!!w&&(wsid!=null||w.sid==WL_X),stop:'',why:String(d.why||(w&&w.note)||''),wrongIf:String(d.wrongIf||''),rev:ckAddD(TODAY,90)};
  const ta=(k,ph)=>`<textarea rows=2 style="width:100%" placeholder="${ph}" oninput="CO_P.${k}=this.value">${esc(CO_P[k])}</textarea>`;
  asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>📋 ${esc(c)} ${esc(nameOf(c))} 建成規劃（不歸類）</b></div>
-  <div class=h>不套策略規則：之後只看你填的停損和重新評估日，績效不算進任何策略。還沒買，只是先寫好計畫。</div>
+  <div class=h>不套策略規則：之後只看你填的停損和重新評估日，績效不算進任何策略。還沒買，只是先寫好計畫。</div>${nbScoreHtml()}
   <label>停損價(元)<input type=number step=any inputmode=decimal oninput="CO_P.stop=this.value;$('coQ').innerHTML=coQtyHtml('${c}',this.value)"></label><div class=asth id=coQ>${coQtyHtml(c,'')}</div>
   <label>為什麼買${ta('why','例如：新產品明年放量，估值比同業低')}</label><label>什麼情況代表我錯了${ta('wrongIf','寫得出數字和日期，例如：明年 3 月營收年增低於 10%')}</label>
   ${(d.entry||[]).length?`<div class=sub>AI 提的進場訊號</div>${d.entry.map(e=>`<div class=h>・${esc(e.t)}${e.chk?`（${esc(e.chk)}）`:''}</div>`).join('')}<div class=h>會存進規劃，買之前拿來對照；不是 App 的條件，不會自動判斷。</div>`:''}
@@ -168,7 +168,7 @@ function aaCoStock(c){const D=coData(c),px=pxNow(c),M=coMine(c),L=[`■ ${c} ${n
  if(!D)L.push(coEtf(c)?'（這是 ETF，App 沒有公司財報）':!CK?'（App 的資料還沒讀到，請自己查並附來源）':'（App 沒有這檔的數字，請自己查並附來源）');else{for(const g of D.G)L.push(`${g.g}：${g.L.map(r=>`${r.t} ${r.v}${r.n.length?`（${r.n.join('；')}）`:''}`).join('｜')}`);if(D.top.length)L.push(`同族群「${D.peer}」${D.cnt} 檔，成交值最大的：${D.top.map(o=>`${o.c} ${nameOf(o.c)}（${[o.pe==null?'':'本益比 '+f1(o.pe),D.fin?'股價淨值比 '+f2(o.pb):'',o.gm==null||D.fin?'':'毛利率 '+f1(o.gm)+'%',o.rev==null||D.fin?'':'近 3 月營收年增 '+pc(o.rev)].filter(Boolean).join('、')||'沒有資料'}）`).join('；')}`);if(D.W.length)L.push(`App 看到要留意的：${D.W.join('；')}`);{const E=coPE(c),pb=E&&E.k=='pb';L.push(E?`情境表用的${pb?'股價淨值比':'本益比'}：${[['低',E.lo],['中',E.mid],['高',E.hi]].filter(x=>x[1]).map(([k,a])=>`${k} ${pb?f2(a[0]):f1(a[0])} 倍（${a[1]}）`).join('、')}${pb?`；每股淨值約 ${f2(E.bv)} 元`:''}`:`情境表用的倍數：沒有（${coLoss(c)?'近 4 季虧損':'資料不夠'}），不用做情境表`)}L.push(...coMvTxt(c))}
  const o=(S.outlook||{})[c]||{},ep=(o.eps||[]).filter(e=>e.d&&dDays(e.d,TODAY)<=200).sort((a,b)=>a.d<b.d?1:-1);if(ep.length)L.push('之前記下的法人 EPS 預估：'+ep.map(e=>`${e.y} 年 ${e.v}（${e.src||'未註明'}，${e.d}）`).join('；'));
  {const nx=typeof aaNext=='function'?aaNext(c):[];if(nx.length)L.push(`App 已經知道的日期：${nx.join('；')}`)}
- const hp=holdings(S).some(h=>h.ac=='p'&&h.q>0&&cU(h.n)==c);if(M)L.push(`我的部位：${M.own>0?`已持有，占主動 ${M.own.toFixed(1)}%`:hp?'被動帳戶已持有，主動帳戶沒有':'還沒持有'}${M.g?`；「${M.g}」占主動 ${M.gp.toFixed(1)}%`:''}${M.same.length?`（${M.same.map(x=>x+' '+nameOf(x)).join('、')}）`:''}`);return L.join('\n')}
+ const hp=holdings(S).some(h=>h.ac=='p'&&h.q>0&&cU(h.n)==c);if(M)L.push(`我的部位：${M.own>0?`已持有，占主動 ${M.own.toFixed(1)}%`:hp?'被動帳戶已持有，主動帳戶沒有':'還沒持有'}${M.g?`；「${M.g}」占主動 ${M.gp.toFixed(1)}%`:''}${M.same.length?`（${M.same.map(x=>x+' '+nameOf(x)).join('、')}）`:''}`);{const z=nbOff()?null:nbCor(c);if(z)L.push(nbCorTxt(c,z)+`（1＝同漲同跌；到 ${ckMD(z.d)}）`)}return L.join('\n')}
 // 問題（2026-12-30 改版，依據寫在專案文件〈提示詞庫〉）。改版的原因：原本 10 題只看公司，沒有一題在看「現在是不是動手的時機」。
 //  1 增資、質押：和之後報酬偏低、崩跌風險有關，證據強　2 營收和預估修正：市場反應慢，證據中到強；現金撐不住的獲利較難持續，證據中
 //  3 跌因：有消息的大漲大跌之後會延續；沒有消息的，研究結論不一致，所以「找不到原因」不能當成錯殺

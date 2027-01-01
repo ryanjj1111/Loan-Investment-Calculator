@@ -26,7 +26,7 @@ window.stAssign=(i,id)=>{S.trades[i].thesisId=id;renderTrades();upd()};
 
 // ---------- 輸入事件：結構性欄位改變時重畫
 function stOnIn(p,v){if(/^theses\.\d+\.code$/.test(p)){const T=S.theses[+p.split('.')[1]],g=T?stDups(S).find(g=>g.c==cU(v)&&g.L.some(z=>z.id==T.id)):null;if(g)setTimeout(()=>toast(`${cU(v)} 已經有 ${g.L.filter(z=>z.id!=T.id).map(z=>z.id).join('、')}；同一檔同時間只能有一個論點，到個股頁按「合併…」`,1),0)}
- if(/^theses\.\d+\.(status|sid|useInit)$/.test(p)||/^strategies\.\d+\.on$/.test(p)||/^trades\.\d+\.(thesisId|k|dt)$/.test(p)){if(/^theses\.\d+\.status$/.test(p)){const T=S.theses[+p.split('.')[1]];if(v=='exit'&&T&&!T.exit.date)T.exit.date=TODAY}setTimeout(()=>{stBuild();if(/^trades/.test(p))renderTrades()},0)}
+ if(/^theses\.\d+\.(status|sid|useInit)$/.test(p)||/^strategies\.\d+\.(on|pz)$/.test(p)||/^trades\.\d+\.(thesisId|k|dt)$/.test(p)){if(/^theses\.\d+\.status$/.test(p)){const T=S.theses[+p.split('.')[1]];if(v=='exit'&&T&&!T.exit.date)T.exit.date=TODAY}setTimeout(()=>{stBuild();if(/^trades/.test(p))renderTrades()},0)}
  {const m=/^theses\.(\d+)\.code$/.exec(p);if(m){const T=S.theses[+m[1]],e=$('stn_'+T.id);if(e)e.innerText=nameOf(v)}}}
 document.addEventListener('change',e=>{const p=e.target.dataset&&e.target.dataset.p;if(p&&/^theses\.\d+\.code$/.test(p)){const T=S.theses[+p.split('.')[1]];if(T)T.code=cU(T.code);stBuild();stCalc();renderTrades();save()}});
 // 同業（2026-11-21）：T.peers=['2301','VRT']，最多 5 個；離開欄位時才整理（打字中不改）
@@ -63,7 +63,7 @@ function stThCard(T){const i=stTi(T.id),c=cU(T.code),st=stStrat(S,T.sid),sopt=[[
   <label>所屬策略${stSel(`theses.${i}.sid`,T.sid,sopt)}<span class=h>跟隨 v${T.sver||1}${st&&st.ver>(T.sver||1)?` <button onclick="stUpVer('${T.id}')">改用 v${st.ver}</button>`:''}</span></label>
   <label>狀態<span style="padding:5px 0">${stStatusN(T.status)}${stPlanProg(T)?'｜'+stPlanProg(T):''} <span class=h>（依股數自動）</span>${T.status=='plan'&&typeof evDrop=='function'?` <button onclick="evDrop('${T.id}')">放棄</button>`:''}${T.exit&&T.exit.reason=='drop'?` <span class=h>放棄（${esc(T.exit.date||'')}，當時 ${esc(T.exit.px??'—')}）</span>`:''}</span></label>${T.ovr?`<div class=wn>規則外觀察：${esc(T.ovr.d)} App 判斷${T.ovr.v=='bad'?'⛔':'⏳'}（${esc(T.ovr.why||'')}）；績效另外算</div>`:''}${T.riskNote?`<div class=h>AI 提的最大風險：${esc(T.riskNote)}</div>`:''}${T.aiTag&&T.aiTag.tag?`<div class=h>問 AI 時的標籤：${esc(T.aiTag.tag)}（${esc(ckMD(T.aiTag.d||''))}${T.aiTag.px!=null?`，當時 ${f2(T.aiTag.px)}`:''}）</div>`:''}${T.status=='plan'&&(T.entry||[]).length?`<div class=h>AI 提的進場訊號：${T.entry.map(e=>esc(e.t)+(e.chk?`（${esc(e.chk)}）`:'')).join('；')}</div>`:''}
   ${stIsU(T)?`<label>重新評估日${dIn(`theses.${i}.reviewD`,T.reviewD,'重新評估日')}<span class=h>不歸類的論點沒有策略出場規則，到這天要重新決定</span></label>`:''}<label>${T.df?'最後防線':'停損價'}(元)${inp(`theses.${i}.stop`,T.stop,'o')}${T.status=='hold'?'<span class=h>持有中只能往上調；往下改整檔只有 1 次</span>':''}</label>
-  <label>目標價(元，選填)${inp(`theses.${i}.tgtPx`,T.tgtPx,'o')}</label>
+  ${nbTgHtml(T,inp(`theses.${i}.tgtPx`,T.tgtPx,'o'))}
   <label>現價(元，與資產頁共用)<input type=number step=any data-px="${esc(c)}" value="${esc((S.px||{})[c]??'')}" ${c?'':'disabled'}></label>
  </div>
  ${typeof dfHtml=='function'?dfHtml(T):''}
@@ -88,8 +88,9 @@ function stThCard(T){const i=stTi(T.id),c=cU(T.code),st=stStrat(S,T.sid),sopt=[[
 window.stEvSet=(sid,v)=>{S.stEvid=S.stEvid||{};if(v)S.stEvid[sid]=v;else delete S.stEvid[sid];save()};
 function stLibCard(st){const i=stSi(st.id),n=(S.theses||[]).filter(t=>t.sid==st.id).length,h=st.hist||[];
  const diff=(a,b)=>ST_FIELDS.filter(k=>String(a?.[k]??'')!=String(b?.[k]??'')),LB={name:'名稱',logic:'邏輯說明',term:'期別',screen:'篩選條件',entry:'進場規則',exit:'出場規則',holdMin:'持有下限',holdMax:'持有上限',capStock:'個股上限',capGroup:'族群上限',capStrat:'策略合計上限',stopPct:'預設停損',stopTech:'技術停損',riskPct:'每筆風險',sizeStop:'算股數的停損距離',sysStop:'系統性下跌停損',rr:'檢查賺賠比',addDays:'加碼間隔',addPx:'加碼價差方向',addPxPct:'加碼價差',addHalt:'暫停加碼'};
- return`<details class=stc data-sl="${st.id}" ${stLibOpen.has(st.id)?'open':''}><summary>${esc(st.id)} ${esc(st.name)} <b>v${st.ver}</b>${evGr(st.id)?'｜'+esc(evGrN(st.id)):''}${st.term?'｜'+esc(st.term)+'期':''}｜論點 ${n}${+st.on?'':'｜停用'} <span id="stdy_${st.id}" class=wn></span></summary>
+ return`<details class=stc data-sl="${st.id}" ${stLibOpen.has(st.id)?'open':''}><summary>${esc(st.id)} ${esc(st.name)} <b>v${st.ver}</b>${evGr(st.id)?'｜'+esc(evGrN(st.id)):''}${st.term?'｜'+esc(st.term)+'期':''}｜論點 ${n}${+st.on?nbPz(st)?'｜⏸ 暫停新買進':'':'｜停用'} <span id="stdy_${st.id}" class=wn></span></summary>
  <div class=g><label>策略名稱${inp(`strategies.${i}.name`,st.name,'s')}</label><label class=ck style="align-self:end"><input type=checkbox data-p="strategies.${i}.on" data-t="b" ${+st.on?'checked':''}>啟用（新增論點時可選）</label>
+  <label class=ck style="align-self:end"><input type=checkbox data-p="strategies.${i}.pz" data-t="b" ${nbPz(st)?'checked':''}><span>暫停新買進${tipI('評估和記買進時會提醒：這個策略先不買新的一檔。已經持有的照原本的計畫分批、出場。觀察名單、影子帳本照常判斷。不是規則，改了不會升版本。','暫停新買進')}</span></label>
   <label><span>證據等級${tipI('回測或實際紀錄的證據強弱；🔍 評估時依這個排序。不是規則，改了不會升版本。','證據等級')}</span><select onchange="stEvSet('${st.id}',this.value)">${[['','（未標）']].concat(EV_GR).map(([k,l])=>`<option value="${k}" ${evGr(st.id)==k?'selected':''}>${l}</option>`).join('')}</select></label>
   <label>期別${stSel(`strategies.${i}.term`,st.term||'',[['','（未設定）']].concat(ST_TERM))}<span class=h>記交易時先選期別，只列出對應的策略</span></label><label>策略合計上限(%)${inp(`strategies.${i}.capStrat`,st.capStrat,'o','placeholder="選填，例如 10"')}<span class=h>這個策略所有持股合計占主動部位的上限</span></label>
   <label>預計持有期間下限(月)${inp(`strategies.${i}.holdMin`,st.holdMin,'o')}</label><label>預計持有期間上限(月)${inp(`strategies.${i}.holdMax`,st.holdMax,'o')}</label>
@@ -154,6 +155,7 @@ if($('stPerfTop')&&typeof asVsBm=='function'){const v=asVsBm(S,'a'),bm=esc(bmC(S
  for(const st of S.strategies||[]){const it=stThesisItems(S,st.id).filter(o=>!adopted(o.T)&&!ovr(o.T)),a=stAgg(it),md=stMDD(S,(S.theses||[]).filter(T=>T.sid==st.id&&T.status!='plan'&&!adopted(T)&&!ovr(T)));rows.push(fmtRow(`${esc(st.id)} ${esc(st.name)} v${st.ver}`,a,md))}
  const ad=stThesisItems(S).filter(o=>adopted(o.T));if(ad.length)rows.push(fmtRow('補記論點（撥款前持股歸入策略）',stAgg(ad),null,`${ad.map(o=>esc(o.T.id)+' '+esc(o.T.sid||'')).join('、')}：不是照策略進場，不算進上面各策略的筆數和勝率；能看的是出場有沒有照規則。`))
  const ov=stThesisItems(S).filter(o=>ovr(o.T));if(ov.length)rows.push(fmtRow('規則外觀察',stAgg(ov),null,`${ov.map(o=>esc(o.T.id)+' '+esc(o.T.sid||'')).join('、')}：App 判斷不買（或還差資料）時照樣建立或買進的，不算進上面各策略的筆數和勝率；用來看「不照規則」的結果。`));
+ {const e=$('stPerfU');if(e)e.innerHTML=nbScoreHtml(1)}
  const un=stThesisItems(S).filter(o=>stIsU(o.T));if(un.length)rows.push(fmtRow('不歸類',stAgg(un),null,`${un.map(o=>esc(o.T.id)).join('、')}：進不了任何策略的持股，只有停損和重新評估日，不算策略績效。`));
  const noS=stThesisItems(S).filter(o=>!stStrat(S,o.T.sid)&&!stIsU(o.T));if(noS.length)rows.push(fmtRow('（論點未指定策略）',stAgg(noS),null));
  const ua=stUntagged(S,'a'),up=stUntagged(S,'p'),pz=list=>stAgg(list.map(p=>({p,closed:!p.open})));

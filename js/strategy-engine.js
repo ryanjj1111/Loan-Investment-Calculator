@@ -155,15 +155,15 @@ function stHaltChk(S,T,st){if(!st||!T||T.status!='hold')return null;const hp=num
 // 停損和現價（2026-11-23）：停損 ≥ 現價＝停損已觸發、還沒賣；不能寫成「距現價 +22.5%」
 const stStopBroken=(stop,px)=>stop!=null&&px!=null&&stop>=px;
 function stStopTxt(stop,px,short){if(stop==null||px==null)return'';if(stStopBroken(stop,px))return short?`停損已觸發（低於停損 ${((1-px/stop)*100).toFixed(1)}%）`:`停損 ${stop} 已觸發、還沒執行（現價比停損低 ${((1-px/stop)*100).toFixed(1)}%）`;return`離停損 ${((stop/px-1)*100).toFixed(1)}%`}
-// 風險上限（2026-11-23）：壓力虧損超過剩下的虧損額度 → 所有買進 ⛔；75% 以上提醒；信貸虧損用量到「停止加碼」門檻 → 停止加碼（策略勾了「只用原有資金」ownCash 的只提醒）
+// 風險上限（2026-11-23）：壓力虧損超過剩下的虧損額度 → 所有買進 ⛔；90% 以上提醒（2027-01-01 前是 75%，幾乎天天出現）；信貸虧損用量到「停止加碼」門檻 → 停止加碼（策略勾了「只用原有資金」ownCash 的只提醒）
 // 回傳 {block:'不能買的原因', warn:'提醒'}；算不出來（還沒填結算現金等）＝{}
-let ST_RG=null;
+let ST_RG=null;const ST_HEAT_WARN=0.9;
 function stRiskGate(S,sid){const now=Date.now();if(!ST_RG||now-ST_RG.t>800){let H=null;try{H=typeof asHeatCap=='function'?asHeatCap(S):null}catch(e){}ST_RG={t:now,H}}
  const H=ST_RG.H,o={};if(!H||H.tot==null||H.cap==null)return o;const r=H.cap>0?H.tot/H.cap:Infinity,W=v=>(v/1e4).toFixed(2);
  if(H.tot>H.cap)o.block=`超過風險上限：壓力虧損 ${W(H.tot)} 萬，大於剩下的虧損額度 ${W(H.cap)} 萬`;
  const l1=(S.rules||[]).find(x=>x.k=='loss1'),use=H.L?num(H.L.used):null;
  if(!o.block&&l1&&l1.on&&use!=null&&use>=num(l1.th)){const st=(S.strategies||[]).find(x=>x.id==sid);if(st&&+st.ownCash)o.warn=`信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）：停止加碼，${sid} 只能用原有資金`;else o.block=`停止加碼：信貸虧損用量 ${use.toFixed(1)}%（≥ ${l1.th}%）`}
- if(!o.block&&!o.warn&&r>=0.75)o.warn=`接近風險上限：壓力虧損 ${W(H.tot)}／剩下額度 ${W(H.cap)} 萬（${Math.round(r*100)}%），緩衝剩 ${W(H.cap-H.tot)} 萬`;
+ if(!o.block&&!o.warn&&r>=ST_HEAT_WARN)o.warn=`接近風險上限：壓力虧損 ${W(H.tot)}／剩下額度 ${W(H.cap)} 萬（${Math.round(r*100)}%），緩衝剩 ${W(H.cap-H.tot)} 萬`;
  return o}
 // 買進股數（2026-11-23，評估、記交易、問 AI 共用）：每筆風險算的股數 × 比例，再受個股、主題、策略合計、【買多少】每批、壓力虧損剩餘額度限制
 // 停損離現價不到 3% 時，股數改用策略預設停損（沒填用 15%）算，避免停損太近讓股數暴增
@@ -247,6 +247,7 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
   // 策略合計上限（例如短打合計不超過 10%）
   for(const st of S.strategies||[]){const cs=num(st.capStrat);if(!cs)continue;const cs2=new Set((S.theses||[]).filter(T=>T.sid==st.id&&T.status!='exit').map(T=>cU(T.code)));let v=0;for(const c of cs2)v+=E.by[c]||0;const p=v/E.tot*100;if(p>cs)A.push({k:'cap',lv:'wn',t:`${st.id} ${st.name} 合計占主動部位 ${p.toFixed(1)}%，超過策略上限 ${cs}%`})}}
  for(const g of stDups(S))A.push({k:'dup',lv:'bad',c:g.c,th:g.L[0].id,t:`${nm(g.c)} 有 ${g.L.length} 個沒出場的論點（${g.L.map(T=>`${T.id} ${T.sid||'未指定'}，停損 ${T.stop||'—'}`).join('；')}）；同一檔同時間只能有一個`});
+ if(typeof nbNoTh=='function')for(const g of nbNoTh(S))A.push({k:'noth',lv:'wn',c:g.c,t:`${nm(g.c)} ${stMD(g.d)} 買進，還沒有論點：選一個策略，或按「不歸類」填停損價和重新評估日`});
  const rd=stRevDue(TODAY),fd=stFinDue(TODAY);
  // 部位風險（現在的價格到停損）超過每筆上限的 1.5 倍就提醒減碼（只提醒）；起算後漲上去的部位停損沒跟著動，風險會變大
  // 每筆上限用論點跟隨的策略版本（2026-12-07）：策略改版調整每筆風險時，跟隨舊版本的論點（例如撥款前持股的補記論點）維持舊上限
@@ -268,7 +269,7 @@ function stAlerts(S){const A=[],E=stExposure(S),nm=c=>c+(typeof nameOf=='functio
    const nt=typeof exNewTxt=='function'?exNewTxt(T,x.key):'',w=nt?nt.split('（')[0]:String(x.hit||x.r.why||'').split('；')[0];A.push({k:'exit',lv:x.frac===1?'bad':'wn',th:T.id,key:x.key,t:`${T.id} ${nm(c)}：${x.lb||'出場條件'}成立 → ${x.act||'照規則處理'}${w?'（'+(w.length>36?w.slice(0,36)+'…':w)+'）':''}`})}}
   // 不照做的期限到了、規則還成立（2027-01-01）：沒有寫新理由就照規則賣；已經跌破最後防線的看上面那一條
   if(!sh&&typeof dfDue=='function'&&dfDue(T)){const k0=T.df.keys[0],x=EV.find(z=>z.key==k0);A.push({k:'exit',lv:'bad',th:T.id,key:k0,due:1,t:`${T.id} ${nm(c)}：不照做的期限 ${stMD(T.df.by)} 到了，沒有寫新理由就照規則賣 → ${x&&x.act||'全部賣出'}`})}
-  if(p.px!=null&&num(T.tgtPx)!=null&&p.px>=num(T.tgtPx))A.push({k:'tgt',lv:'ok',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已達目標價 ${T.tgtPx}`});
+  {const tg=typeof nbTgPx=='function'?nbTgPx(T):num(T.tgtPx);if(p.px!=null&&tg!=null&&p.px>=tg)A.push({k:'tgt',lv:'ok',th:T.id,t:`${T.id} ${nm(c)} 現價 ${p.px} 已達目標價 ${tg}`})}
 
   if(since<=rd&&!(T.reviews||[]).some(r=>r.kind=='營收'&&r.date>=rd))A.push({k:'rev',lv:'wn',th:T.id,t:`${T.id} ${nm(c)}：請檢查上月營收是否仍支持論點`});
   if(fd&&since<=fd.d&&!(T.reviews||[]).some(r=>r.kind=='財報'&&r.date>fd.d))A.push({k:'fin',lv:'wn',th:T.id,t:`${T.id} ${nm(c)}：${fd.n}財報已公布（${fd.d} 前），請檢查論點是否仍成立`})}

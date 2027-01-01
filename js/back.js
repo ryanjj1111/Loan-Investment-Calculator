@@ -14,7 +14,7 @@
  // ✕ 會回到個股頁（不是直接關閉）的畫面算第 2 層
  const level=()=>{if(shown('asOv')){const b=xBtn(),oc=b?(b.getAttribute('onclick')||''):'';
    if(!b||/^asClose\(\)/.test(oc))return 1;
-   if(/^asBack\(\)/.test(oc))return typeof AT!='undefined'&&AT&&AT.from?2:1;
+   if(/^asBack\(\)/.test(oc))return typeof AT!='undefined'&&AT&&AT.from||typeof QTB!='undefined'&&QTB?2:1;
    return 2}
   return shown('gd')?1:0};
  const go=n=>{skip=1;clearTimeout(sk);sk=setTimeout(()=>{skip=0},800);try{history.go(n)}catch(e){skip=0}};

@@ -391,7 +391,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
  <div id="st_th"><div class="p"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><div class="chips" id="stChips"></div><button onclick="stAddTh()">＋新增論點</button><span class="ib" role="button" tabindex="0" data-tn="論點" data-tt="一檔股票的一次布局＝一個論點。交易紀錄選了論點，績效就會算到這個論點與它的策略；沒選的歸「未分類」。">ⓘ</span></div><div id="stList"></div></div></div>
  <div id="st_lib"><div class="p"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center" id="stTplW"></div>
   <div class="h" style="margin:4px 0">小修正與新版本 <span class="ib" role="button" tabindex="0" data-tn="小修正與新版本" data-tt="改了內容後，小地方可以「儲存為小修正」；邏輯或規則改變請「建立新版本」並寫原因，舊版本會保留，原本的論點仍跟隨舊版本。">ⓘ</span></div><div id="stLib"></div></div></div>
- <div id="st_perf"><div class="p" id="stPerfTop"></div><div class="p"><b>依策略</b> <span id="stPerfTip"></span><div class="w"><table id="stPerfT" class="stt"></table></div></div>
+ <div id="st_perf"><div class="p" id="stPerfTop"></div><div class="p" id="stPerfU"></div><div class="p"><b>依策略</b> <span id="stPerfTip"></span><div class="w"><table id="stPerfT" class="stt"></table></div></div>
   <div class="p"><b>依論點</b> <span class="ib" role="button" tabindex="0" data-tn="依論點" data-tt="持有未滿 6 個月顯示期間報酬（未年化）。點一列可打開該論點。">ⓘ</span><div class="w"><table id="stThT" class="stt"></table></div></div>
   <div class="p" id="stSkipP"><b>不照做對照</b> <span class="ib" role="button" tabindex="0" data-tn="不照做對照" data-tt="每一次出場訊號或停損寫了「不照做」，和照規則在訊號日收盤賣出相比，現在差多少。
 照規則＝訊號日收盤賣出的報酬（相對策略均價）；不照做＝現價（已賣出的用賣出價）的報酬。
@@ -443,7 +443,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>提醒列</b>：可以直接處理。營收、財報 → 一鍵「✅ 仍成立／⚠️ 有疑慮」（按「有疑慮」會問一句原因，可不填，2026-12-25）；除息等事件到期 →「記配息」或「✓ 完成」（2026-12-09 起，事件只提醒還有持股、有進行中論點或在觀察名單的股票，賣光的不提醒但紀錄保留；同一天同一檔同類型的事件合併成一行；個股頁的事件不用等到期也能按「✓ 不用再看」）；論點有待確認的條件 →「確認」；已出場還沒選原因 →「補填」。</li>
 <li><b>配置</b>：最上面是圓餅圖（2026-12-14），分頁切換台股「個股｜族群｜部位｜策略」、美股「個股｜主題｜帳戶」、總覽「市場｜個股｜主題」，上次看哪一頁會記住。有顏色的最多 6 項，其餘合成「其他」（點兩次展開），現金固定灰色；個股、族群、策略、主題算占持股市值，部位、帳戶、市場含現金。點扇形或名稱看占比，再點一次打開個股頁或跳到持股清單那一組。金額預設隱藏，按「顯示金額」才看得到（三頁一起）。下面是被動／主動／現金的實際比例與目標，以及各族群占主動部位的比例。</li>
 <li><b>📦 持股</b>：上方「分組」選部位、策略、族群或不分組（族群＝族群標籤；沒填標籤用個股頁的「所屬主題」，再沒有用族群分類（和財報週報同一套）自動判斷，最後才用產業別），「排序」選市值、損益 %、占比、離停損或判斷結果；下面的按鈕可以只看「✅ 可以買／加碼」「⛔ 不買」「⚠️ 有提醒」；選過的會記住。可顯示已出清的股票。每一檔：股數、均價、現價（「收盤 11/05」＝自動，「手填」＝自己改過）、市值、占比、未實現損益、撥款後損益、股利、論點標籤（T001·S01 或「未分類」）。跌破停損、達到目標價、超過個股上限會標示。</li>
-<li><b>點一檔股票＝個股頁</b>：最上方是論點（當初符合的策略條件、待確認的條件、接下來的事件、為什麼買、什麼情況代表我錯了、停損、目標價，可直接修改；「✅ 論點仍成立／⚠️ 有疑慮」，以前沒寫原因的「有疑慮」可以按「補原因」）；下面是損益拆解、＋買進／－賣出／💰配息、交易時間軸（🤖＝從 AI 匯入，✎ 可修改或刪除）、過去的論點。沒有論點的主動持股，選一個策略就會建立，原本的交易與期初持股一起歸入。</li>
+<li><b>點一檔股票＝個股頁</b>：最上方是論點（當初符合的策略條件、待確認的條件、接下來的事件、為什麼買、什麼情況代表我錯了、停損、目標價，可直接修改；「✅ 論點仍成立／⚠️ 有疑慮」，以前沒寫原因的「有疑慮」可以按「補原因」）；下面是損益拆解、＋買進／－賣出／💰配息、交易時間軸（🤖＝從 AI 匯入，✎ 可修改或刪除）、過去的論點。沒有論點的主動持股，選一個策略就會建立，原本的交易與期初持股一起歸入；選「不歸類」要先填停損價和重新評估日。<b>目標價</b>（2027-01-01）：有策略的論點照策略的【何時賣】算（回到前高、本益比到區間上緣這類），會跟著更新，不用手填；只有不歸類才自己填。</li>
 <li><b>自動現價</b>：每個交易日收盤後（約 14:47、16:17、18:47、21:17）自動抓證交所、櫃買中心的全市場收盤價（公開資料，不含你的持股），打開 App 就帶入，也可以按「🔄 更新」。<b>盤中不會有即時價格</b>（資料來源不允許網頁直接讀取），盤中顯示前一個交易日收盤價，需要時在持股明細表手動修改。每筆交易當天的 0050 價格也會自動帶入。</li>
 <li><b>📋 持股明細表</b>：逐檔的成本、現價（可手動修改）、配置目標與還差。<b>📒 交易紀錄</b>：見「記交易」。</li></ul></details>
 
@@ -455,6 +455,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li>好幾筆：一行一筆，會先列出來核對，勾選的一次記下（會存還原點）。美股成交明細：在券商 App 的截圖上長按選取文字，整頁複製貼上；會用「股數 × 價格」核對券商寫的金額。</li></ul>
 <h3>① ＋記交易（手動）</h3>
 <ul><li>填日期、代號（自動帶出名稱）、部位、股數、成交價；手續費與證交稅自動算。</li>
+<li><b>買進要先有論點</b>（2027-01-01）：記主動買進時，這檔還沒有論點就要先選一個策略，或按「不歸類」填停損價和重新評估日（同一檔原本沒有論點的交易會一起歸入）。一次記好幾筆、AI 匯入也一樣；補記兩週以前的交易不擋。從別的地方記、還沒有論點的買進，會列在提醒。關掉策略頁的人不用。</li>
 <li><b>第一次買一檔主動股票</b>：點一個策略 → 勾選現在符合的條件（＝買進理由，未達策略門檻會提醒，仍可儲存）→ 自動建立論點。「什麼情況代表我錯了」帶入策略的理由失效規則、分批計畫依策略的「分 N 批」建立、族群依產業別帶入；停損價＝成交價 ×（1 − 策略預設停損 %），並建議最多買幾股（每筆最多虧主動部位 × 策略「每筆風險 %」）與買進後占主動部位多少 %。<b>停損價</b>（2027-01-01）：策略有預設停損的，照成交價自動算，不用填；只有「不歸類」或策略沒設預設停損才自己填。買進後<b>只能往上調</b>：加碼把均價拉高時停損跟著往上；自己往下改整檔只有 1 次（要寫原因）；已經跌破停損的不能加碼，真的買了要寫一句原因才能記</li>
 <li><b>加碼</b>：自動歸到原論點並對應下一批，點選依據（照計畫加碼／逢低加碼／其他）。主動部位選「逢低加碼」「其他」或沒選依據、備註也空白時，儲存前會問一句為什麼；可以不填，按取消會回到表單、還不會儲存（2026-12-25，賣出也一樣）。已寫好「為什麼買」的規劃、用策略新建的論點不問；一次記好幾筆時每筆有一格可以寫，不會問。</li>
 <li><b>賣出</b>：畫面顯示當初理由、什麼情況代表錯了、停損、目標與目前損益；點選賣出依據（停利／停損／理由失效／調整部位／超過期限／其他）與有沒有照規則做。股數歸零時論點自動標記「已出場」。</li>
@@ -513,7 +514,9 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>📈 美股金額走勢</b>：有價格更新的日子記一點；含新投入的金額，不是報酬率。</li>
 <li><b>手機的上一頁</b>：個股頁、記交易、AI 討論等視窗打開時，按上一頁是關閉視窗，不會離開 App。</li>
 <li><b>📅 明天要做的事</b>（資產頁最上面；2026-11-23 改版）：資料四項（收盤價、指標、法人、融資）都到齊時只顯示「✓ 資料 日期」，有缺或還是暫定才展開說明。下面一排數字標籤（下單／接近／注意），點了跳到那一區。<ul><li><b>沒照做的提醒</b>（最上面，橘色）：前幾天的計畫裡該賣沒賣、也沒寫原因的，一直列到你處理為止（看最近 30 份計畫；計畫長期保留在設定檔裡，給季復盤用。當天資料到齊後打開過 App 才會存，2026-12-25）：記賣出，或「補寫原因」。</li><li><b>開盤要下的單</b>：一筆一張卡。「賣」是收盤已觸發的出場規則或跌破停損，寫股數、約多少錢、參考價，按鈕三個：<b>記賣出</b>（開賣出表單，股數和原因帶好）、<b>不照做…</b>（填原因、最後防線價、期限）、看個股。「要自己判斷」是動作寫「重新評估、檢討、轉換」的出場條件，不寫股數：賣出…（股數自己填）、續抱…（同樣要填原因、最後防線、期限）。「買」是可以買／加碼的論點，寫最多幾股和受限於哪一項。規則一律收盤確認、隔天開盤執行，和回測一致。</li><li><b>不照做之後</b>（2027-01-01 改）：不限次數，但每次都要填三樣：<b>原因</b>、<b>最後防線價</b>（收盤跌破就賣，填了就變成論點的停損價，壓力虧損也用它算）、<b>期限</b>（預設下一次財報或 60 天，先到的）。表單會算跌到防線比現在賣多賠多少錢。填了就不再每天問，「要注意」會寫防線和期限。<b>期限到了</b>而規則還成立，會列進要賣的單：要寫有數字的新理由才能延長，防線不能往下。<b>跌破最後防線</b>：整檔只能往下改 1 次，而且加權離一年高點 10% 以上的期間不能改；不能改時只剩記賣出，或按「還是沒賣…」寫原因（記成沒有照規則，隔天會再提醒）。規則都不成立後（看收盤價）自動結束，停損回到不照做之前的；下次再不照做，設在上次的最後防線以上不算往下改。填錯了<b>當天</b>可以在個股頁撤銷。以前選了不照做、還沒有防線和期限的，在「要注意」按「補填」</li><li><b>接近觸發</b>：明天收盤碰到就成立的價位（距現價 5% 內），全部列出，依距離排序。策略規則的停損（例如均價 −20%）和你在論點填的停損價是兩條，分開提醒；策略那條會寫策略編號，並附上你填的價格（2026-12-31）。</li><li><b>要注意</b>（法說、財報、除息、月營收、重新評估日、大盤回檔、虧損上限等）和<b>還能買多少</b>（壓力虧損剩餘額度）收成一行，點開看全部。最下面是前一天計畫的執行情形，以及「🤖 盤前問 AI」（附這張清單，只請 AI 查隔夜消息有沒有改變任何一項）。</li></ul></li>
-<li><b>不歸類</b>（2026-11-12）：撥款前持股進不了任何策略時，在論點的「所屬策略」選「不歸類」（或個股頁沒有論點時按「不歸類」）。沒有策略的出場規則，只有論點停損價和重新評估日（到期提醒），不算策略績效，每筆風險上限 1.5%。</li>
+<li><b>不歸類</b>（2026-11-12）：撥款前持股進不了任何策略時，在論點的「所屬策略」選「不歸類」（或個股頁沒有論點時按「不歸類」）。沒有策略的出場規則，只有論點停損價和重新評估日（到期提醒），不算策略績效，每筆風險上限 1.5%。<b>單獨算成績</b>（2027-01-01）：「🧭 策略 → 📈 績效」上方有「不歸類的成績」，把所有不屬於策略的主動部位，和同樣的錢同時間買基準 ETF 比；落後 15 個百分點，記買進和建規劃時會提醒先暫停（只提醒，不擋）。</li>
+<li><b>暫停新買進</b>（2027-01-01）：「📚 策略庫」可以把策略勾成「暫停新買進」。評估、從策略找股票、觀察名單、記買進都會標 ⏸，提醒先不買新的一檔；已經持有的照原本的計畫分批和出場。不是規則，不會升版本。</li>
+<li><b>和現有持股的相關</b>（2027-01-01）：評估一檔股票時，會算它和你每一檔主動持股近 60 個交易日每天漲跌的相關，寫出平均和最像的一檔；平均超過 0.7 提醒漲跌太同步。只提醒，不影響能不能買；大盤急跌的期間數字會偏高。</li>
 <li><b>部位風險提醒</b>：持有中的論點，（現價 − 停損價）× 股數超過主動資本 × 策略每筆風險的 1.5 倍時，提醒列寫出要符合大約是幾股。每筆風險用論點跟隨的策略版本（2026-12-07 起）：策略改版調低每筆風險時，跟隨舊版本的論點（例如撥款前持股的補記論點）維持舊的上限，新買的照新版本。停損釘在起算價、股價漲上去以後風險會變大；只是提醒，要不要減碼你決定。加碼補記或不歸類的論點時，記交易表單也會提醒這筆不算策略績效。</li>
 <li><b>從記交易表單問 AI</b>：買進時按條件上方的「🤖 問 AI（帶著這張表單）」，填到一半的表單會先保留；貼回 AI 對「要自己判斷」條件的看法（manual）後按「↩ 回到交易表單」，每個條件下方會顯示 AI 的看法和來源，<b>要自己點「勾選」才算</b>。原本「選什麼」沒達標、問 AI 後才補齊的，論點會註記「買進當下問 AI 後才補齊」。</li>
 <li>可以一次匯入多筆交易、新論點（同代號、同策略已有進行中的論點時改成更新）、修改既有論點、事件（除息、財報）與庫存核對（逐檔比對券商 App 的股數與成本）。</li>
@@ -597,7 +600,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>比定投、比不投資、划算門檻、vs 0050</b>：見「💰 信貸」與「📊 資產」。<b>年化報酬（XIRR）</b>考慮出入金時間點；未滿 6 個月顯示期間報酬。</li>
 <li><b>真實淨資產</b>＝（股票＋現金）−剩餘本金−累計已繳月付−開辦費（口袋付）−淨入金−外部費用。</li>
 <li><b>限制</b>：試算用固定報酬率，不代表未來；壓力情境是簡化模型；補充保費、股利稅以簡化方式估算（債券 ETF 配息的稅務屬性不同，建議每年用扣繳憑單校正）；盤中沒有即時價格；自動檢核只看公開資料、僅供參考，「千張大戶連 N 週上升」要累積 N+1 週的資料，「月營收創新高」是和近 3 年比較，「外資單日賣超前 5 大」是和資料庫裡已有的交易日比較。</li>
-<li><b>買進前的硬性檢查</b>（2026-11-23）：①策略有「暫停加碼」時，跌破第 1 批買價 −N% 會列在【不買】並判 ⛔；②停損價高於現價時寫「停損已觸發、還沒執行」，風險看未實現損益；③停損離現價不到 3% 時，建議股數改用策略預設停損（沒填用 15%）計算並提醒，評估、記交易、問 AI 用同一套股數，都受個股、主題、策略合計、【買多少】每批（寫成「每次加碼不超過該檔上限的 1/4」或「每批不超過主動部位的 N%」才認得）、壓力虧損上限限制；個股和主題上限一定包含要用的策略（2026-12-07 起，這檔還沒有論點時也算）；策略有填「算股數的停損距離至少 %」時，停損比它近就用它算股數（停損價不變）；④壓力虧損超過剩下的虧損額度時，所有買進 ⛔，到 75% 會提醒；信貸虧損用量到「停止加碼」門檻時停止加碼（策略勾了「只用原有資金」的只提醒、不擋）；⑤「近 3 個月法人 EPS 預估」只拿同一來源的前後兩筆比（有 FactSet 就用 FactSet），查不到就是 ⏳，月營收只當參考。</li><li><b>不照做對照</b>（策略 → 績效最下面）：每一次「不照做」和照規則在訊號日收盤賣出相比，現在差多少；停損連續幾天的不照做合併成一筆。</li><li>本工具僅供試算，非投資或稅務建議。</li></ul></details>
+<li><b>買進前的硬性檢查</b>（2026-11-23）：①策略有「暫停加碼」時，跌破第 1 批買價 −N% 會列在【不買】並判 ⛔；②停損價高於現價時寫「停損已觸發、還沒執行」，風險看未實現損益；③停損離現價不到 3% 時，建議股數改用策略預設停損（沒填用 15%）計算並提醒，評估、記交易、問 AI 用同一套股數，都受個股、主題、策略合計、【買多少】每批（寫成「每次加碼不超過該檔上限的 1/4」或「每批不超過主動部位的 N%」才認得）、壓力虧損上限限制；個股和主題上限一定包含要用的策略（2026-12-07 起，這檔還沒有論點時也算）；策略有填「算股數的停損距離至少 %」時，停損比它近就用它算股數（停損價不變）；④壓力虧損超過剩下的虧損額度時，所有買進 ⛔，到 90% 會提醒（2027-01-01 前是 75%）；信貸虧損用量到「停止加碼」門檻時停止加碼（策略勾了「只用原有資金」的只提醒、不擋）；⑤「近 3 個月法人 EPS 預估」只拿同一來源的前後兩筆比（有 FactSet 就用 FactSet），查不到就是 ⏳，月營收只當參考。</li><li><b>不照做對照</b>（策略 → 績效最下面）：每一次「不照做」和照規則在訊號日收盤賣出相比，現在差多少；停損連續幾天的不照做合併成一筆。</li><li>本工具僅供試算，非投資或稅務建議。</li></ul></details>
 <div class="h" style="margin-top:8px">介面設計參考 <a href="https://github.com/heydamir/unslop" target="_blank" rel="noopener">unslop</a>（Damir Sokolovsky，CC BY 4.0）；圖示來自 <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>（ISC 授權）。</div>
 </div>
 
@@ -606,45 +609,46 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div class="asfab asw" id="asFab"><button class="pri" onclick="asNew()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20270101a"></script>
-<script src="data/stocks.js?v=20270101a"></script>
-<script src="js/theme.js?v=20270101a"></script>
-<script src="js/icons.js?v=20270101a"></script>
-<script src="js/tip.js?v=20270101a"></script>
-<script src="js/engine.js?v=20270101a"></script>
-<script src="js/ui.js?v=20270101a"></script>
-<script src="js/strategy-engine.js?v=20270101a"></script>
-<script src="js/div-auto.js?v=20270101a"></script>
-<script src="js/thlog.js?v=20270101a"></script>
-<script src="js/asset-engine.js?v=20270101a"></script>
-<script src="js/us-engine.js?v=20270101a"></script>
-<script src="js/fut-engine.js?v=20270101a"></script>
-<script src="js/prices.js?v=20270101a"></script>
-<script src="js/check.js?v=20270101a"></script>
-<script src="js/stopline.js?v=20270101a"></script>
-<script src="js/outlook.js?v=20270101a"></script>
-<script src="js/strategy-ui.js?v=20270101a"></script>
-<script src="js/order.js?v=20270101a"></script>
-<script src="js/trend-ui.js?v=20270101a"></script>
-<script src="js/asset-ui.js?v=20270101a"></script>
-<script src="js/us-ui.js?v=20270101a"></script>
-<script src="js/fut-ui.js?v=20270101a"></script>
-<script src="js/fut-ai.js?v=20270101a"></script>
-<script src="js/eval.js?v=20270101a"></script>
-<script src="js/quick.js?v=20270101a"></script>
-<script src="js/ai-import.js?v=20270101a"></script>
-<script src="js/ai-ask.js?v=20270101a"></script>
-<script src="js/back.js?v=20270101a"></script>
-<script src="js/watch.js?v=20270101a"></script>
-<script src="js/company.js?v=20270101a"></script>
-<script src="js/season.js?v=20270101a"></script>
-<script src="js/month.js?v=20270101a"></script>
-<script src="js/brief-sync.js?v=20270101a"></script>
-<script src="js/cloud.js?v=20270101a"></script>
-<script src="js/wk-cand.js?v=20270101a"></script>
-<script src="js/shadow-view.js?v=20270101a"></script>
-<script src="js/scen.js?v=20270101a"></script>
-<script src="js/pie.js?v=20270101a"></script>
-<script src="js/setup.js?v=20270101a"></script>
-<script src="js/main.js?v=20270101a"></script>
+<script src="data/etf-ref.js?v=20270101d"></script>
+<script src="data/stocks.js?v=20270101d"></script>
+<script src="js/theme.js?v=20270101d"></script>
+<script src="js/icons.js?v=20270101d"></script>
+<script src="js/tip.js?v=20270101d"></script>
+<script src="js/engine.js?v=20270101d"></script>
+<script src="js/ui.js?v=20270101d"></script>
+<script src="js/strategy-engine.js?v=20270101d"></script>
+<script src="js/div-auto.js?v=20270101d"></script>
+<script src="js/thlog.js?v=20270101d"></script>
+<script src="js/asset-engine.js?v=20270101d"></script>
+<script src="js/us-engine.js?v=20270101d"></script>
+<script src="js/fut-engine.js?v=20270101d"></script>
+<script src="js/prices.js?v=20270101d"></script>
+<script src="js/check.js?v=20270101d"></script>
+<script src="js/stopline.js?v=20270101d"></script>
+<script src="js/newbuy.js?v=20270101d"></script>
+<script src="js/outlook.js?v=20270101d"></script>
+<script src="js/strategy-ui.js?v=20270101d"></script>
+<script src="js/order.js?v=20270101d"></script>
+<script src="js/trend-ui.js?v=20270101d"></script>
+<script src="js/asset-ui.js?v=20270101d"></script>
+<script src="js/us-ui.js?v=20270101d"></script>
+<script src="js/fut-ui.js?v=20270101d"></script>
+<script src="js/fut-ai.js?v=20270101d"></script>
+<script src="js/eval.js?v=20270101d"></script>
+<script src="js/quick.js?v=20270101d"></script>
+<script src="js/ai-import.js?v=20270101d"></script>
+<script src="js/ai-ask.js?v=20270101d"></script>
+<script src="js/back.js?v=20270101d"></script>
+<script src="js/watch.js?v=20270101d"></script>
+<script src="js/company.js?v=20270101d"></script>
+<script src="js/season.js?v=20270101d"></script>
+<script src="js/month.js?v=20270101d"></script>
+<script src="js/brief-sync.js?v=20270101d"></script>
+<script src="js/cloud.js?v=20270101d"></script>
+<script src="js/wk-cand.js?v=20270101d"></script>
+<script src="js/shadow-view.js?v=20270101d"></script>
+<script src="js/scen.js?v=20270101d"></script>
+<script src="js/pie.js?v=20270101d"></script>
+<script src="js/setup.js?v=20270101d"></script>
+<script src="js/main.js?v=20270101d"></script>
 </body></html>
