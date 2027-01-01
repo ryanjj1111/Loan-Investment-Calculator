@@ -79,7 +79,7 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
   // 2026-11-12：同一檔同時間只能有一個論點。同代號、不同策略 → 標疑點、預設不勾；勾了就是「轉換」（持有中）或改策略（規劃中）
   const oth=!ex&&c&&sid?(S.theses||[]).find(T=>T.status!='exit'&&cU(T.code)==c):null;
   if(oth){it.conv=oth;it.warn.push(`這檔已有 ${oth.id}（${oth.sid||'未指定'}），同一檔同時間只能有一個論點。勾選的話：${oth.status=='hold'?`${oth.id} 以「轉換」結案（不產生交易，用現價結算），由新論點承接股數、現價當起算價`:`規劃中的 ${oth.id} 改成 ${sid}`}`)}
-  if(ex){it.merge=ex;it.info.push(`已有 ${ex.id}（${c} ${sid}），會更新它而不是新建`);it.diff=aiDiff(ex,{stop:o.stop,target:o.target,why:o.why,wrongIf:o.wrongIf,expectM:o.expectM,pillars:o.pillars,peers:o.peers,targetNote:[o.targetNote,o.exitNote].filter(Boolean).join('\n')||undefined});
+  if(ex){it.merge=ex;it.info.push(`已有 ${ex.id}（${c} ${sid}），會更新它而不是新建`);it.diff=aiDiff(ex,{stop:o.stop,target:o.target,why:o.why,wrongIf:o.wrongIf,expectM:o.expectM,pillars:o.pillars,peers:o.peers,targetNote:[o.targetNote,o.exitNote].filter(Boolean).join('\n')||undefined});aiStopDn(ex,it);
    const nm=it.met.filter(t=>!(ex.met||[]).includes(t)).length+it.pend.filter(t=>!(ex.pend||[]).includes(t)&&!(ex.met||[]).includes(t)).length;if(!it.diff.length&&!nm){it.on=0;it.warn.push(`和 ${ex.id} 的內容相同，不用再匯入`)}}});
  // 預先配發新論點編號
  {let n=+S.thMax||0;for(const T of S.theses||[]){const m=/^T(\d+)$/.exec(T.id||'');if(m)n=Math.max(n,+m[1])}for(const it of P.th)if(!it.merge&&!it.err.length)it.id='T'+String(++n).padStart(3,'0')}
@@ -101,11 +101,14 @@ function aiPlan(j){const P={tr:[],th:[],up:[],ev:[],ol:[],tm:[],sg:[],rv:[],mn:[
    if(k=='div'){const sh=sharesAt(S,dt)[ac+'|'+c]||0;it.m={cash:dps*sh};it.info.push(`除息前持有 ${R(sh)} 股，約 ${R(dps*sh)} 元`)}}
   // 歸屬論點
   const tr=String(o.thesis||'').trim();if(ac=='a'&&(k=='buy'||k=='sell')&&c){if(tr&&refs[tr])it.ref=tr;else if(/^T\d+$/i.test(tr)){const T=stThesis(S,tr.toUpperCase());if(T)it.tid=T.id;else it.err.push(`${lb}：找不到論點 ${tr}`)}else{const h=P.th.find(z=>z.c==c&&!z.err.length);if(h)it.ref=h.ref;else{const T=asThesisOf(S,c);if(T)it.tid=T.id}if(tr&&!it.ref&&!it.tid)it.warn.push(`thesis「${tr}」對不到，這筆會是未分類`)}}});
+ // 已跌破停損的不能加碼（2027-01-01）：預設不勾；停損照策略用買價算的，寫明 AI 給的不採用
+ for(const it of P.tr){const T=it.tid?stThesis(S,it.tid):null,w=!it.err.length&&it.x.k=='buy'&&T&&typeof dfNoAdd=='function'?dfNoAdd(T):'';if(w){it.noAdd=1;it.on=0;it.warn.push(`⛔ ${T.id} ${w}：照規則不能加碼。已經買了才勾，會標「規則外加碼」`)}}
+ for(const it of P.th){if(it.err.length||it.merge||it.stop==null||!stHasStop(it.st))continue;const b=aiBuy0(P,it),z=b?stStopCalc(it.st,it.c,num(b.x.px)):null;if(z&&z.v!==it.stop)it.info.push(`停損照 ${it.sid} 用買價 ${b.x.px} 算 ${z.v}，AI 給的 ${it.stop} 不採用`)}
  // 買進後占比（依預覽裡勾選的買進累加）
  {const E=stExposure(S),by=Object.assign({},E.by);let add=0;for(const it of P.tr){if(it.err.length||it.x.k!='buy'||it.x.ac!='a'||it.dup)continue;const v=it.x.q*it.x.px;by[it.x.n]=(by[it.x.n]||0)+v;add+=v;const tot=E.after(add),w=by[it.x.n]/tot*100,cap=stCapStock(S,it.x.n);it.info.push(`買進後占主動部位 ${w.toFixed(1)}%（上限 ${cap}%）`);if(w>cap)it.warn.push(`買進後超過個股上限 ${cap}%`)}}
  // 修改既有論點
  arr('updates').forEach((o,i)=>{const it={i,o,err:[],warn:[],info:[],on:1},lb=`updates 第 ${i+1} 筆`;P.up.push(it);const T=stThesis(S,String(o.thesis||'').trim().toUpperCase());
-  if(!T){it.err.push(o.thesis?`${lb}：找不到論點 ${o.thesis}`:`${lb} 缺 thesis（論點編號，例如 T001）`);return}it.T=T;it.diff=aiDiff(T,o);if(!it.diff.length){it.warn.push('沒有要改的欄位或內容相同，略過');it.on=0}});
+  if(!T){it.err.push(o.thesis?`${lb}：找不到論點 ${o.thesis}`:`${lb} 缺 thesis（論點編號，例如 T001）`);return}it.T=T;it.diff=aiDiff(T,o);aiStopDn(T,it);if(!it.diff.length){it.warn.push('沒有要改的欄位或內容相同，略過');it.on=0}});
  // 事件
  arr('events').forEach((o,i)=>{const it={i,o,err:[],warn:[],info:[],on:1},lb=`events 第 ${i+1} 筆`;P.ev.push(it);const d=aiDate(o.date),c=cU(o.code||'');
   if(!d)it.err.push(`${lb} 缺 date 或格式不對（YYYY-MM-DD）`);it.e={date:d,code:c,type:String(o.type||'其他'),note:String(o.note||'')};
@@ -204,6 +207,10 @@ function aiFlag(P){const sus=(it,why)=>{if(!why.length)return;it.sus=why;if(it.o
   P.qBad=[];for(const k in G){if(QK.includes(k)||!(G[k]||[]).length)continue;P.qBad.push(k);for(const it of G[k])sus(it,[`「${nm}」的回覆不該有 ${k}`])}}
  if((P.meta.q=='eval'||P.meta.q=='co')&&typeof evImpFlag=='function')evImpFlag(P,sus)}
 const aiTg=it=>it.tg?` <span class="aitg t${it.tg}">${AI_TG[it.tg]}</span>`:'';
+// 這個新論點在同一批裡的第一筆買進
+const aiBuy0=(P,it)=>P.tr.filter(z=>z.on&&!z.err.length&&z.x&&z.x.k=='buy'&&z.ref==it.ref).sort((a,b)=>a.x.dt<b.x.dt?-1:a.x.dt>b.x.dt?1:0)[0]||null;
+// 持有中的停損不能用匯入往下改（2027-01-01）：拿掉那一項，寫明要到個股頁改
+function aiStopDn(T,it){if(!T||T.status!='hold')return;const d=(it.diff||[]).find(x=>x.f=='stop');if(!d)return;const a=num(d.old),b=num(d.nw);if(a==null||b==null||b>=a)return;it.diff=it.diff.filter(x=>x!==d);it.warn.push(`停損往下改（${a} → ${b}）不能用匯入：要改到個股頁改，整檔只有 1 次`)}
 function aiDiff(T,o){const D=[];for(const k in AI_UPD){if(o[k]===undefined||o[k]===null||o[k]==='')continue;const[f,lb]=AI_UPD[k],nv=['stop','tgtPx','expectM'].includes(f)?aiNum(o[k]):String(o[k]);if(nv==null)continue;if(String(T[f]??'')!==String(nv))D.push({f,lb,old:T[f]??'',nw:nv})}
  const pl=aiPl(o.pillars);if(pl&&JSON.stringify(pl)!==JSON.stringify(aiPl(T.pillars)||[]))D.push({f:'pillars',lb:'支柱',old:aiPlTxt(T.pillars),nw:pl,show:aiPlTxt(pl)});
  const pe=aiPeers(o.peers,T.code);if(pe&&JSON.stringify(pe)!==JSON.stringify(T.peers||[]))D.push({f:'peers',lb:'同業',old:(T.peers||[]).join('、'),nw:pe,show:pe.join('、')});return D}
@@ -297,15 +304,19 @@ function aiApplyTo(P){
   if(it.merge){T=stThesis(S,it.merge.id);for(const d of it.diff||[])setF(T,d.f,d.nw);if(it.met.length||it.pend.length){setF(T,'met',[...new Set((T.met||[]).concat(it.met))]);setF(T,'pend',[...new Set((T.pend||[]).concat(it.pend))]);setF(T,'metNote',Object.assign({},T.metNote||{},it.note))}}
   else if(it.conv&&it.conv.status=='plan'&&stThesis(S,it.conv.id)){T=stThesis(S,it.conv.id);setF(T,'sid',it.sid);setF(T,'sver',it.ver);for(const[f,v]of[['why',o.why],['wrongIf',o.wrongIf],['stop',it.stop],['tgtPx',it.tgt]])if(v!=null&&v!=='')setF(T,f,f=='why'||f=='wrongIf'?String(v):v);if(it.met.length)setF(T,'met',it.met);if(it.pend.length)setF(T,'pend',it.pend)}
   else if(it.conv&&it.conv.status=='hold'&&stThesis(S,it.conv.id)&&num((S.px||{})[it.c])!=null){const O=stThesis(S,it.conv.id),ox=JSON.stringify(O.exit||{});T=stConvert(S,O.id,it.sid,num(S.px[it.c]),TODAY,1);
-   if(T){B.cv=B.cv||[];B.cv.push({id:O.id,exit:ox});B.th.push(T.id);T.src='ai';T.batch=B.id;if(o.why)T.why=String(o.why);if(o.wrongIf)T.wrongIf=String(o.wrongIf);if(it.stop!=null)T.stop=it.stop;if(it.tgt!=null)T.tgtPx=it.tgt;if(it.met.length){T.met=it.met;T.metNote=it.note;T.metAt=TODAY}if(it.pend.length)T.pend=it.pend;tlNew(T)}}
+   if(T){B.cv=B.cv||[];B.cv.push({id:O.id,exit:ox});B.th.push(T.id);T.src='ai';T.batch=B.id;if(o.why)T.why=String(o.why);if(o.wrongIf)T.wrongIf=String(o.wrongIf);if(it.stop!=null&&!stHasStop(stStrat(S,it.sid))&&!(num(T.stop)>=it.stop))T.stop=it.stop;if(it.tgt!=null)T.tgtPx=it.tgt;if(it.met.length){T.met=it.met;T.metNote=it.note;T.metAt=TODAY}if(it.pend.length)T.pend=it.pend;tlNew(T)}}
   if(!T){T=stNewThesis(S,{code:it.c,sid:it.sid,sver:it.ver,status:'plan',created:it.created||(P.tr.find(z=>z.ref==it.ref&&z.x)||{x:{}}).x.dt||TODAY,why:String(o.why||''),wrongIf:String(o.wrongIf||''),expectM:aiNum(o.expectM)??'',stop:it.stop??'',tgtPx:it.tgt??'',target:[o.targetNote,o.exitNote].filter(Boolean).join('\n'),met:it.met,pend:it.pend,metNote:it.note,metAt:it.created||TODAY,src:'ai',batch:B.id});
-   if(it.plan.length)T.plan=it.plan.map(p=>({n:p.n,cond:p.cond,pct:p.pct,tid:''}));{const pl=aiPl(o.pillars);if(pl)T.pillars=pl;const pe=aiPeers(o.peers,T.code);if(pe)T.peers=pe}stThDefaults(S,T,(P.meta||{}).q=='eval'?(typeof evPx=='function'?evPx(it.c):num((S.px||{})[it.c])):null);S.theses.push(T);B.th.push(T.id);tlNew(T);
+   if(it.plan.length)T.plan=it.plan.map(p=>({n:p.n,cond:p.cond,pct:p.pct,tid:''}));{const pl=aiPl(o.pillars);if(pl)T.pillars=pl;const pe=aiPeers(o.peers,T.code);if(pe)T.peers=pe}
+   // 同一批有買進的，停損照策略用第一筆成交價算，不用 AI 給的（2027-01-01）
+   {const b0=aiBuy0(P,it),z0=b0&&stHasStop(stStrat(S,it.sid))?stStopCalc(stStrat(S,it.sid),it.c,num(b0.x.px)):null;if(z0)T.stop=z0.v}
+   stThDefaults(S,T,(P.meta||{}).q=='eval'?(typeof evPx=='function'?evPx(it.c):num((S.px||{})[it.c])):null);S.theses.push(T);B.th.push(T.id);tlNew(T);
    if((P.meta||{}).q=='eval'){T.src0=(typeof AA_CTX!='undefined'&&AA_CTX&&AA_CTX.src0)||'stock';if(it.risk)T.riskNote=it.risk;B.evTh=(B.evTh||[]).concat([T.id])}}
   idOf[it.ref]=T.id;
   if(it.tags.length){B.tags.push({c:it.c,old:(S.tags||{})[it.c]});S.tags=S.tags||{};S.tags[it.c]=it.tags}else if(typeof asTagDef=='function'&&!(S.tags||{})[it.c]){B.tags.push({c:it.c,old:undefined});asTagDef(it.c)}}
  const made=[];
- P.tr.forEach((it,i)=>{if(!it.on||it.err.length)return;const x=Object.assign(NEW.trades(),it.x,{src:'ai',batch:B.id}),tid=it.ref?idOf[it.ref]:it.tid;if(tid)x.thesisId=tid;S.trades.push(x);B.tr.push(x.id);made[i]=x;
-  const T=tid?stThesis(S,tid):null;if(T&&x.k=='buy'){const h=P.th.find(z=>z.ref==it.ref);const pr=h&&h.plan.find(p=>p.trade===i);const row=pr?(T.plan||[]).find(r=>r.n==pr.n):null;if(row&&!row.tid){row.tid=x.id;B.plan.push({id:T.id,tid:x.id})}else{const r0=(T.plan||[]).find(r=>!r.tid);stLinkPlan(T,x);if(r0&&r0.tid==x.id)B.plan.push({id:T.id,tid:x.id})}}});
+ P.tr.forEach((it,i)=>{if(!it.on||it.err.length)return;const x=Object.assign(NEW.trades(),it.x,{src:'ai',batch:B.id},it.noAdd?{note:`規則外加碼：${it.x.note||'AI 匯入，沒寫原因'}`}:{}),tid=it.ref?idOf[it.ref]:it.tid;if(tid)x.thesisId=tid;S.trades.push(x);B.tr.push(x.id);made[i]=x;
+  const T=tid?stThesis(S,tid):null,was=T?T.status:'';if(T&&x.k=='buy'){const h=P.th.find(z=>z.ref==it.ref);const pr=h&&h.plan.find(p=>p.trade===i);const row=pr?(T.plan||[]).find(r=>r.n==pr.n):null;if(row&&!row.tid){row.tid=x.id;B.plan.push({id:T.id,tid:x.id})}else{const r0=(T.plan||[]).find(r=>!r.tid);stLinkPlan(T,x);if(r0&&r0.tid==x.id)B.plan.push({id:T.id,tid:x.id})}
+   if(!B.th.includes(T.id)&&typeof dfOnBuy=='function'){const o0=T.stop,v=dfOnBuy(T,x,was=='plan'?'plan':'hold');if(v!=null)B.upd.push({id:T.id,f:'stop',old:o0,nw:v});if(was=='plan')T.status='hold'}}});
  for(const it of P.up){if(!it.on||it.err.length)continue;const T=stThesis(S,it.T.id);if(T)for(const d of it.diff)setF(T,d.f,d.nw)}
  {const W=Array.isArray(S.watch)?S.watch:[];for(const it of P.wl||[]){if(!it.on||it.err.length)continue;const w0=W.find(x=>x.c==it.w.c&&x.sid==it.w.sid);if(w0){if(it.mergeW){(B.wlu=B.wlu||[]).push({c:w0.c,sid:w0.sid,o:JSON.stringify(w0.draft??null)});const o0=Object.assign({},w0.draft||{});if(it.w.draft.tag)for(const k of['entry','tagPx'])delete o0[k];w0.draft=Object.assign(o0,it.w.draft);B.wl.push(w0.c+'|'+w0.sid)}continue}if(W.length>=(typeof WL_MAX!='undefined'?WL_MAX:30)){it.err.push('觀察名單已滿');continue}const px=typeof evPx=='function'?evPx(it.w.c):null;W.push(Object.assign({},it.w,{d:TODAY,px0:px!=null?px:null,src:B.q=='co'?'self':'ai',batch:B.id}));B.wl.push(it.w.c+'|'+it.w.sid)}S.watch=W}
  S.events=S.events||[];for(const it of P.ev){if(!it.on||it.err.length)continue;const e=Object.assign({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),done:0,src:'ai',batch:B.id},it.e);S.events.push(e);B.ev.push(e.id)}

@@ -62,10 +62,11 @@ function stThCard(T){const i=stTi(T.id),c=cU(T.code),st=stStrat(S,T.sid),sopt=[[
   <label><span>族群標籤（套用到這檔股票，用「、」分隔）${tipI('空白時用所屬主題，沒有主題用產業別；要同時算進好幾個族群才需要填。','族群標籤')}</span><input data-tag="${esc(c)}" value="${esc(((S.tags||{})[c]||[]).join('、'))}" placeholder="${c?esc('空白＝用「'+stGrpOf(S,c)[0]+'」'):'例如 AI 硬體'}" ${c?'':'disabled'}></label>
   <label>所屬策略${stSel(`theses.${i}.sid`,T.sid,sopt)}<span class=h>跟隨 v${T.sver||1}${st&&st.ver>(T.sver||1)?` <button onclick="stUpVer('${T.id}')">改用 v${st.ver}</button>`:''}</span></label>
   <label>狀態<span style="padding:5px 0">${stStatusN(T.status)}${stPlanProg(T)?'｜'+stPlanProg(T):''} <span class=h>（依股數自動）</span>${T.status=='plan'&&typeof evDrop=='function'?` <button onclick="evDrop('${T.id}')">放棄</button>`:''}${T.exit&&T.exit.reason=='drop'?` <span class=h>放棄（${esc(T.exit.date||'')}，當時 ${esc(T.exit.px??'—')}）</span>`:''}</span></label>${T.ovr?`<div class=wn>規則外觀察：${esc(T.ovr.d)} App 判斷${T.ovr.v=='bad'?'⛔':'⏳'}（${esc(T.ovr.why||'')}）；績效另外算</div>`:''}${T.riskNote?`<div class=h>AI 提的最大風險：${esc(T.riskNote)}</div>`:''}${T.aiTag&&T.aiTag.tag?`<div class=h>問 AI 時的標籤：${esc(T.aiTag.tag)}（${esc(ckMD(T.aiTag.d||''))}${T.aiTag.px!=null?`，當時 ${f2(T.aiTag.px)}`:''}）</div>`:''}${T.status=='plan'&&(T.entry||[]).length?`<div class=h>AI 提的進場訊號：${T.entry.map(e=>esc(e.t)+(e.chk?`（${esc(e.chk)}）`:'')).join('；')}</div>`:''}
-  ${stIsU(T)?`<label>重新評估日${dIn(`theses.${i}.reviewD`,T.reviewD,'重新評估日')}<span class=h>不歸類的論點沒有策略出場規則，到這天要重新決定</span></label>`:''}<label>停損價(元)${inp(`theses.${i}.stop`,T.stop,'o')}</label>
+  ${stIsU(T)?`<label>重新評估日${dIn(`theses.${i}.reviewD`,T.reviewD,'重新評估日')}<span class=h>不歸類的論點沒有策略出場規則，到這天要重新決定</span></label>`:''}<label>${T.df?'最後防線':'停損價'}(元)${inp(`theses.${i}.stop`,T.stop,'o')}${T.status=='hold'?'<span class=h>持有中只能往上調；往下改整檔只有 1 次</span>':''}</label>
   <label>目標價(元，選填)${inp(`theses.${i}.tgtPx`,T.tgtPx,'o')}</label>
   <label>現價(元，與資產頁共用)<input type=number step=any data-px="${esc(c)}" value="${esc((S.px||{})[c]??'')}" ${c?'':'disabled'}></label>
  </div>
+ ${typeof dfHtml=='function'?dfHtml(T):''}
  ${typeof tlHtml=='function'?tlHtml(T):''}
  ${stCondBox(T,st)}
  <label>補充一句為什麼買（選填）${stTxt(`theses.${i}.why`,T.why,'勾選的條件之外，還想補充的理由',2)}</label>

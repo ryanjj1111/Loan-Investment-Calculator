@@ -157,7 +157,7 @@ window.asXferSave=()=>{const v=num($('xfV').value),d=$('xfD').value,from=$('xfF'
 window.asXferDel=id=>{if(!confirm('刪除這筆轉帳？推算的現金會改回沒有這筆的樣子。'))return;const old=xferDel(S,id);save();upd();asXfer(XFB);if(old)toast('這筆是舊版記的，請重新填一次兩個帳戶的餘額')};
 // 在結算頁改現金時，也記下填的日期
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.p=='cur.c')S.cashD=TODAY});
-function asAlRow(a){let b='';if(a.k=='dup'){b=` <button onclick="asMergeOpen('${a.c}')">合併…</button>`}else if(a.k=='adj'){b=` <button onclick="stAdjApply('${a.th}')">換算</button><button onclick="stAdjSkip('${a.th}')">不用</button>`}else if(a.k=='ev'){b=(a.et=='除息'?(typeof divGot=='function'&&divGot(a.ev)?' <span class=h>配息已記</span>':` <button onclick="evDiv('${a.ev}')">記配息</button>`):'')+` <button onclick="evDone('${(a.evs||[a.ev]).join(',')}')">✓ 完成</button>`}else if(a.k=='exit'){b=` <button onclick="asStockTh('${a.th}')">查看</button><button onclick="exDecide('${a.th}','${a.key}','sell')">照規則賣出</button><button onclick="exDecide('${a.th}','${a.key}','na')">不適用</button><button onclick="exDecide('${a.th}','${a.key}','skip')">不照做</button><button onclick="aiOpen({q:'exit',th:'${a.th}',rule:'${a.key}'})" title="問 AI">🤖</button>`}else if(a.k=='pend'){b=` <button onclick="asClose();setWs('st');stOpenTh('${a.th}')">確認</button>`}else if(a.k=='exr'){b=` <button onclick="asClose();setWs('st');stOpenTh('${a.th}')">補填</button>`}else if(a.th&&(a.k=='rev'||a.k=='fin')){const kd=a.k=='rev'?'營收':'財報';b=` <button onclick="asRev('${a.th}','${kd}',1)">✅ 仍成立</button><button onclick="asRev('${a.th}','${kd}',0)">⚠️ 有疑慮</button>`}else if(a.th)b=` <button onclick="asStockTh('${a.th}')">查看</button>`;return`<div class="${a.lv||''}">· ${esc(a.t)}${b}</div>`}
+function asAlRow(a){let b='';if(a.k=='dfold')return` <button onclick="dfOpen('${a.th}','${a.key}','','fill')">補填</button>`;if(a.k=='dup'){b=` <button onclick="asMergeOpen('${a.c}')">合併…</button>`}else if(a.k=='adj'){b=` <button onclick="stAdjApply('${a.th}')">換算</button><button onclick="stAdjSkip('${a.th}')">不用</button>`}else if(a.k=='ev'){b=(a.et=='除息'?(typeof divGot=='function'&&divGot(a.ev)?' <span class=h>配息已記</span>':` <button onclick="evDiv('${a.ev}')">記配息</button>`):'')+` <button onclick="evDone('${(a.evs||[a.ev]).join(',')}')">✓ 完成</button>`}else if(a.k=='exit'&&a.due){b=` <button onclick="asStockTh('${a.th}')">查看</button><button onclick="exDecide('${a.th}','${a.key}','sell')">照規則賣出</button><button onclick="dfOpen('${a.th}','${a.key}','','ext')">延長…</button>`}else if(a.k=='exit'){b=` <button onclick="asStockTh('${a.th}')">查看</button><button onclick="exDecide('${a.th}','${a.key}','sell')">照規則賣出</button><button onclick="exDecide('${a.th}','${a.key}','na')">不適用</button><button onclick="exDecide('${a.th}','${a.key}','skip')">不照做</button><button onclick="aiOpen({q:'exit',th:'${a.th}',rule:'${a.key}'})" title="問 AI">🤖</button>`}else if(a.k=='pend'){b=` <button onclick="asClose();setWs('st');stOpenTh('${a.th}')">確認</button>`}else if(a.k=='exr'){b=` <button onclick="asClose();setWs('st');stOpenTh('${a.th}')">補填</button>`}else if(a.th&&(a.k=='rev'||a.k=='fin')){const kd=a.k=='rev'?'營收':'財報';b=` <button onclick="asRev('${a.th}','${kd}',1)">✅ 仍成立</button><button onclick="asRev('${a.th}','${kd}',0)">⚠️ 有疑慮</button>`}else if(a.th)b=` <button onclick="asStockTh('${a.th}')">查看</button>`;return`<div class="${a.lv||''}">· ${esc(a.t)}${b}</div>`}
 function asRow(r,tot,E){const T=r.ac=='a'?asThesisOf(S,r.c):null,st=T?stStrat(S,T.sid):null,fl=[];
  if(T&&num(T.stop)!=null&&r.px!=null&&r.px<=num(T.stop))fl.push('🔻 跌破停損 '+T.stop);
  if(T&&num(T.tgtPx)!=null&&r.px!=null&&r.px>=num(T.tgtPx))fl.push('🎯 達到目標價 '+T.tgtPx);
@@ -223,7 +223,7 @@ function asStockHtml(c,ac){const r=asRows(S).find(o=>o.c==c&&o.ac==ac)||{c,ac,q:
    ${typeof olHtml=='function'?olHtml(c):''}
    <label>為什麼買（補充一句）${stTxt(`theses.${ti}.why`,T.why,'一句話就好',2)}</label>
    <label>什麼情況代表我錯了${stTxt(`theses.${ti}.wrongIf`,T.wrongIf,'例如：月營收連 2 個月年減',2)}</label>
-   <div class=g><label>停損價${inp(`theses.${ti}.stop`,T.stop,'o')}<span class=h id=asStopD></span></label><label>目標價（選填）${inp(`theses.${ti}.tgtPx`,T.tgtPx,'o')}</label></div>
+   <div class=g><label><span>${T.df?'最後防線':'停損價'}${T.status=='hold'&&typeof tipI=='function'?tipI('持有中只能往上調。往下改整檔只有 1 次，要寫原因，大盤離一年高點 10% 以上的期間不能用。「不照做」設的最後防線，沒有低於上次的就不算。','停損價'):''}</span>${inp(`theses.${ti}.stop`,T.stop,'o')}<span class=h id=asStopD></span></label><label>目標價（選填）${inp(`theses.${ti}.tgtPx`,T.tgtPx,'o')}</label></div>${typeof dfHtml=='function'?dfHtml(T):''}
    ${st?`<details><summary class=h>${esc(st.id)} 的規則</summary><div class=h style="white-space:pre-wrap;margin-top:4px">${st.screen?'選什麼：\n'+esc(st.screen)+'\n':''}${st.entry?'何時買：\n'+esc(st.entry)+'\n':''}${st.exit?'何時賣：\n'+esc(st.exit):''}</div></details>`:''}
    ${typeof tlHtml=='function'?tlHtml(T):''}
    <div class=asbtn><button onclick="asRev('${T.id}','其他',1)">✅ 論點仍成立</button><button onclick="asRev('${T.id}','其他',0)">⚠️ 有疑慮</button><button onclick="asClose();setWs('st');stOpenTh('${T.id}')">完整論點 ›</button>${T.status=='hold'?`<button onclick="asConvOpen('${T.id}')">🔁 換策略</button>`:''}</div>
@@ -285,9 +285,9 @@ function asThemeSel(c){const cur=AT.theme??(((S.attr||{})[c]||{}).theme||''),ind
 function asTh(){const el=$('atTh');if(!el||!AT)return;const a=AT,c=cU(a.c);if(a.ac!='a'||a.k=='div'||!c){el.innerHTML='';return}
  if(a.i==null&&!asCodeOk(c)&&!a.cOk){el.innerHTML='<div class=asth><span class=h>先選一個有效的代號，才會找對應的論點和策略條件。</span></div>';return}
  const x=a.i!=null?S.trades[a.i]:null,T=x&&x.thesisId?stThesis(S,x.thesisId):asThesisOf(S,c),st=T?stStrat(S,T.sid):null,chip=(f,k,l)=>`<button class="${String(a[f])==String(k)?'on':''}" onclick="asAtSet('${f}','${k}')">${l}</button>`;
- if(a.k=='buy'){if(T){el.innerHTML=`<div class=asth>歸入 <b>${T.id}</b>（${st?esc(st.id+' '+st.name):esc(stSidN(T))}）${stIsU(T)&&T.status=='plan'?`<div class=h>不歸類的規劃：只看停損和重新評估日，績效不算進任何策略。</div>${typeof coQtyHtml=='function'?coQtyHtml(c,T.stop):''}`:+T.useInit===1||stIsU(T)?`<div class=wn>⚠️ ${stIsU(T)?'這是不歸類的論點':'這是撥款前持股歸入策略的論點（補記）'}：加碼不算進策略績效。新資金建議優先給通過【選什麼】的新部位。</div>`:''}${T.ovr?`<div class=wn>⚠️ 規則外觀察（${esc(T.ovr.d)} App 判斷${T.ovr.v=='bad'?'⛔':'⏳'}：${esc(T.ovr.why||'')}）：績效另外算，不算進 ${esc(T.sid||'')} 的勝率。</div>`:T.status=='plan'?asOvrWarn(T):''}<div class=chips>依據：${AS_RS.buy.filter(z=>z[0]!='new').map(([k,l])=>chip('rs',k,l)).join('')}</div><div class=h>當初為什麼買：${esc(T.why||'（還沒寫）')}｜停損 ${esc(T.stop||'—')}</div></div>`;return}
+ if(a.k=='buy'){if(T){el.innerHTML=`<div class=asth>歸入 <b>${T.id}</b>（${st?esc(st.id+' '+st.name):esc(stSidN(T))}）${typeof dfNoAdd=='function'&&dfNoAdd(T)?`<div class=bad>⛔ ${esc(dfNoAdd(T))}：照規則不能加碼。已經買了的話，儲存時要寫一句原因。</div>`:''}${stIsU(T)&&T.status=='plan'?`<div class=h>不歸類的規劃：只看停損和重新評估日，績效不算進任何策略。</div>${typeof coQtyHtml=='function'?coQtyHtml(c,T.stop):''}`:+T.useInit===1||stIsU(T)?`<div class=wn>⚠️ ${stIsU(T)?'這是不歸類的論點':'這是撥款前持股歸入策略的論點（補記）'}：加碼不算進策略績效。新資金建議優先給通過【選什麼】的新部位。</div>`:''}${T.ovr?`<div class=wn>⚠️ 規則外觀察（${esc(T.ovr.d)} App 判斷${T.ovr.v=='bad'?'⛔':'⏳'}：${esc(T.ovr.why||'')}）：績效另外算，不算進 ${esc(T.sid||'')} 的勝率。</div>`:T.status=='plan'?asOvrWarn(T):''}<div class=chips>依據：${AS_RS.buy.filter(z=>z[0]!='new').map(([k,l])=>chip('rs',k,l)).join('')}</div><div class=h>當初為什麼買：${esc(T.why||'（還沒寫）')}｜停損 ${esc(T.stop||'—')}</div></div>`;return}
   const L0=(S.strategies||[]).filter(s=>+s.on),L=L0.filter(s=>!a.term||!s.term||s.term==a.term||s.id==a.sid);
-  el.innerHTML=`<div class=asth>這檔還沒有論點，先選打算持有多久，再選一個策略就會自動建立：${L0.some(s=>s.term)?`<div class=chips>期別：${chip('term','','全部')}${ST_TERM.map(([k,l])=>chip('term',k,l)).join('')}</div>`:''}<div class=chips>${L.map(s=>chip('sid',s.id,esc(s.id+' '+s.name)+(s.term?' <span class=h>'+s.term+'</span>':''))).join('')}${chip('sid','','不歸類')}</div>${a.sid?asCondPick(stStrat(S,a.sid))+asOvrWarn({id:'__at',code:c,sid:a.sid,sver:(stStrat(S,a.sid)||{}).ver,status:'plan',met:(a.met||[]).slice(),plan:[]}):''}${a.sid?`${asThemeSel(c)}<label>補充一句為什麼買（選填）${asAtIn('why','','例如：本益比回到區間下緣、營收連 3 月成長')}</label><label>停損價 <span class=h id=atStopH></span>${asAtIn('stop','number','')}</label><div class=h id=atSize></div>`:''}</div>`;return}
+  el.innerHTML=`<div class=asth>這檔還沒有論點，先選打算持有多久，再選一個策略就會自動建立：${L0.some(s=>s.term)?`<div class=chips>期別：${chip('term','','全部')}${ST_TERM.map(([k,l])=>chip('term',k,l)).join('')}</div>`:''}<div class=chips>${L.map(s=>chip('sid',s.id,esc(s.id+' '+s.name)+(s.term?' <span class=h>'+s.term+'</span>':''))).join('')}${chip('sid','','不歸類')}</div>${a.sid?asCondPick(stStrat(S,a.sid))+asOvrWarn({id:'__at',code:c,sid:a.sid,sver:(stStrat(S,a.sid)||{}).ver,status:'plan',met:(a.met||[]).slice(),plan:[]}):''}${a.sid?`${asThemeSel(c)}<label>補充一句為什麼買（選填）${asAtIn('why','','例如：本益比回到區間下緣、營收連 3 月成長')}</label>${stHasStop(stStrat(S,a.sid))?`<div>停損價 <b id=atStopV>—</b> <span class=h id=atStopH></span>${tipI('照策略算，不用填：固定 % 和技術停損取離成交價比較近的。買進後只能往上調。','停損價')}</div>`:`<label>停損價 <span class=h id=atStopH>（這個策略沒有設預設停損）</span>${asAtIn('stop','number','')}</label>`}<div class=h id=atSize></div>`:''}</div>`;return}
  // 賣出
  const p=T?stPerf(S,T):null;
  el.innerHTML=`<div class=asth>${T?`<b>當初的依據（${T.id}｜${st?esc(st.id+' '+st.name):'未指定策略'}）</b>
@@ -310,6 +310,8 @@ function asRulePick(T,st,a){const L=asRuleCand(T,st);if(!L.length)return'';
 // 買進時 App 判斷 ⛔：照樣買會標「規則外觀察」（2026-11-13）
 function asOvrWarn(T){if(typeof ckVerdict!='function')return'';let v=null;try{v=ckVerdict(T)}catch(e){}return v&&v.cls=='bad'?`<div class=wn>⚠️ App 判斷${esc(v.t)}。照樣買會標「規則外觀察」，績效另外算。</div>`:''}
 // 即時試算：手續費、建議股數、停損價、買進後占比
+// 策略有沒有預設停損（固定 % 或技術停損）：有就照策略算，不手填（2027-01-01）
+const stHasStop=st=>!!(st&&(num(st.stopPct)||String(st.stopTech||'').split('|').filter(Boolean).length));
 const E0loss=st=>{const E=stExposure(S);return E.tot>0&&num(st.riskPct)?E.tot*num(st.riskPct)/100:0};
 // 成交價超過前一日收盤 ±10%（漲跌停）時警告：多半是價格打錯（2026-11-11）
 function asLimitWarn(c,px,dt){const o=typeof PXL!='undefined'?PXL[cU(c)]:null;if(!o||!(o.v>0)||!(o.d<dt))return'';const d=(px/o.v-1)*100;
@@ -318,7 +320,7 @@ function asPrev(){if(!AT)return;const a=AT,c=cU(a.c),q=num(a.q),px=num(a.px),fe=
  if(fe){if(a.k=='div'){const sh=(sharesAt(S,a.dt||TODAY)[a.ac+'|'+c]||0),d=num(a.dps);fe.innerText=d!=null&&sh?`除息前持有 ${R(sh)} 股，約 ${R(d*sh)} 元`:''}
   else if(q&&px){const m=tradeAmt(S,{k:a.k,ac:a.ac,n:c,q,px,fee:'',tax:''});fe.innerHTML=`手續費 ${R(m.fee)} 元${a.k=='sell'?'｜證交稅 '+R(m.tax)+' 元':''}｜${a.k=='buy'?'付出':'收到'} ${R(Math.abs(m.cash))} 元`+asLimitWarn(c,px,a.dt||TODAY)}else fe.innerText=''}
  const st=a.sid?stStrat(S,a.sid):null,sh=$('atStopH'),sz=$('atSize');
- if(st&&px){const sc=stStopCalc(st,c,px);if(sc&&!a.stopEd){a.stop=sc.v.toFixed(2);const el=document.querySelector('[data-at=stop]');if(el)el.value=a.stop}
+ if(st&&px){const sc=stStopCalc(st,c,px);if(sc&&(!a.stopEd||stHasStop(st))){a.stop=sc.v.toFixed(2);const el=document.querySelector('[data-at=stop]');if(el)el.value=a.stop;const sv=$('atStopV');if(sv)sv.innerText=a.stop}
   if(sh)sh.innerText=sc?`（${st.id} 預設：${sc.t}${sc.all.length>1?'，取比較近的':''}）`:'';const stp=num(a.stop),effPct=stp!=null&&stp<px?(1-stp/px)*100:num(st.stopPct),rr=stp!=null?stRR(c,px,stp):null;
   if(sz){const Z=a.k=='buy'?stBuyQty(S,c,st,px,stp,1):null,H=Z&&Z.q!=null?{q:Z.q,by:Z.by,warn:Z.warn,block:Z.block,rwarn:Z.rwarn,loss:E0loss(st)}:null,E=stExposure(S),add=(q||0)*px,w=E.after(add)>0?((E.by[c]||0)+add)/E.after(add)*100:0,cap=stCapStock(S,c,st);
    sz.innerHTML=(rr?`賺賠比 <b class="${+st.rr&&rr.rr<2?'bad':''}">${rr.rr.toFixed(1)}</b>（目標＝近一年最高收盤 ${rr.tgt}，停損 ${stp}）${+st.rr&&rr.rr<2?' ⛔ 低於 2':''}<br>`:'')+(Z&&Z.block?`<b class=bad>⛔ ${esc(Z.block)}</b><br>`:'')+(Z&&Z.warn?`<span class=wn>⚠️ ${esc(Z.warn)}</span><br>`:'')+(Z&&!Z.block&&Z.rwarn?`<span class=wn>⚠️ ${esc(Z.rwarn)}</span><br>`:'')+(H&&!Z.block?`建議最多 ${R(H.q)} 股（受限於${esc(H.by)}；每筆最多虧 ${R(H.loss)} 元＝主動部位 × ${st.riskPct}%）<br>`:'')+(q?`買進後占主動部位 <b class="${w>cap?'wn':''}">${w.toFixed(1)}%</b>（上限 ${cap}%）${w>cap?' ⚠️ 超過上限':''}`:'')+(()=>{if(!q)return'';const g=a.theme||stGrpOf(S,c)[0],cur=(E.grp[g]||0)-(stGrpOf(S,c).includes(g)?0:0),gw=E.after(add)>0?(cur+add)/E.after(add)*100:0,gc=stCapGroup(S,g,st);return`<br>買進後「${esc(g)}」占主動 <b class="${gw>gc?'wn':''}">${gw.toFixed(1)}%</b>（族群上限 ${gc}%）${gw>gc?' ⚠️ 超過上限':''}`})()}}
@@ -339,11 +341,15 @@ function asTradeDo(a){const err=asTradeErr(a);if(err)return{err};const c=cU(a.c)
  Object.assign(x,{dt:a.dt||TODAY,ac:a.ac,k:a.k,n:c,note:a.note||'',rs:a.rs||''});if(a.k=='div'){x.dps=a.dps;x.pdt=a.pdt||'';x.q='';x.px=''}else{x.q=a.q;x.px=a.px}
  if(a.k=='sell'&&a.ac=='a'&&typeof exMark=='function')asRuleLink(x,a,isNew);
  let msg=isNew?'已記錄':'已修改';
- if(a.ac=='a'&&a.k!='div'){let T=!isNew&&x.thesisId?stThesis(S,x.thesisId):asThesisOf(S,c);
+ if(a.ac=='a'&&a.k!='div'){let T=!isNew&&x.thesisId?stThesis(S,x.thesisId):asThesisOf(S,c);const hadT=!!T;
   if(a.k=='buy'&&T&&T.status=='plan'&&!T.ovr&&typeof ckVerdict=='function'){try{const v=ckVerdict(T);if(v&&v.cls=='bad')T.ovr={d:x.dt,v:'bad',why:v.t}}catch(e){}}
-  if(a.k=='buy'&&!T&&a.sid){const st=stStrat(S,a.sid);T=stNewThesis(S,{code:c,sid:a.sid,sver:st?st.ver:1,status:'hold',created:x.dt,why:a.why||'',stop:a.stop||'',met:(a.met||[]).slice(),metAt:x.dt});if(typeof ckEval=='function'&&CK){T.metNote=T.metNote||{};for(const t of T.met){const r=ckEval(c,t);if(r&&r.v===true)T.metNote[t]=`自動 ${ckMD(CK.d)}：${r.why}`}}stThDefaults(S,T,num(a.px));if(typeof ckVerdict=='function')try{const v=ckVerdict(Object.assign({},T,{status:'plan'}));if(v&&v.cls=='bad')T.ovr={d:x.dt,v:'bad',why:v.t}}catch(e){}S.theses.push(T);if(typeof tlNewM=='function')tlNewM(T,'記交易時建立');if(a.theme){S.attr=S.attr||{};const at=S.attr[c]=S.attr[c]||{};if(at.theme!=a.theme){at.theme=a.theme;at.d=x.dt}}for(const t of T.met){const h=asHintOf(c,t);if(h&&h.ok===true&&!(T.metNote||{})[t]){T.metNote=T.metNote||{};T.metNote[t]=`${h.ai||'AI'} ${typeof ckMD=='function'?ckMD(h.d):h.d}：${h.why||'認為符合'}${(h.src||[]).length?'（'+h.src.join('；')+'）':''}`}}
+  if(a.k=='buy'&&!T&&a.sid){const st=stStrat(S,a.sid);T=stNewThesis(S,{code:c,sid:a.sid,sver:st?st.ver:1,status:'hold',created:x.dt,why:a.why||'',stop:a.stop||'',met:(a.met||[]).slice(),metAt:x.dt});if(typeof ckEval=='function'&&CK){T.metNote=T.metNote||{};for(const t of T.met){const r=ckEval(c,t);if(r&&r.v===true)T.metNote[t]=`自動 ${ckMD(CK.d)}：${r.why}`}}stThDefaults(S,T,num(a.px));if(typeof ckVerdict=='function')try{const v=ckVerdict(Object.assign({},T,{status:'plan'}));if(v&&v.cls=='bad')T.ovr={d:x.dt,v:'bad',why:v.t}}catch(e){}S.theses.push(T);
+   // 停損是照這一筆成交價算的：記下來，之後價格改了會跟著重算
+   if(stHasStop(st)&&num(T.stop)!=null&&typeof dfSb=='function'){const B=dfSb(T,x,'plan');T.sb=Object.assign(B,{o:'',sg0:dfSg(x),sg:dfSg(x),n0:T.stop,n:T.stop})}if(typeof tlNewM=='function')tlNewM(T,'記交易時建立');if(a.theme){S.attr=S.attr||{};const at=S.attr[c]=S.attr[c]||{};if(at.theme!=a.theme){at.theme=a.theme;at.d=x.dt}}for(const t of T.met){const h=asHintOf(c,t);if(h&&h.ok===true&&!(T.metNote||{})[t]){T.metNote=T.metNote||{};T.metNote[t]=`${h.ai||'AI'} ${typeof ckMD=='function'?ckMD(h.d):h.d}：${h.why||'認為符合'}${(h.src||[]).length?'（'+h.src.join('；')+'）':''}`}}
    if(a.preAI&&!a.preAI.ok){const g=stCondEval(st,T.met).find(g=>/選什麼/.test(g.sec));if(g&&g.ok)T.metLate=`買進當下問 AI 後才補齊「選什麼」（${a.preAI.d}）`}if(typeof asTagDef=='function')asTagDef(c);if(!x.rs)x.rs='new';msg+=`，並建立論點 ${T.id}`}
-  if(T){x.thesisId=T.id;if(T.status=='plan')T.status='hold';stLinkPlan(T,x);
+  if(T){const was=T.status;x.thesisId=T.id;if(T.status=='plan')T.status='hold';stLinkPlan(T,x);
+   // 買進後的停損（2027-01-01）：規劃中的第一次買照策略算；加碼只能往上，依序加碼的計畫批次照新均價算
+   if(a.k=='buy'&&typeof dfOnBuy=='function'){const o0=T.stop;if(!isNew)dfReBuy(T);else if(hadT)dfOnBuy(T,x,was=='plan'?'plan':'hold');if(num(T.stop)!==num(o0))msg+=`，停損 ${T.stop}`}
    if(a.k=='sell'){const h=holdings(S).find(z=>z.ac=='a'&&cU(z.n)==c);if(!h||h.q<=0){T.status='exit';T.exit=Object.assign(T.exit||{},{date:x.dt,reason:AS_RS2EXIT[x.rs]||'other',followed:a.fol});msg+=`，${T.id} 已標記為已出場`}}}}
  else if(a.ac!='a')x.thesisId='';
  return{x,msg}}
@@ -353,8 +359,10 @@ function asTradeDone(){stBuild();renderTrades();upd();if(typeof pxApply=='functi
 function asWhyQ(a){if(a.i!=null||a.ac!='a'||a.k!='buy'&&a.k!='sell'||String(a.note||'').trim())return'';const T=asThesisOf(S,cU(a.c));if(a.k=='buy'&&(T?T.status=='plan'&&String(T.why||'').trim():a.sid))return'';
  if(a.rs?a.rs!='dip'&&a.rs!='oth':asNS())return'';const s=a.k=='buy'?'買':'賣';
  return`${a.rs=='dip'?'為什麼選在這裡逢低加碼':a.rs=='oth'?`依據選「其他」：為什麼${s}`:a.k=='buy'&&!T?'為什麼買':`還沒選依據：為什麼${s}`}？寫一句，之後復盤會用到（可不填）。按取消會回到表單，還不會儲存。`}
-window.asTradeSave=()=>{const a=AT,q=asTradeErr(a)?'':asWhyQ(a);if(q){const v=prompt(q,'');if(v===null){toast('還沒儲存。也可以直接在「備註」寫一句再按儲存',0);return}a.note=v.trim()}const r=asTradeDo(a);if(r.err){toast(r.err,0);return}asTradeDone();toast(r.msg,0);asStock(cU(a.c),a.ac)};
-window.asTradeDel=()=>{if(!confirm('刪除這筆交易？'))return;const x=S.trades[AT.i];S.trades.splice(AT.i,1);
+window.asTradeSave=()=>{const a=AT,z=asTradeErr(a)||typeof dfAddQ!='function'?'':dfAddQ(a);
+ if(z){const v=prompt(z,'');if(v===null){toast('還沒儲存',0);return}if(!v.trim()){toast('停損已經跌破，要寫一句原因才能記',0);return}a.note=`規則外加碼：${v.trim()}${String(a.note||'').trim()?'｜'+String(a.note).trim():''}`}
+ const q=asTradeErr(a)?'':asWhyQ(a);if(q){const v=prompt(q,'');if(v===null){toast('還沒儲存。也可以直接在「備註」寫一句再按儲存',0);return}a.note=v.trim()}const r=asTradeDo(a);if(r.err){toast(r.err,0);return}asTradeDone();toast(r.msg,0);asStock(cU(a.c),a.ac)};
+window.asTradeDel=()=>{if(!confirm('刪除這筆交易？'))return;const x=S.trades[AT.i];S.trades.splice(AT.i,1);if(x.thesisId&&typeof dfReBuy=='function'&&stThesis(S,x.thesisId))dfReBuy(stThesis(S,x.thesisId));
  // 這筆賣出連到出場規則的話，一起拿掉「已照規則賣出」（2026-12-10）
  if(x.sig){const[tid,k0]=x.sig.split('|'),T0=stThesis(S,tid),v=T0&&T0.exAck&&T0.exAck[k0];if(v&&v.k=='sell'&&(v.tr==null||v.tr==x.id)){delete T0.exAck[k0];const L=T0.exLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].key==k0&&L[i].k=='sell'){L.splice(i,1);break}}}if(typeof trEd!='undefined')trEd.clear();renderTrades();upd();toast('已刪除',0);asStock(cU(x.n),x.ac=='a'?'a':'p')};
 
@@ -457,8 +465,8 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
  // ① 要動作：收盤已觸發的出場規則、跌破停損
  for(const a of A){if(a.k!='exit'&&a.k!='stop')continue;const T=stThesis(S,a.th);if(!T)continue;const c=cU(T.code),px=pxOf(c),x=a.key?(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==a.key):null,fr=a.k=='stop'?1:(x&&x.frac!=null?x.frac:1),q=Math.floor(qOf(T)*fr);
   // 跌破停損：今天（這個計畫日）已經寫了不照做 → 不列成下單，只在下面顯示「今天已決定不照做」
-  const key=a.key||'stop',ak=a.k=='stop'&&typeof exAckOf=='function'?exAckOf(T,'stop'):null,dec=ak&&ak.k=='skip'&&ak.pd&&ak.pd==D.d?ak:null;
-  act.push({a,T,c,q,px,key,fr,dec,amt:px!=null?q*px:null,lb:a.k=='stop'?(a.sys?`系統性下跌：跌破均價停損 ${a.sys}`:`跌破停損 ${T.stop}`):(x?x.lb+'成立':'出場條件成立'),why:(String(a.t).match(/（([^（）]*)）$/)||[])[1]||'',act:a.k=='stop'?'全部賣出':(x&&x.act)||'照規則處理',prov:x?asProv(x.cond,D):false});if(q>0&&fr>0&&!dec)orders.push({side:'賣',c,q,px,why:`${T.id} ${a.k=='stop'?(a.sys?'系統性下跌停損':'跌破停損'):(x&&x.lb)||'出場條件'}`,key:a.key||'stop',th:T.id})}
+  const key=a.key||'stop',ak=a.k=='stop'&&typeof exAckOf=='function'?exAckOf(T,'stop'):null,dec=ak&&ak.k=='skip'&&ak.pd&&ak.pd==D.d&&(ak.vio||!T.df)?ak:null;
+  act.push({a,T,c,q,px,key,fr,dec,amt:px!=null?q*px:null,due:a.due?1:0,lb:a.due?`不照做的期限 ${asD(T.df.by)} 到了${x?`（${x.lb}）`:''}`:a.k=='stop'?(a.sys?`系統性下跌：跌破均價停損 ${a.sys}`:`跌破${T.df?'最後防線':'停損'} ${T.stop}`):(x?x.lb+'成立':'出場條件成立'),why:(String(a.t).match(/（([^（）]*)）$/)||[])[1]||'',act:a.k=='stop'||a.due&&key=='stop'?'全部賣出':(x&&x.act)||'照規則處理',prov:x?asProv(x.cond,D):false});if(q>0&&fr>0&&!dec)orders.push({side:'賣',c,q,px,why:`${T.id} ${a.due?'不照做的期限到了':a.k=='stop'?(a.sys?'系統性下跌停損':'跌破停損'):(x&&x.lb)||'出場條件'}`,key:a.key||'stop',th:T.id,...(a.due?{due:1}:{})})}
  // ② 接近觸發：下一個交易日收盤碰到就會成立的價位（距現價 5% 內；畫面寫出是哪一天，週五晚上是下週一）
  for(const T of S.theses||[]){if(T.status!='hold')continue;const c=cU(T.code);for(const o of(typeof exTrig=='function'?exTrig(T):[])){if(o.hit||o.gap==null||Math.abs(o.gap)>5)continue;const fr=o.what=='論點停損價'?1:(typeof exFrac=='function'?exFrac(o.act||''):null),q=fr?Math.floor(qOf(T)*fr):null;near.push({T,c,o,q})}}
  near.sort((a,b)=>Math.abs(a.o.gap)-Math.abs(b.o.gap));
@@ -466,6 +474,8 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
  const d7=ckAddD(TODAY,7);for(const e of evMerge((S.events||[]).filter(evLive(S)))){if(e.done||!e.date||e.date<TODAY||e.date>d7)continue;watch.push({d:e.date,t:`${e.code?cU(e.code)+' '+nameOf(e.code)+' ':''}${e.type||'事件'}${e.note?'：'+String(e.note).slice(0,40):''}`})}
  {const m=+TODAY.slice(5,7),y=+TODAY.slice(0,4),dd=+TODAY.slice(8,10);if(dd>=6&&dd<=10)watch.push({d:`${y}-${String(m).padStart(2,'0')}-10`,t:`${m==1?12:m-1} 月營收公布期限（持股的營收條件會更新）`});
   for(const[md,n]of[['03-31','年報（第四季）'],['05-15','第一季財報'],['08-14','第二季財報'],['11-14','第三季財報']]){const x=`${y}-${md}`;if(x>=TODAY&&x<=d7)watch.push({d:x,t:n+'公布期限'})}}
+ // 不照做的最後防線和期限（2027-01-01）；以前的不照做沒有填的，提醒補
+ if(typeof dfOld=='function')for(const T of S.theses||[]){if(T.status!='hold')continue;const n=`${T.id} ${cU(T.code)} ${nameOf(T.code)}`;if(T.df){if(!dfDue(T))watch.push({t:`${n} 不照做中：收盤跌破 ${f2(num(T.stop))} 就賣，期限 ${asD(T.df.by)}`})}else{const x=dfOld(T);if(x)watch.push({a:{k:'dfold',th:T.id,key:x.key},t:`${n}「${x.lb||'出場條件'}」之前選了不照做，還沒有最後防線和期限`})}}
  for(const T of S.theses||[])if(T.status=='hold'&&T.reviewD&&T.reviewD<=d7)watch.push({d:T.reviewD,t:`${T.id} ${cU(T.code)} ${nameOf(T.code)} 重新評估日${T.reviewD<=TODAY?'（到了）':''}`});
  {const t=CK&&CK.mkt&&CK.mkt.taiex;if(t&&t.c&&t.hi250){const g=(t.c/t.hi250-1)*100,ids=(S.strategies||[]).filter(s=>/大盤|加權/.test(s.entry||'')&&/回檔|跌/.test(s.entry||'')).map(s=>s.id);if(g<=-10&&(ids.length||(S.theses||[]).some(T=>T.status=='hold')))watch.push({t:`大盤離 250 日高點 ${g.toFixed(1)}%${ids.length?`（${ids.join('、')} 的進場條件可能成立）`:''}`})}}
  if(H&&H.L){const u=H.L.used;if(u>=50)watch.push({t:`信貸虧損上限已用 ${u.toFixed(0)}%：${u>=150?'④ 被動也出':u>=100?'③ 主動全出':u>=75?'② 主動減半':'① 停止加碼'}`})}
@@ -475,7 +485,7 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
  let FT=null;try{FT=typeof futTmr=='function'?futTmr():null}catch(e){console.error(e)}if(FT)for(const w of FT.watch)watch.push({d:w.k=='mg'?w.d:undefined,t:w.t});
  // 還能買多少：壓力虧損剩餘、各候選最多幾股（風險、個股上限、主題上限、壓力虧損取最小）
  const room=H&&H.cap!=null&&H.tot!=null?H.cap-H.tot:null,cand=[];
- for(const T of S.theses||[]){if(T.status=='exit')continue;const v=typeof ckVerdict=='function'?ckVerdict(T):null;if(!v||v.cls!='ok')continue;const c=cU(T.code),px=pxOf(c),st=stStrat(S,T.sid);if(px==null||!st)continue;
+ for(const T of S.theses||[]){if(T.status=='exit'||typeof dfNoAdd=='function'&&dfNoAdd(T))continue;const v=typeof ckVerdict=='function'?ckVerdict(T):null;if(!v||v.cls!='ok')continue;const c=cU(T.code),px=pxOf(c),st=stStrat(S,T.sid);if(px==null||!st)continue;
   const sc=typeof stStopCalc=='function'?stStopCalc(st,c,px):null,stop=num(T.status=='hold'?T.stop:null)??(sc&&sc.v!=null?sc.v:null);if(stop==null||stop>=px)continue;
   // 股數和評估、記交易共用 stBuyQty（2026-11-23：停損太近用預設停損算，受各種上限限制）
   const z=stBuyQty(S,c,st,px,stop,1);if(!z||z.q==null)continue;const rq=z.q0,mn=[z.by,z.q];
@@ -485,11 +495,11 @@ function asTmr(){const D=asDataStat(),A=stAlerts(S),E=stExposure(S),act=[],near=
 // 2026-12-25：清單長期保留（原本只留 30 個交易日，不夠看一季）；畫面上的提醒照舊只看最近 TMR_N 份
 const TMR_N=30;
 function asTmrLog(R){if(!R.D.final)return;const d=R.D.d;S.tmrLog=S.tmrLog||[];if(S.tmrLog.some(x=>x.d==d))return;
- S.tmrLog.unshift({d,it:R.orders.map(o=>{const T=o.th?stThesis(S,o.th):null,st=T?num(T.stop):null;return{c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0,...(st!=null&&!o.buy?{st}:{})}})});try{save()}catch(e){}}
+ S.tmrLog.unshift({d,it:R.orders.map(o=>{const T=o.th?stThesis(S,o.th):null,st=T?num(T.stop):null;return{c:o.c,s:o.side,q:o.q,th:o.th||'',k:o.key||'',b:o.buy?1:0,...(st!=null&&!o.buy?{st}:{}),...(o.due?{du:1}:{})}})});try{save()}catch(e){}}
 // 這份計畫（資料日 d）之後，這條規則有沒有寫過決定：對帳和「該賣沒賣」共用（停損看決定的計畫日 pd）
-const asTmrDec=(T,k,d,ks)=>(T.exLog||[]).some(z=>z.key==k&&ks.includes(z.k)&&(z.pd||z.d)>=d);
+const asTmrDec=(T,k,d,ks)=>(T.exLog||[]).some(z=>(z.key==k||z.df&&(z.df.keys||[]).includes(k)||(z.ks||[]).includes(k))&&ks.includes(z.k)&&(z.pd||z.d)>=d);   // 一次不照做可以涵蓋好幾條同時成立的停損
 function asTmrCheck(){const L=(S.tmrLog||[]).filter(x=>x.d<asExpTd()&&x.it.length).slice(0,1)[0];if(!L)return null;const nx=asNextTd(L.d);let done=0,dec=0,miss=[];
- for(const o of L.it){const tr=(S.trades||[]).some(x=>cU(x.n)==o.c&&x.dt>L.d&&x.dt<=nx&&(o.s=='賣'?x.k=='sell':x.k=='buy'));const T=o.th?stThesis(S,o.th):null,ak=T&&o.k&&o.k!='stop'?(T.exAck||{})[o.k]:null;
+ for(const o of L.it){const tr=(S.trades||[]).some(x=>cU(x.n)==o.c&&x.dt>L.d&&x.dt<=nx&&(o.s=='賣'?x.k=='sell':x.k=='buy'));const T=o.th?stThesis(S,o.th):null,ak=T&&o.k&&o.k!='stop'&&!o.du?(T.exAck||{})[o.k]:null;
   if(tr)done++;else if((ak&&(ak.k=='skip'||ak.k=='na'))||(T&&!o.b&&asTmrDec(T,o.k||'stop',L.d,['skip','na'])))dec++;else if(!o.b)miss.push(o)}
  const sells=L.it.filter(o=>!o.b).length;return{d:L.d,nx,n:L.it.length,sells,done,dec,miss}}
 // 該賣沒賣、也沒寫原因（2026-11-23）：看最近 30 份計畫，一直列到處理為止。
@@ -499,10 +509,10 @@ function asTmrMiss(){const ex=asExpTd(),out={};
   for(const o of L.it){if(o.b||o.s!='賣')continue;const T=o.th?stThesis(S,o.th):null;if(!T||T.status=='exit')continue;
    if((S.trades||[]).some(x=>cU(x.n)==o.c&&x.k=='sell'&&x.dt>L.d))continue;const k=o.k||'stop';
    if(asTmrDec(T,k,L.d,['skip','na','sell']))continue;
-   if(k!='stop'){const ak=(T.exAck||{})[k];if(ak&&(typeof ak=='string'||ak.k=='skip'||ak.k=='na'))continue}
+   if(k!='stop'&&!o.du){const ak=(T.exAck||{})[k];if(ak&&(typeof ak=='string'||ak.k=='skip'||ak.k=='na'))continue}
    const id=T.id+'|'+k,m=out[id]||(out[id]={T,c:o.c,k,first:L.d,last:L.d,n:0,occ:[]});m.n++;m.occ.push({d:L.d,o});if(L.d<m.first)m.first=L.d;if(L.d>m.last)m.last=L.d}}
  // 計畫之後停損改過（2026-12-22）：每一次沒賣的那天，收盤都沒跌破現在的停損價（或現在的停損價比當時低）→ 顯示改了什麼、可以一鍵確認
- for(const m of Object.values(out)){if(m.k!='stop')continue;const cs=num(m.T.stop);if(cs==null)continue;
+ for(const m of Object.values(out)){if(m.k!='stop'||m.occ.some(x=>x.o.du))continue;const cs=num(m.T.stop);if(cs==null)continue;
   const lg=(S.thLog||[]).filter(z=>z.id==m.T.id&&z.f=='stop'&&String(z.at).slice(0,10)>=m.first);
   const chk=x=>{const pc=typeof PXH!='undefined'&&PXH[x.d]?num(PXH[x.d][m.c]):null,ps=x.o.st!=null?num(x.o.st):null;return{pc,ps,ok:(pc!=null&&pc>cs)||(pc==null&&ps!=null&&cs<ps)}};
   const R=m.occ.map(chk);if(!R.length||!R.every(x=>x.ok))continue;const f=R[m.occ.findIndex(x=>x.d==m.first)]||R[0];
@@ -511,7 +521,10 @@ function asTmrMiss(){const ex=asExpTd(),out={};
 // 計畫之後放寬了停損、收盤也沒跌破新的停損：一鍵記成「不照做：放寬停損」，提醒就不再出現（紀錄留著給季復盤）
 window.asMissAck=(id,d)=>{const m=asTmrMiss().find(z=>z.T.id==id&&z.k=='stop');if(!m||!m.ls)return;const x=m.ls;
  const n=`${asD(d)}${m.n>1?` 起 ${m.n} 次`:''}收盤${x.pc!=null?' '+x.pc+' ':''}跌破當時的停損${x.from!=null?' '+x.from:''}，沒有賣；之後停損改成 ${x.to}${x.at?`（${asD(x.at)}）`:''}。放寬停損，一鍵確認`;
- exMark(m.T,'stop','skip',n,TODAY,m.last);save();if(typeof asCalc=='function')asCalc();toast('已記成不照做：放寬停損')};
+ exMark(m.T,'stop','skip',n,TODAY,m.last);
+ // 停損已經放寬的，期限照預設補上（2027-01-01）
+ if(!m.T.df&&typeof dfBy=='function'&&x.from!=null&&dfPx(m.T)!=null&&dfPx(m.T)<=x.from){const by=dfBy(m.T).d,L=m.T.exLog[m.T.exLog.length-1];m.T.df={d:TODAY,by,keys:['stop'],from:x.from,s0:num(m.T.stop),n,sid:m.T.sid,aid:''};m.T.dfL=num(m.T.stop);L.df={px:num(m.T.stop),by,keys:['stop']}}
+ save();if(typeof asCalc=='function')asCalc();toast('已記成不照做：放寬停損')};
 const asAlBtns=a=>{const m=asAlRow(a).match(/<button[\s\S]*<\/button>/);return m?' '+m[0]:''};
 // 自動資料過期警示：資料比應該要到的交易日舊（當天 19:00 前只看前一個交易日，因為當天的資料可能還在路上）
 function asStaleHtml(){const D=asDataStat(),ex=D.ex,ds=[D.it[0].d,D.d].filter(Boolean).sort(),old=ds[0]||'';if(!old)return'';
@@ -519,7 +532,7 @@ function asStaleHtml(){const D=asDataStat(),ex=D.ex,ds=[D.it[0].d,D.d].filter(Bo
  return`<div class=stale>⚠️ 自動資料停在 <b>${asD(old)}</b>（應該要有 ${asD(ex)}）：均線、本益比、法人、觸發價和問 AI 的數字都是舊的。通常是 GitHub 排程延誤，「資料補跑」會自動補上；急用可以先手動填現價。</div>`}
 // 策略規則的停損（例如均價 −20%）和論點填的停損價是兩條，分開提醒（2026-12-31）：策略那條寫出策略編號，並附上填的停損價。
 // 只改顯示，什麼時候提醒不變；不是停損類的規則、沒有填停損價、或就是填的那一條，回傳 null
-function asStopTwo(T,key){const v=num(T&&T.stop);if(v==null||!key||key=='stop')return null;const x=(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==key);return x&&/停損/.test(x.lb)?{sid:T.sid,t:`你填的停損價是 ${f2(v)}`}:null}
+function asStopTwo(T,key){const v=num(T&&T.stop);if(v==null||!key||key=='stop')return null;const x=(exRules(stStrat(S,T.sid))||[]).find(z=>z.key==key);return x&&/停損/.test(x.lb)?{sid:T.sid,t:`${T.df?'最後防線':'你填的停損價'}是 ${f2(v)}`}:null}
 // 明天要做的事（2026-11-23 改版）：要動作和下單合成「開盤要下的單」，一筆一張卡；沒照做的提醒放最上面；要注意、還能買多少收成一行
 function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),miss=asTmrMiss(),money=v=>v==null?'':`約 ${W2(v)} 萬`,nm=c=>`${esc(c)} ${esc(nameOf(c))}`;
  const allOk=D.it.every(x=>x.ok)&&D.final&&!D.late;
@@ -532,12 +545,15 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  // ② 開盤要下的單：賣（照規則）、要自己判斷、買
  const sells=R.act.filter(x=>!x.dec&&x.q>0&&x.fr>0),judge=R.act.filter(x=>!x.dec&&!(x.q>0&&x.fr>0)),done=R.act.filter(x=>x.dec),buys=R.cand.filter(x=>x.q>0);
  const two=x=>asStopTwo(x.T,x.key);
+ // 不照做：最後防線還能改才有「不照做…」；不能再改的只剩賣，或寫原因（記成沒有照規則）
+ const skB=x=>{const lk=x.a.k=='stop'&&typeof dfLock=='function'?dfLock(x.T):'';return x.due?`<button onclick="dfOpen('${x.T.id}','${x.key}','','ext')">延長…</button>`:!lk?`<button onclick="exDecide('${x.T.id}','${x.key}','skip')">不照做…</button>`:`<button onclick="dfVio('${x.T.id}','${x.key}')">還是沒賣…</button>`};
+ const skT=x=>{const lk=x.a.k=='stop'&&typeof dfLock=='function'?dfLock(x.T):'';return lk?`<div class=r3>${esc(lk)}</div>`:''};
  const sCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-s">賣</span>${nm(x.c)} ${asSid(x.T)}${x.prov?' <span class=wn>暫定</span>':''}</span><span>${x.q.toLocaleString()} 股</span></div>
-  <div class=r2><span>${two(x)?esc(two(x).sid)+' ':''}${esc(x.lb)}${x.fr<1?` → ${esc(x.act)}`:''}${x.px!=null?`・參考價 ${f2(x.px)}`:''}</span><span>${money(x.amt)}</span></div>${x.why?`<div class=r3>${esc(x.why)}</div>`:''}${two(x)?`<div class=r3>${esc(two(x).t)}</div>`:''}${typeof exSysHtml=='function'?exSysHtml(x.T):''}
-  <div class=bt>${dec(x.T,x.key)}<button onclick="exDecide('${x.T.id}','${x.key}','skip')">不照做…</button>${see(x.c)}</div></div>`;
+  <div class=r2><span>${two(x)?esc(two(x).sid)+' ':''}${esc(x.lb)}${x.fr<1?` → ${esc(x.act)}`:''}${x.px!=null?`・參考價 ${f2(x.px)}`:''}</span><span>${money(x.amt)}</span></div>${x.why?`<div class=r3>${esc(x.why)}</div>`:''}${two(x)?`<div class=r3>${esc(two(x).t)}</div>`:''}${skT(x)}${typeof exSysHtml=='function'?exSysHtml(x.T):''}
+  <div class=bt>${dec(x.T,x.key)}${skB(x)}${see(x.c)}</div></div>`;
  const jCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-j">要自己判斷</span>${nm(x.c)} ${asSid(x.T)}${x.prov?' <span class=wn>暫定</span>':''}</span></div>
   <div class=r2><span>${esc(x.lb)} → ${esc(x.act)}</span></div>${x.why?`<div class=r3>${esc(x.why)}</div>`:''}${typeof exSysHtml=='function'?exSysHtml(x.T):''}
-  <div class=bt>${dec(x.T,x.key,'賣出…')}<button onclick="exDecide('${x.T.id}','${x.key}','skip','keep')">續抱…</button>${see(x.c)}</div></div>`;
+  <div class=bt>${dec(x.T,x.key,'賣出…')}${x.due?skB(x):`<button onclick="exDecide('${x.T.id}','${x.key}','skip','keep')">續抱…</button>`}${see(x.c)}</div></div>`;
  const bCard=x=>`<div class=tmc><div class=r1><span><span class="sd sd-b">買</span>${nm(x.c)} ${asSid(x.T)}</span><span>最多 ${x.q.toLocaleString()} 股</span></div>
   <div class=r2><span>受限於${esc(x.by)}・停損 ${f2(x.stop)}・參考價 ${f2(x.px)}</span><span>${money(x.q*x.px)}</span></div>
   <div class=bt>${x.bq>0?`<button class=pri onclick="asTradeOpen({k:'buy',c:'${x.c}',ac:'a',q:${x.bq}})">記買進${x.bn?`（第 ${x.bn} 批 ${x.bq.toLocaleString()} 股）`:`（${x.bq.toLocaleString()} 股）`}</button>`:''}${see(x.c)}</div></div>`;
@@ -548,7 +564,7 @@ function asTmrHtml(){const R=asTmr();asTmrLog(R);const D=R.D,cm=asTmrCheck(),mis
  const ord=nO||done.length?`<div class=tmsh id=tmO>開盤要下的單 <span>${nO}</span>${sells.length&&sumS?`<em>合計賣出 ${money(sumS)}</em>`:''}</div>${sells.map(sCard).join('')}${judge.map(jCard).join('')}${rolls.map(rCard).join('')}${buys.map(bCard).join('')}
   ${done.map(x=>`<div class=tmdone>${ic('circle-pause')}今天已決定不照做：<b>${nm(x.c)}</b> ${esc(x.lb)}（${esc(x.dec.n)}） <button class=lk onclick="exUndo('${x.T.id}','stop')">撤銷</button></div>`).join('')}`:'';
  // ③ 接近觸發：全部列出，按距離排序
- const nl=x=>{const z=/論點停損價/.test(x.o.what)?null:asStopTwo(x.T,x.o.key),w=`${esc(x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}`;return z?`${esc(z.sid)} 停損：${w}（${esc(z.t)}）`:w};
+ const nl=x=>{const z=/論點停損價/.test(x.o.what)?null:asStopTwo(x.T,x.o.key),w=`${esc(x.T.df?x.o.what.replace('論點停損價','最後防線'):x.o.what)} ${x.o.ap?'約 ':''}${f2(x.o.px)}`;return z?`${esc(z.sid)} 停損：${w}（${esc(z.t)}）`:w};
  const nr=R.near.length?`<div class=tmsh id=tmN>接近觸發 <span>${R.near.length}</span><em>${asTdNext(D.d).t}收盤碰到就成立</em></div>${R.near.map(x=>`<div class=tmn><b>${nm(x.c)} ${asSid(x.T)}</b><span class=tg>距 ${x.o.gap>=0?'+':''}${x.o.gap.toFixed(1)}%</span>
   <span class=h>${nl(x)}</span><span class=h>${esc(x.o.act||'照規則')}${x.q?` ${x.q.toLocaleString()} 股`:''}</span>${x.o.key?`<div class=bt>${dec(x.T,x.o.key,'盤中已賣：記賣出')}</div>`:''}</div>`).join('')}`:'';
  // ④ 要注意、還能買多少：收起來，只顯示一行摘要

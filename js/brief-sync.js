@@ -52,7 +52,7 @@ function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.si
  if(w)L.push(`- 買進理由（${T.created||''} 寫的，數字不是現況）：${w}`);if(f)L.push(`- 什麼情況代表我錯了：${f}`);
  if(P.length){L.push('- 支柱（盤前判斷逐一對照）：');P.forEach((p,j)=>L.push(`  ${j+1}. ${p.t||'（沒寫名稱）'}${p.chk?`｜檢查：${p.chk}`:''}`))}else L.push('- 支柱：還沒寫');
  L.push(pe.length?`- 同業（比價用）：${pe.map(x=>x+(nm(x)?' '+nm(x):'')).join('、')}`:'- 同業：還沒寫');
- if(full){if(num(T.stop)!=null)L.push(`- 停損價：${num(T.stop)}`);if(num(T.tgtPx)!=null)L.push(`- 目標價：${num(T.tgtPx)}`);if(tg)L.push(`- 停利／期限：${tg}`)}
+ if(full){if(num(T.stop)!=null)L.push(`- 停損價：${num(T.stop)}`);if(num(T.tgtPx)!=null)L.push(`- 目標價：${num(T.tgtPx)}`);if(tg)L.push(`- 停利／期限：${tg}`);if(T.df)L.push(`- 不照做中：停損價就是最後防線，期限 ${T.df.by}，到期要重新決定`)}
  if(T.reviewD)L.push(`- 重新評估日：${T.reviewD}`);if(rk)L.push(`- 主要風險：${rk}`);L.push('')}
 // 啟用中策略的規則（給每週候選篩選用）：只有規則文字，沒有個人金額
 function bsStrat(S){const L=['## 啟用中的策略',''],SL=(S.strategies||[]).filter(s=>+s.on).sort((a,b)=>a.id<b.id?-1:1),ln=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
