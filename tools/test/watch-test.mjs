@@ -50,7 +50,7 @@ run(`S.watch=[{c:'9001',sid:'X'}]`);run('wlAfter()');T(E.wlToday.innerHTML===''&
 
 // 三、表單
 const form=(o)=>{for(const k of['bpLo','bpHi','bpMa','bpWt'])(E[k]=E[k]||mkEl()).value=o[k]??''};
-form({bpLo:'95',bpWt:' 等營收 '});run(`bpSave('9001','X')`);T(JSON.stringify(J('S.watch[0]'))===JSON.stringify({c:'9001',sid:'X',bp:{lo:95},bpD:PD,wt:'等營收'}),'儲存：只存有填的；基準日是現價那一天');
+form({bpLo:'95',bpWt:' 等營收 '});run(`bpSave('9001','X')`);T(JSON.stringify(J('S.watch[0]'))===JSON.stringify({c:'9001',sid:'X',bp:{lo:95},bpD:PD,wt:'等營收',bpT:TODAY,bpN:0}),'儲存：只存有填的；基準日是現價那一天');
 run(`S.watch[0].bpD='2026-11-01'`);form({bpLo:'95',bpWt:'改文字'});run(`bpSave('9001','X')`);T(J('S.watch[0].bpD')==='2026-11-01'&&J('S.watch[0].wt')==='改文字','只改文字：設定日不變');
 form({bpLo:'96'});run(`bpSave('9001','X')`);T(J('S.watch[0].bpD')===PD&&J('S.watch[0].wt')===null,'改價位：基準日換成現價那一天；文字清空就拿掉');
 form({bpLo:'110',bpHi:'100'});run(`bpSave('9001','X')`);form({bpLo:'-5'});run(`bpSave('9001','X')`);T(J('S.watch[0].bp.lo')===96&&ctx.__TO.slice(-2).every(t=>/低|大於/.test(t)),'拉回到比站上高、負數：不存');
@@ -69,6 +69,7 @@ run(`S.watch=[{c:'9001',sid:'S07',d:'2026-11-01',note:'我的備註',draft:{why:
  T(P[3].err.length===1&&P[4].warn.some(t=>/看不懂/.test(t))&&!P[4].bpOn,'匯入：拉回到比站上高擋下；看不懂的均線不存、有提醒');}
 run('__P.wl[4].on=0;__B=aiApplyTo(__P)');{const w=J('S.watch');T(w.length===3&&w[0].bp.lo===95&&w[0].wt==='新的事'&&w[0].bpD===PD&&w[0].note==='我的備註'&&w[0].draft.why==='舊理由'&&w[0].d==='2026-11-01'&&w[1].bp.hi===1051&&w[2].c==='9005'&&w[2].bp.ma==='m20'&&w[2].bpD===PD&&w[2].wt===undefined,'匯入後：備註、理由、加入日期不變');}
 run('S.imports=[__B]');await run('aiUndo(__B.id)');{const w=J('S.watch');T(w.length===2&&w[0].bp.lo===80&&w[0].bpD==='2026-11-01'&&w[0].wt==='舊的'&&w[1].bp===undefined&&w[1].wt===undefined,'整批復原：回到原本的觀察買價');}
+run(`S.trades=[];S.watch=[{c:'9001',sid:'X',bp:{lo:80},bpD:'2026-10-01',bpT:'2026-10-02',bpN:3}]`);imp([{code:'9001',buyDip:95}]);run('__B2=aiApplyTo(__P)');const t1=J('[S.watch[0].bpT,S.watch[0].bpN]');run('S.imports=[__B2]');await run('aiUndo(__B2.id)');T(t1.join()===TODAY+',0'&&J('[S.watch[0].bpT,S.watch[0].bpN]').join()==='2026-10-02,3','匯入重新算設定日；復原一起回到原本');run(`S.watch=[{c:'9001',sid:'S07'},{c:'9002',sid:'X'}]`);
 {const P=imp([{code:'9002',why:'x'},{code:'9001',why:'x'}]);T(P[0].on===0&&!P[0].mergeB&&P[1].on===1&&P[1].w.sid==='X','沒有觀察買價的匯入照舊');}
 run(`S.watch=[{c:'9001',sid:'X',d:'2026-11-01',bp:{lo:80},bpD:'2026-11-01'}]`);{const P=imp([{code:'9001',why:'新理由',waitFor:'等法說'}],'co');T(P[0].mergeW===1&&!P[0].mergeB,'先看公司的回覆：更新草稿');run('aiApplyTo(__P)');const w=J('S.watch[0]');T(w.draft.why==='新理由'&&w.wt==='等法說'&&w.bp.lo===80&&w.bpD==='2026-11-01','先看公司的回覆沒寫價位：原本的價位和設定日留著');}
 
@@ -76,6 +77,18 @@ run(`S.watch=[{c:'9001',sid:'X',d:'2026-11-01',bp:{lo:80},bpD:'2026-11-01'}]`);{
 run(`S.watch=[{c:'9001',sid:'X',bp:{lo:80,hi:120},bpD:'2026-11-01'},{c:'9002',sid:'X',bp:{lo:45,hi:55},bpD:'2026-11-01'}]`);{const P=imp([{code:'9001',buyAbove:110},{code:'9002',buyDip:60}]);run('aiApplyTo(__P)');const w=J('S.watch');
  T(JSON.stringify(w.map(x=>x.bp))==='[{"lo":80,"hi":110},{"lo":60}]'&&P[0].info.some(t=>/「拉回到 80」會留著/.test(t))&&P[1].info.some(t=>/「站上 55」.*會拿掉/.test(t)),'匯入：只換有給的價位，其他留著；和新的矛盾才拿掉，預覽都有寫');}
 run(`S.watch=[{c:'9001',sid:'X',bp:{lo:80},bpD:'2026-11-01'}]`);{const P=imp([{code:'9001',tag:'先跳過',why:'x',buyDip:70}],'co');T(P[0].on===1&&P[0].mergeW===1,'先看公司：已在名單的照樣更新，標籤是先跳過也一樣');}
+
+// 收尾：記了買進就收起來；刪掉那筆買進會再出現；滿 30 天問一次
+const buy=(c,dt,k='buy')=>run(`S.trades.push({id:'t'+S.trades.length,n:'${c}',dt:'${dt}',k:'${k}',ac:'a',q:'1',px:'1'})`),shown=()=>J('bpList().map(x=>x.w.c)').join();
+run(`S.trades=[];S.watch=[{c:'9001',sid:'X',bp:{lo:90},bpD:'2026-11-11'}]`);form({bpLo:'91'});buy('9001',TODAY);run(`bpSave('9001','X')`);T(shown()==='9001'&&J('S.watch[0].bpN')===1,'同一天先買進再設定：照樣列');
+buy('9002',TODAY);buy('9001',TODAY,'sell');T(shown()==='9001','別檔的買進、這檔的賣出都不算');
+buy('9001',TODAY);run('wlAfter()');T(shown()===''&&E.wlToday.innerHTML===''&&/已經買進，觀察買價收起來了/.test(run('bpLine(S.watch[0])'))&&J('S.watch[0].bp.lo')===91&&JSON.stringify(J('bsBp(S,S.watch[0])'))==='{}'&&J('bpEntry(S.watch[0])').length===0,'設定之後記了買進：今日頁、上傳都不再列，資料留著');
+run('S.trades.pop()');T(shown()==='9001','刪掉那筆買進：再出現');
+buy('9001',TODAY);run(`bpSave('9001','X')`);T(shown()==='9001'&&J('S.watch[0].bpN')===2,'買進後按「重新設」存檔：重新開始');
+run(`S.trades=[];S.watch=[{c:'9001',sid:'X',d:'2026-10-01',bp:{lo:90},bpD:'2026-11-06'},{c:'9002',sid:'X',d:'2026-11-06',wt:'等法說'}]`);buy('9001','2026-11-06');T(shown()==='9001,9002','舊資料（沒有設定日）：基準日當天的買進不算');buy('9001','2026-11-09');buy('9002','2026-11-09');T(shown()==='','舊資料：基準日之後有買進就收起來');
+run(`S.trades=[];S.watch=[{c:'9001',sid:'X',bp:{lo:90},bpD:'2026-10-12',bpT:'2026-10-13',bpN:0},{c:'9002',sid:'X',bp:{lo:40},bpD:'2026-10-14',bpT:'2026-10-14',bpN:0}]`);run('wlAfter()');{const h=E.wlToday.innerHTML;T(/9001[^<]*<\/b> 設了 30 天，還要等嗎？/.test(h)&&(h.match(/還要等嗎/g)||[]).length===1,'滿 30 天才問、還沒滿的不問');}
+run(`bpKeep('9001','X')`);run('wlAfter()');T(!/還要等嗎/.test(E.wlToday.innerHTML)&&J('S.watch[0].bpT')===TODAY&&J('S.watch[0].bpD')==='2026-10-12'&&J('S.watch.length')===2,'按留著：價位和換算的基準日不變，重新算 30 天');
+run('S.trades=[]');
 
 // 五、轉成規劃、上傳
 run(`S.watch=[{c:'9001',sid:'X',d:TODAY,bp:{lo:90,ma:'m60'},bpD:TODAY,wt:'等營收',draft:{why:'a',entry:[{t:'站上月線',chk:''}]}}];S.strategies[0].on=1;S.theses=[]`);

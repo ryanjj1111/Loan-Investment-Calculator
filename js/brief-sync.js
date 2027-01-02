@@ -50,7 +50,7 @@ function bsBuild(S,nm){nm=nm||(()=>'');const H=bsHold(S,nm),held=new Set(H.tw.ma
  {const fb=typeof futBrief=='function'?futBrief():null;if(fb){hold.fut=fb;hold._說明+='；fut 是期貨部位（口數、期貨組合曝險倍數、大盤再跌幾 % 會被追繳；line 是晨報要印的一行）'}}
  return{body,hold:JSON.stringify(hold,null,1)+'\n',strat:bsStrat(S),n:TH.length,noPl:TH.filter(T=>!bsPillars(T,[]).length).map(T=>cU(T.code)),noPe:TH.filter(T=>!(Array.isArray(T.peers)&&T.peers.length)).map(T=>cU(T.code))}}
 // 觀察買價（2027-01-02）：自己設的價位和等什麼事，不是成本；文字照樣把成本、金額、股數拿掉
-function bsBp(S,w){const b=typeof bpClean=='function'?bpClean(w.bp):null,wt=bsWait(w.wt,bsPx(S,{code:w.c}));return{...(b||{}),...(wt?{wt}:{}),...(b&&w.bpD?{d:w.bpD}:{})}}
+function bsBp(S,w){if(typeof bpDone=='function'&&bpDone(w))return{};const b=typeof bpClean=='function'?bpClean(w.bp):null,wt=bsWait(w.wt,bsPx(S,{code:w.c}));return{...(b||{}),...(wt?{wt}:{}),...(b&&w.bpD?{d:w.bpD}:{})}}
 // 一個論點的段落（持有中 full=1：含停損、目標；規劃中 full=0）
 function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.sid==ST_U?'U 不歸類':st?`${st.id} ${st.name||''}`:(T.sid||'未指定');
  L.push(`### ${c} ${nm(c)||''}（${T.id}｜${sn}）`,'');
