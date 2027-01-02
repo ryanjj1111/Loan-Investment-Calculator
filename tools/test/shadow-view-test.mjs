@@ -1,8 +1,8 @@
 // 影子帳本頁的模擬帳戶（js/shadow-view.js）：只顯示私人 repo 算好的結果。數字都是虛構的
 import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const box = { innerHTML: '' }, LS = {}, ctx = vm.createContext({ console, document: { getElementById: () => box }, TODAY: '2027-02-10', addMon: d => d });
-vm.runInContext(`window=globalThis;const $=()=>document.getElementById(),esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),tipI=t=>'ⓘ',asC=()=>'',asPct=v=>v,ckMD=d=>d.slice(5).replace('-','/');
+const box = { innerHTML: '' }, LS = {}, ctx = vm.createContext({ console, document: { getElementById: () => box }, TODAY: '2027-02-10', __TIP: 0, addMon: d => d });
+vm.runInContext(`window=globalThis;const $=()=>document.getElementById(),esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),tipI=t=>__TIP?t:'ⓘ',asC=()=>'',asPct=v=>v,ckMD=d=>d.slice(5).replace('-','/');
 const ls=(k,v)=>{if(v!==undefined)__LS[k]=v;return __LS[k]||null};`.replace('window=globalThis;', 'globalThis.window=globalThis;'), Object.assign(ctx, { __LS: LS }));
 vm.runInContext(rd('js/trend-ui.js') + '\n;\n' + rd('js/shadow-view.js'), ctx);
 let bad = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) bad++; }, run = c => vm.runInContext(c, ctx);
@@ -24,5 +24,9 @@ const base = { strat: [st('S01'), st('S02')], trades: [], lastD: '2027-01-07', u
   ok(!/還是用預設值/.test(h), '已經上傳上限：不出現用預設的提醒'); ok(/S09 沒有填「每筆風險」/.test(h), '沒填每筆風險的策略寫出原因'); }
 ok(/還沒開始/.test(show({ ...base, acct }, 'live')), '正式期間還沒有交易日：寫還沒開始');
 ok(/滿 2 個交易日才畫圖/.test(show({ ...base, acct: { ...acct, days: { ...acct.days, replay: ['2027-01-05'] }, s: { S01: { w: 3, def: 0, live: none, replay: a({ nav: [100], b0: [100], be: [100], ex: [3], rnd: undefined }) } } } }, 'replay', 'S01')) && /先買誰都一樣/.test(box.innerHTML), '只有一天不畫圖；全部買得到時不列隨機');
+// 含不含股利看摘要的 div；部位期間有股利才多寫一段
+{ const T = [{ id: 'Q1', c: '2330', n: '台積電', sid: 'S01', d: '2027-01-05', px: 100, now: 99, endD: '2027-01-07', ret: 1, exU: 2, dv: 1.5, replay: 1 }, { id: 'Q2', c: '2454', n: '聯發科', sid: 'S01', d: '2027-01-05', px: 100, now: 99, endD: '2027-01-07', ret: -1, exU: 0, sn: 2, replay: 1 }];
+  ctx.__TIP = 1; run(`SH.open=new Set(['S01'])`); const h1 = show({ ...base, trades: T, acct, div: 1 }), h0 = show({ ...base, trades: T, acct }); ctx.__TIP = 0; run(`SH.open=new Set()`);
+  ok(/含股利（除息日就算/.test(h1) && /都含股利（帳戶除息日進現金/.test(h1) && !/不含股利/.test(h1) && /不含股利/.test(h0) && !/除息日就算/.test(h0), '說明照摘要寫含不含股利'); ok((h1.match(/Q1・股利 \+1\.5%</g) || []).length === 1 && (h1.match(/比名單 /g) || []).length === 2 && /Q2・1 股變 2 股</.test(h1), '有股利的部位才寫股利多少；分割、減資寫一股變幾股'); }
 ok(!/<img/.test(show({ ...base, acct: { ...acct, s: { S01: { w: 3, def: 0, live: none, replay: a({ hold: [{ c: '<img src=x>', n: '<img>', w: 1 }] }) } } } }, 'replay', 'S01')), '文字會轉義');
 console.log(bad ? `\n${bad} 項失敗` : '\n全部通過'); process.exit(bad ? 1 : 0);
