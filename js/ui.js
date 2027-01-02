@@ -36,7 +36,7 @@ const INFO={
  early:'在指定期數（預設為綁約結束後第一期）一次還清，與持有到期相比的期末淨效益差。門檻＝價格報酬低於這個值時，提前還清比較划算。',
  cf:'每月收入−固定支出−信貸月付。顯示首期與整個貸款期間最低的一個月；每月都一樣時標註「每月相同」。',
  mn:'預測期間真實淨資產的最低點。低於撥款前的淨資產，代表跌破你設定的底線。',
- risk:'虧損上限＝貸款金額 × 你設定的 %。虧損＝「比不投資」為負的金額，已含已付利息、開辦費、交易成本與股利稅，不含尚未發生的利息。「≈再跌」＝剩餘額度 ÷ 目前在股市裡的信貸資金（不含還沒投入的現金，不另外加權）。',
+ risk:'虧損上限＝貸款金額 × 你設定的 %。虧損＝「比不投資」為負的金額，已含已付利息、開辦費與交易成本，不含尚未發生的利息；股利稅只有預測有估，實際繳的要記在「出入金紀錄」的外部費用才會算。「≈再跌」＝剩餘額度 ÷ 目前在股市裡的信貸資金（不含還沒投入的現金，不另外加權）。',
  slu:'已用掉的比例＝目前虧損 ÷ 虧損上限。A 為正（賺錢）時為 0%。',
  sly:'剩餘額度 ÷ 目前在股市裡的信貸資金。已結算時，信貸資金部位＝帳戶股票市值 ×（帳戶總值−沒借錢估計值）÷ 帳戶總值；未結算時用試算值。還沒投入的現金不受股市影響，不計入；你選的停損轉入標的也視為低風險、不計入（依交易紀錄的持股計算：有填現價用現價，否則用成本）。',
  slx:'規則 ② 的減碼金額：賣到「剩下的信貸股票部位就算再跌你設定的 %，虧損也不會超過上限」為止，先賣主動、不夠再賣被動，轉入你選的低風險標的。',
@@ -110,7 +110,7 @@ function build(){
    ${S.initMode=='none'?`<div class=h style="margin:4px 0">信貸資金放在全新帳戶、沒有撥款前的持股與現金時選這個；借錢的效果就等於帳戶淨值。</div>`:''}
    ${S.initMode=='detail'?`<div class="h">最準：結算時逐檔用現價計算「不借錢的話」的價值。</div><div class="h mob">每檔三行：帳戶｜代號｜名稱／股數｜撥款日收盤價／券商成本</div><div class="r-in h"><span class=w-ac>帳戶</span><span class=w-c>代號</span><span class=w-n>名稱</span><span class=w-q>股數</span><span class=w-p>撥款日收盤價</span><span class=w-c0>券商成本(元)</span></div>${(S.init||[]).map((r,i)=>`<div class=r-in><select class=w-ac data-p="init.${i}.ac" data-t="s"><option value=p ${r.ac!='a'?'selected':''}>被動部位</option><option value=a ${r.ac=='a'?'selected':''}>主動部位</option></select>${inp('init.'+i+'.n',r.n,'s','class=w-c placeholder="代號" autocomplete=off')}<span class=w-n id="inN${i}">${esc(nameOf(r.n))}</span>${inp('init.'+i+'.q',r.q,'o','class=w-q placeholder="股數"')}${inp('init.'+i+'.px',r.px,'o','class=w-p placeholder="收盤價"')}${inp('init.'+i+'.c0',r.c0,'o','class=w-c0 placeholder="券商成本(選填)"')}${del('init',i)}</div>`).join('')}<div class=h>券商成本：券商 App 上這批股票的付出成本（元，選填，含手續費）。只用在「📊 資產」顯示跟 App 一樣的損益，信貸計算仍用撥款日收盤價。</div><button onclick="addRow('init')">＋新增一檔</button><div class=h id=initSum style="margin-top:4px"></div>`:S.initMode=='total'?`<div class=h>結算時以「撥款前市值 × 對照基準 ETF 的漲跌」估算「不借錢的話」，原有持股和基準走勢不同時會有誤差。</div><div class=g>${fld(['sv0p','撥款前被動市值(萬)'])}${fld(['sv0a','撥款前主動市值(萬)'])}</div>`:''}
    <div class=g style="margin-top:6px">${S.initMode!='none'?fld(['sc0','撥款前帳戶現金(萬)']):''}<label>對照基準 ETF（代號）${inp('bm',S.bm,'s','placeholder="0050"')}<span class=h id=bmN>${esc(nameOf(S.bm))}</span></label>${hasInit(S)&&(S.init||[]).some(r=>cU(r.n)==bmC(S))?`<label>撥款日 ${esc(bmC(S))} 價格(元)<input value="${esc(S.p0050)}" disabled></label>`:fld(['p0050','撥款日 '+bmC(S)+' 價格(元)','o'])}${fld(['br','定期定額報酬率(%)：不借錢時，月付金拿去定期定額的年報酬'])}</div></details>`+
-  `<details ${dOpen("稅費與手續費",0)}><summary>稅費與手續費</summary><div class=g>${[['tax','所得稅級距(%)'],['stE','ETF證交稅(%)'],['stS','股票證交稅(%)']].map(fld).join('')}</div>
+  `<details ${dOpen("稅費與手續費",0)}><summary>稅費與手續費</summary><div class=g>${[['tax','所得稅級距(%，只用在預測)'],['stE','ETF證交稅(%)'],['stS','股票證交稅(%)']].map(fld).join('')}</div>
    <div class=sub>券商手續費（牌告 0.1425% × 折數；2 折填 2，不打折填 10）</div><label class=ck><input type=checkbox data-p="feeSame" data-t="b" ${S.feeSame?'checked':''} onchange="setTimeout(build,0)">被動、主動用同一家券商</label><div class=g>${S.feeSame?`<label>折數${inp('fees.p.d',S.fees.p.d)}</label><label>最低收費(元)${inp('fees.p.mn',S.fees.p.mn)}</label>`:`<label>被動部位 折數${inp('fees.p.d',S.fees.p.d)}</label><label>被動部位 最低收費(元)${inp('fees.p.mn',S.fees.p.mn)}</label><label>主動部位 折數${inp('fees.a.d',S.fees.a.d)}</label><label>主動部位 最低收費(元)${inp('fees.a.mn',S.fees.a.mn)}</label>`}</div>
    <div class=g><label>折讓方式<select data-p="feeMode" data-t="s" onchange="setTimeout(build,0)"><option value="now" ${S.feeMode!='month'?'selected':''}>成交時直接打折</option><option value="month" ${S.feeMode=='month'?'selected':''}>交易時收全額、每月退回</option></select></label>${S.feeMode=='month'?`<label>退款日（次月幾號，大概就好）${inp('feeDay',S.feeDay,'o')}</label>`:''}</div>
    ${S.feeMode=='month'?'<div class=h>每月退回：信貸與策略仍用折讓後的實際成本；「📊 資產」的成本用全額手續費（和券商 App 一樣）；結算時還沒退回的折讓會自動算成應收退款加回現金，不用另外記錄。</div>':''}
@@ -415,7 +415,7 @@ function calc(){
  if(isS()){const eA=end.af,eC=end.ao;$('verdict').innerHTML=`依你的假設，${S.Y} 年後（${t2ym(S,H)}）借錢投資比每月定期定額<b class="${eC<0?'dn':'up'}">${eC>=0?'多賺':'少賺'} ${W(Math.abs(eC))} 萬</b>（比完全不投資${eA>=0?'多賺':'少賺'} ${W(Math.abs(eA))} 萬）。每年含息報酬至少 <b>${bT.toFixed(1)}%</b> 才划算（你的假設 ${asm.toFixed(1)}%）${B>0?`；虧損上限 ${W(B)} 萬，目前${SL.rb<=0?'<b class=bad>已超過上限</b>':SL.Y==null?'信貸資金尚未投入股市':'約可承受股市再跌 '+SL.Y.toFixed(0)+'%'}`:''}。`;
   const pn=['稅費與交易成本'];if(S.sv0+S.sc0>0)pn.push('撥款前持股與現金 '+(S.sv0+S.sc0).toFixed(1)+' 萬');if(S.early&&S.E>0)pn.push('第 '+S.E+' 期提前清償');if(S.grow)pn.push('原有部位成長');if(hasSettle())pn.push((S.snaps||[]).length+' 筆結算紀錄（預測從最新結算往後推）');
   $('proNote').innerHTML='這份試算也套用了專業版的設定：'+pn.join('、')+'。<a href="javascript:void 0" onclick="setUi(\'pro\')">切換到專業版查看</a>'}
- if($('lossH'))$('lossH').innerText=B>0?'＝ '+W(B)+' 萬。虧損＝「比不投資」為負的金額，已含已付利息、開辦費、交易成本與股利稅；不含尚未發生的利息。':'';
+ if($('lossH'))$('lossH').innerText=B>0?'＝ '+W(B)+' 萬。虧損＝「比不投資」為負的金額，已含已付利息、開辦費與交易成本；不含尚未發生的利息，也不含股利稅（只有預測有估）。':'';
  // 風險分頁
  if($('scChips'))$('scChips').innerHTML=S.scen.map((s,i)=>`<button class="${i==S.scSel?'on':''}" onclick="selSc(${i})">${esc(s.n)}</button>`).join('');
  let scRec=null;
@@ -441,7 +441,7 @@ function calc(){
    cd('srate','升息後月付',(+ss_.ru)?R(b0?b0.pay:0)+' → '+R(sel.rec[st].pay)+' 元<br><small>每月多 '+R(sel.rec[st].pay-(b0?b0.pay:0))+' 元</small>':'未設定升息');
   // 虧損上限面板
   {const ln_=loanS(S,0),n=paidAt(S,sT);let pI=0,fI=0;for(let t=1;t<=ln_.N;t++){const it=ln_.pay[t]-(ln_.rem[t-1]-ln_.rem[t]);if(t<=n)pI+=it;else fI+=it}
-   $('slHint').innerHTML=B>0?`貸款 ${S.L} 萬 × ${S.loss}% ＝ <b>${W(B)} 萬</b>${tipI(`虧損已含已付利息（至 ${t2ym(S,sT)} 約 ${W(pI)} 萬）、開辦費、交易成本與股利稅；不含尚未發生的利息（到期前還要付約 ${W(fI)} 萬）。`,'虧損上限怎麼算')}`:'請設定虧損上限 %。';
+   $('slHint').innerHTML=B>0?`貸款 ${S.L} 萬 × ${S.loss}% ＝ <b>${W(B)} 萬</b>${tipI(`虧損已含已付利息（至 ${t2ym(S,sT)} 約 ${W(pI)} 萬）、開辦費與交易成本；不含尚未發生的利息（到期前還要付約 ${W(fI)} 萬），也不含股利稅（只有預測有估）。`,'虧損上限怎麼算')}`:'請設定虧損上限 %。';
    const K_=Math.max(1,S.K|0),tc=L?L.r.ts:Math.max(sT,K_-1),f0=fcInit(S),Ac=L?L.r.af:rec[tc].af;let ca,cp_,rc_;
    if(L){const sp=slSplit(L.r);ca=sp.act;cp_=sp.pas;rc_=L.r.rem}else{ca=rec[tc].va;cp_=rec[tc].stk-rec[tc].va;rc_=rec[tc].rem}
    const cost=ca*(feeR(S,'a')+S.stS/100)+cp_*(feeR(S,'p')+S.stE/100),pen=(paidAt(S,tc)+1)<=S.lock?rc_*S.pen/100:0,bB=Ac-cost-pen;

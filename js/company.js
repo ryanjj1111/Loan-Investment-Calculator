@@ -126,7 +126,8 @@ function coQty(c,stop){const px=typeof evPx=='function'?evPx(c):null;stop=num(st
 function coQtyHtml(c,stop){const o=coQty(c,stop);if(o.err!==undefined)return o.err?`<div class=wn>${esc(o.err)}</div>`:'<div class=h>填停損價後，算最多可以買幾股。</div>';const z=o.z;
  return`<div>停損離現價 −${o.gap.toFixed(1)}%</div>${z.block?`<div class=bad>⛔ ${esc(z.block)}，現在不能買</div>`:`${z.warn?`<div class=wn>⚠️ ${esc(z.warn)}</div>`:''}${z.rwarn?`<div class=wn>⚠️ ${esc(z.rwarn)}</div>`:''}<div>最多 <b>${R(o.q)} 股</b>（約 ${W2(o.q*o.px)} 萬；受限於${esc(z.by)}）</div><div class=h>每筆最多虧主動部位的 ${ST_U_RISK}%。買滿後這檔占主動 ${o.w0.toFixed(1)}% → ${o.w1.toFixed(1)}%（上限 ${o.cap}%）${o.g?`；「${esc(o.g)}」${o.g0.toFixed(1)}% → ${o.g1.toFixed(1)}%（上限 ${o.gc}%）`:''}</div>`}`}
 // 草稿的 AI 標籤（T.aiTag，之後看準不準）和進場訊號帶進規劃（T.entry=[{t,chk}]）：和「可檢查的理由」（支柱）分開放，支柱之後每季要檢查，進場訊號只在買之前用
-const coEntryTo=(T,d)=>{if(d&&d.tag)T.aiTag={tag:d.tag,d:d.tagD||'',px:d.tagPx??null};const E=(d&&d.entry||[]).slice(0,3).map(x=>({t:String(x.t||''),chk:String(x.chk||'')}));if(E.length)T.entry=E};
+// w＝觀察名單那一筆：有設觀察買價就一起放進進場訊號（2027-01-02）
+const coEntryTo=(T,d,w)=>{if(d&&d.tag)T.aiTag={tag:d.tag,d:d.tagD||'',px:d.tagPx??null};const E=(d&&d.entry||[]).slice(0,3).map(x=>({t:String(x.t||''),chk:String(x.chk||'')})).concat(w&&typeof bpEntry=='function'?bpEntry(w):[]);if(E.length)T.entry=E};
 let CO_P=null;
 window.coPlan=(c,wsid)=>{c=cU(c);const T0=asThesisOf(S,c);if(T0){toast(`這檔已有 ${T0.id}，同一檔同時間只能有一個論點`,0);return}
  if(holdings(S).some(h=>h.ac=='a'&&h.q>0&&cU(h.n)==c)){toast('這檔已經持有：到個股頁選策略或按「不歸類」',0);return}
@@ -144,7 +145,7 @@ window.coPlan=(c,wsid)=>{c=cU(c);const T0=asThesisOf(S,c);if(T0){toast(`這檔�
   <div class=asbtn><button class=pri onclick="coPlanGo()">建立規劃</button><button onclick="evOpen({codes:['${c}'],view:'co',mode:'stock'})">← 回評估</button></div>`)};
 window.coPlanGo=()=>{const p=CO_P;if(!p)return;const px=evPx(p.c),s=num(p.stop);if(!(s>0)){toast('請先填停損價',0);return}if(px!=null&&s>=px){toast(`停損要低於現價 ${f2(px)}`,0);return}if(!p.rev||p.rev<=TODAY){toast('重新評估日要在今天之後',0);return}
  if(asThesisOf(S,p.c)||wlPlanN()>=WL_PMAX())return;const w=p.w,d=(w&&w.draft)||{},T=stNewThesis(S,{code:p.c,sid:ST_U,status:'plan',stop:s,why:p.why.trim(),wrongIf:p.wrongIf.trim()});T.reviewD=p.rev;
- if(d.risk)T.riskNote=String(d.risk);if((d.pillars||[]).length)T.pillars=d.pillars.slice(0,3).map(x=>({t:String(x.t||''),chk:String(x.chk||'')}));if((d.peers||[]).length)T.peers=d.peers.slice(0,5);coEntryTo(T,d);
+ if(d.risk)T.riskNote=String(d.risk);if((d.pillars||[]).length)T.pillars=d.pillars.slice(0,3).map(x=>({t:String(x.t||''),chk:String(x.chk||'')}));if((d.peers||[]).length)T.peers=d.peers.slice(0,5);coEntryTo(T,d,w);
  T.src0=w?(w.src=='weekly'?'weekly':w.src=='self'?'stock':w.sid==WL_X?'tool':'watch'):EV.src0||'stock';if(w&&w.wk)T.wk=w.wk;if(w&&w.px0!=null)T.wpx0=w.px0;
  S.theses.push(T);if(typeof tlNewM=='function')tlNewM(T,'評估：不套策略，建成規劃');if(w&&p.rm)S.watch=wlAll().filter(x=>x!==w);CO_P=null;save();stBuild();upd();if(typeof asCalc=='function')asCalc();
  toast(`已建立規劃中論點 ${T.id}（${p.c} ${nameOf(p.c)}，不歸類）`,0);evOpen({codes:[p.c],view:'co',mode:'stock'})};
@@ -218,5 +219,5 @@ function aaCoText(snap){const C=aaCodes(),ex=(AA.free||'').trim(),t=CK&&CK.mkt&&
 2. 接著照題號 1–${coQs().length} 回答，精簡條列；只有第 5 題用表格。寫完第 7 題後回頭看第一行，不買的理由更強就改標籤。
 ${many?`3. 全部寫完後，加一張對照表：每檔一列，欄位是標籤、成長、獲利品質、估值、近期跌因、主要風險，每格一句話加一個數字。只寫差在哪裡，不說該選哪一檔。
 4`:'3'}. 最後一句：${many?'每檔':''}現在最該盯的 1 個指標或價位。`);
- const eg={format:'投資帳本 v1',ai:'<你的名稱>',q:'co',snap,watch:[{code:c0,tag:'<標籤>',why:'<一句話：為什麼值得追蹤>',wrongIf:'<買進理由裡最重要的一條，變成多少就代表錯了>',risk:'<最大的風險>',entry:[{t:'<進場訊號>',chk:'<看哪個數字、到多少算成立>'}],pillars:[{t:'<第 8 題的買進理由，不是價格>',chk:'<看哪個數字、何時、變成多少代表錯了>'}],peers:['<同業代號>'],source:'<主要來源>'}],outlook:[{code:c0,eps:[{year:'<年度>',eps:'<數字>',src:'<機構（引用的媒體）>',date:D0}]}],events:[{date:D0,code:c0,type:'<法說／財報／除息／營收／事件>',note:'<一句重點>'}]};
- P.push(`【匯回 App】最後放一個 \`\`\`json 區塊，照這個格式；< > 換成真實內容，數字不加引號，查不到的整個拿掉，不要加別的欄位。watch 每檔都要放（一檔一筆），tag 照抄第一行的標籤，買進理由放 pillars、進場訊號放 entry，不要混在一起；EPS 沒有機構名稱和日期的不要放：\n${JSON.stringify(eg)}`);return P.join('\n\n')}
+ const eg={format:'投資帳本 v1',ai:'<你的名稱>',q:'co',snap,watch:[{code:c0,tag:'<標籤>',why:'<一句話：為什麼值得追蹤>',wrongIf:'<買進理由裡最重要的一條，變成多少就代表錯了>',risk:'<最大的風險>',entry:[{t:'<進場訊號>',chk:'<看哪個數字、到多少算成立>'}],pillars:[{t:'<第 8 題的買進理由，不是價格>',chk:'<看哪個數字、何時、變成多少代表錯了>'}],peers:['<同業代號>'],buyDip:'<標籤是「等價位」才填：拉回到多少再回來看>',buyAbove:'<進場訊號是站上某個價位才填>',buyMa:'<進場訊號是站上均線才填：月線／季線／半年線>',waitFor:'<在等哪件事，例如下個月營收年增轉正，40 字內；沒有就拿掉>',source:'<主要來源>'}],outlook:[{code:c0,eps:[{year:'<年度>',eps:'<數字>',src:'<機構（引用的媒體）>',date:D0}]}],events:[{date:D0,code:c0,type:'<法說／財報／除息／營收／事件>',note:'<一句重點>'}]};
+ P.push(`【匯回 App】最後放一個 \`\`\`json 區塊，照這個格式；< > 換成真實內容，數字不加引號，查不到的整個拿掉，不要加別的欄位。watch 每檔都要放（一檔一筆），tag 照抄第一行的標籤，買進理由放 pillars、進場訊號放 entry，不要混在一起；buyDip、buyAbove、buyMa 是 App 每天拿收盤價比對的提醒價，要和前面寫的價位一致，沒寫到就整個拿掉；EPS 沒有機構名稱和日期的不要放：\n${JSON.stringify(eg)}`);return P.join('\n\n')}
