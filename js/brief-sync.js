@@ -11,9 +11,14 @@ const BS_KEY='lcbs',BS_TH='brief/theses.md',BS_HD='brief/holdings.json',BS_SG='b
 // 含成本、金額、股數的句子整句拿掉。規則裡的「跌破均價 −15%」是百分比，保留。
 const BS_MONEY=[/(成本|均價|買進價|進場價|買在|均價約)\s*(約|為|是|：|:)?\s*\d[\d,.]*(?!\s*[%％\d])/,/\d[\d,.]*\s*(萬元|萬|股(?![價利息票東權])|張)/,/(股數|部位金額|投入金額|市值\s*\d)/];
 // 以「，。；」切成小段，含成本、金額、股數，或出現這檔的買進價／均價的那一小段拿掉
+const bsPv=(x,pv)=>pv.length&&(x.match(/\d[\d,]*(?:\.\d+)?(?!\s*[\d%％倍個])/g)||[]).some(t=>{const v=+t.replace(/,/g,'');return pv.some(p=>Math.abs(v-p)<Math.max(0.051,p*1e-4))});
 function bsClean(s,px){s=String(s||'').trim().replace(/\s*\n+\s*/g,'；');if(!s)return'';const P=s.split(/(?<=[，,。；;！!？?])/),pv=(px||[]).filter(p=>p>=1);
- const hit=x=>BS_MONEY.some(r=>r.test(x))||pv.length&&(x.match(/\d[\d,]*(?:\.\d+)?(?!\s*[\d%％倍個])/g)||[]).some(t=>{const v=+t.replace(/,/g,'');return pv.some(p=>Math.abs(v-p)<Math.max(0.051,p*1e-4))});
+ const hit=x=>BS_MONEY.some(r=>r.test(x))||bsPv(x,pv);
  return P.filter(x=>!hit(x)).join('').replace(/[，,；;、\s]+$/,'').replace(/([^。！？!?）)])$/,'$1。').trim()}
+// 觀察名單「在等什麼事」：一句話，拿掉半句會看不懂，所以有自己的股數、金額、買進價時整句換成提示；法人買賣超、營收這類市場數字的「張、萬」不算
+const BS_MKT=/外資|投信|自營|法人|大戶|主力|營收|買超|賣超|成交/,BS_WT='（有股數或金額，看 App）';
+function bsWait(s,px){s=String(s||'').trim().replace(/\s*\n+\s*/g,'；');if(!s)return'';const pv=(px||[]).filter(p=>p>=1);
+ return s.split(/(?<=[，。；;！!？?]|,(?!\d))/).some(x=>BS_MONEY[0].test(x)||BS_MONEY[2].test(x)||BS_MONEY[1].test(x)&&!BS_MKT.test(x)||bsPv(x,pv))?BS_WT:s.replace(/。$/,'')}
 // 這檔的買進價、期初持股價、起算價、平均成本（只用來把文字裡的這些數字拿掉，不會上傳）
 function bsPx(S,T){const c=cU(T.code),L=[num(T.px0),num(T.basePx)];for(const x of S.trades||[])if(cU(x.n)==c&&(x.k=='buy'||x.k=='sell'))L.push(num(x.px));
  for(const r of(Array.isArray(S.init)?S.init:[]))if(cU(r.n)==c)L.push(num(r.px));for(const h of holdings(S))if(cU(h.n)==c&&h.q>0){const a=h.cost/h.q;L.push(Math.round(a*100)/100,Math.round(a*10)/10,Math.round(a))}
@@ -39,11 +44,13 @@ function bsBuild(S,nm){nm=nm||(()=>'');const H=bsHold(S,nm),held=new Set(H.tw.ma
  const miss=H.tw.filter(x=>!TH.some(T=>cU(T.code)==x.code));if(miss.length)L.push('## 有持股但沒有論點','',...miss.map(x=>`- ${x.code} ${x.name}`),'');
  const PL=(S.theses||[]).filter(T=>T.status=='plan').sort((a,b)=>a.id<b.id?-1:1);
  if(PL.length){L.push('## 規劃中（還沒買：不寫進持股判斷，只給每週候選與同業比價用）','');for(const T of PL)bsThLines(S,T,nm,L,0)}
- const W=(Array.isArray(S.watch)?S.watch:[]).map(w=>({code:cU(w.c),name:nm(cU(w.c))||'',sid:w.sid})).filter(w=>w.code);
- const body=L.join('\n'),hold={_說明:'晨報用的持股清單，由投資帳本 App 自動上傳：只放代號與名稱，不放股數、成本、金額。不要手動改，改了下次會被 App 蓋掉。tw、us 是持股（ETF 不列，不看重大訊息）；plan 是規劃中論點、watch 是觀察名單（sid X＝工具自選），每週候選不重複列這些',tw:H.tw,us:H.us,plan:PL.map(T=>({code:cU(T.code),name:nm(cU(T.code))||'',sid:T.sid,id:T.id})),watch:W};
+ const W=(Array.isArray(S.watch)?S.watch:[]).map(w=>({code:cU(w.c),name:nm(cU(w.c))||'',sid:w.sid,...bsBp(S,w)})).filter(w=>w.code);
+ const body=L.join('\n'),hold={_說明:'晨報用的持股清單，由投資帳本 App 自動上傳：只放代號與名稱，不放股數、成本、金額。不要手動改，改了下次會被 App 蓋掉。tw、us 是持股（ETF 不列，不看重大訊息）；plan 是規劃中論點、watch 是觀察名單（sid X＝工具自選），每週候選不重複列這些；watch 的 lo 拉回到、hi 站上、ma 站上均線是觀察買價，wt 是在等什麼事，d 是設定日（晨報每天算還差多少）',tw:H.tw,us:H.us,plan:PL.map(T=>({code:cU(T.code),name:nm(cU(T.code))||'',sid:T.sid,id:T.id})),watch:W};
  // 期貨（F4）：只有口數、期貨組合倍數、離追繳 %（不放金額）；晨報印 fut.line 那一行。沒有期貨部位時不加這個欄位
  {const fb=typeof futBrief=='function'?futBrief():null;if(fb){hold.fut=fb;hold._說明+='；fut 是期貨部位（口數、期貨組合曝險倍數、大盤再跌幾 % 會被追繳；line 是晨報要印的一行）'}}
  return{body,hold:JSON.stringify(hold,null,1)+'\n',strat:bsStrat(S),n:TH.length,noPl:TH.filter(T=>!bsPillars(T,[]).length).map(T=>cU(T.code)),noPe:TH.filter(T=>!(Array.isArray(T.peers)&&T.peers.length)).map(T=>cU(T.code))}}
+// 觀察買價（2027-01-02）：自己設的價位和等什麼事，不是成本；文字照樣把成本、金額、股數拿掉
+function bsBp(S,w){const b=typeof bpClean=='function'?bpClean(w.bp):null,wt=bsWait(w.wt,bsPx(S,{code:w.c}));return{...(b||{}),...(wt?{wt}:{}),...(b&&w.bpD?{d:w.bpD}:{})}}
 // 一個論點的段落（持有中 full=1：含停損、目標；規劃中 full=0）
 function bsThLines(S,T,nm,L,full){const c=cU(T.code),st=stStrat(S,T.sid),sn=T.sid==ST_U?'U 不歸類':st?`${st.id} ${st.name||''}`:(T.sid||'未指定');
  L.push(`### ${c} ${nm(c)||''}（${T.id}｜${sn}）`,'');
@@ -124,7 +131,7 @@ function bsPaint(){const e=$('bsSt');if(e)e.innerHTML=bsStat();const b=$('bsBtn'
 window.bsOpen=()=>{const c=bsCfg();asOvOpen(`<div class=ovh><button onclick="asClose()">✕</button><b>🔗 連接私人 repo</b></div>
  <div class=h>填你自己的私人 repo 和 GitHub 金鑰。雲端備份和幾個進階功能（例如週報候選、影子帳本）會讀寫這個 repo；沒連的話這些功能不會出現。</div>
  <label class=ck style="margin-top:8px"><input type=checkbox id=bsOn ${c.on?'checked':''}>自動上傳論點、持股清單和策略規則</label>
- <div class=h>打開後，論點、支柱、持股清單、策略規則改了就自動上傳到這個 repo，給你自己的自動化流程用。只上傳文字、停損／目標價和代號；<b>不上傳股數、成本、金額</b>。</div>
+ <div class=h>打開後，論點、支柱、持股清單、策略規則改了就自動上傳到這個 repo，給你自己的自動化流程用。只上傳文字、停損／目標價、觀察買價和代號；<b>不上傳股數、成本、金額</b>。</div>
  <label>私人 repo（帳號/名稱）<input id=bsRepo value="${esc(c.repo||'')}" placeholder="例如 yourname/my-private-repo" autocomplete=off></label>
  <label>GitHub 金鑰（fine-grained token）<input id=bsTok type=password value="${c.tok?'••••••••':''}" placeholder="github_pat_…" autocomplete=off></label>
  ${bsExpIn('bsExp')}
