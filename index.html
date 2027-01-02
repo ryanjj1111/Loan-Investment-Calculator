@@ -241,6 +241,17 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box
 .stal.tmbox,.stal.asfx{background:var(--card);border:1px solid var(--line);border-radius:var(--r3);padding:10px 12px}
 .tmbox>.fh>b>.i:first-of-type,.tmbox>.fh>b>span>.i:first-of-type{color:var(--pri)}
 .asfx>details>summary .i:first-of-type,.asfx>summary .i:first-of-type{color:var(--warn)}
+/* 策略編輯器（strategy-edit.js） */
+.se{font-size:14px;line-height:1.5}.seh{justify-content:space-between}.seh b{font-size:16px}.ser{min-width:44px;text-align:right}.seh button.lk{font-size:14px;text-decoration:none;min-height:36px}
+.sename{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:2px 2px 8px;font-size:16px}.se .h{font-size:12px}.se .wn{color:var(--warn)}.se .stal.wn{color:var(--warnt)}.se label{font-size:13px;margin-top:8px}.se textarea,.se input[type=text],.se label input:not([type]),.se select{width:100%;padding:8px;border:1px solid var(--line2);border-radius:var(--r2);font-size:16px;font-family:inherit;background:var(--card);color:var(--tx)}
+.se .sec{background:var(--card);border:1px solid var(--line);border-radius:var(--r3);padding:8px 12px;margin-bottom:10px}.sehd{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px}.sehd .h{text-align:right}.sehd .h button:not(.lk){min-width:34px;min-height:32px;font-size:16px;padding:0}.sehd .h b{font-size:15px}
+.sei{border-top:1px solid var(--line)}.sei.off .set{color:var(--mut);text-decoration:line-through}.sei.pk{background:var(--pris);margin:0 -12px;padding:0 12px}.sel{display:flex;align-items:center;gap:10px;min-height:44px}.set,.ses,.sebuy,.sec1{overflow-wrap:anywhere}.sebuy{white-space:pre-line}.set{flex:1;min-width:0;padding:8px 0;cursor:pointer}.sen{flex:none;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums}
+.sek{flex:none;width:26px;height:26px;padding:0;border-radius:6px;border:1.5px solid var(--mut);background:var(--card);color:var(--onpri);display:flex;align-items:center;justify-content:center}.sek.on{background:var(--pri);border-color:var(--pri)}
+.sex{padding:0 0 12px}.ses{line-height:2.9}.sed{display:inline-flex;vertical-align:middle;margin:0 5px}.sed button{width:38px;height:38px;padding:0;font-size:18px;border-radius:var(--r2) 0 0 var(--r2);background:var(--card)}.sed button:last-child{border-radius:0 var(--r2) var(--r2) 0}.se .sed input{width:56px;height:38px;padding:0 2px;text-align:center;border-radius:0;border-left:0;border-right:0;color:var(--pri);font-weight:600}
+.seb{display:flex;flex-direction:column;margin:4px 0}.seb button{display:flex;align-items:center;gap:8px;border:0;background:none;padding:5px 0;font-size:13px;text-align:left}.seb span{flex:none;width:44px;text-align:right}.seb i{height:14px;border-radius:0 4px 4px 0;background:var(--prib)}.seb em{font-style:normal;font-variant-numeric:tabular-nums}.seb .on{font-weight:600}.seb .on i{background:var(--pri)}
+.sea{display:block;width:100%;min-height:44px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--pri);font-weight:600;font-size:14px;text-align:left;padding:0}.sebuy{padding:8px 0;cursor:pointer}.sect button{flex:1;min-height:40px;font-size:14px}.se .chips button{min-height:36px;font-size:13px}.se .asbtn button{min-height:42px;font-size:14px}.sef .asbtn button{flex:1}.se button:disabled{background:var(--dis);color:var(--mut);border-color:var(--line)}
+.sef{position:sticky;bottom:-16px;margin:10px -12px -16px;padding:10px 12px 14px;background:var(--card);border-top:1px solid var(--line2);z-index:2}.sefn{display:flex;justify-content:space-between;align-items:baseline}.sefn b{font-size:26px;line-height:1.2;color:var(--pri)}.sefn strong{font-size:17px}
+.sebar{height:8px;border-radius:0 4px 4px 0;background:var(--pri);margin:2px 0 4px}.sei summary{cursor:pointer;padding:6px 0;list-style:none}.sei summary::-webkit-details-marker{display:none}.sec1{padding:5px 0}.sepre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.65;background:var(--soft);border-radius:var(--r2);padding:8px 10px;margin:4px 0 0}
 .tmr{border-top:1px solid var(--line);padding:8px 0}
 .asfab{box-shadow:none}
 /* 動效：視窗淡入上移、提示條滑入；系統要求減少動態時全部關掉 */
@@ -485,7 +496,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <li><b>🤖 財報季檢查</b>（2026-11-15）：財報或月營收公布後，「🧭 策略」的提醒最上面有「🤖 財報季檢查」。它把所有待檢查的論點（買進理由、什麼情況代表錯了、出場條件今天的判斷）一次整理給 AI；把回覆貼回來後，每一檔旁邊會顯示「🤖 仍成立／有疑慮／查不到」和來源。<b>AI 不會替你按</b>：你看過再按「仍成立」或「有疑慮」。出場規則沒有觸發、AI 也沒有疑慮的會收成一行，可以整批標「仍成立」；有 🔴 或 AI 有疑慮的排在最上面。已經過期的財報日期提醒另外收成一行。</li>
 <li><b>🔍 評估一檔股票</b>（2026-12-25 改版）：輸入代號後有兩種看法。<ul><li><b>先看公司</b>：不套任何策略，只列 App 有的數字：估值、成長、賺錢能力、現金、籌碼、價格位置，和同族群的中位數、自己的過去比；也列出同族群成交值最大的 6 檔。「漲跌拆開看」把這檔、同族群、基準 ETF 在同一段期間的漲跌放在一起，並列出和同族群差最多的幾天，先分清楚是大盤、族群還是公司自己的問題；「可以盯的價位」是均線和近期高低點。App 不判斷可不可以買。按「🤖 問 AI」會把這些數字和 9 個問題整理好（增資與質押、獲利、近期為什麼漲跌、籌碼、同業與情境估值、和持股重疊、不買的理由、什麼時候買和放棄、日期），貼給<b>能上網搜尋</b>的 AI。在 AI 討論頁先選「打算放多久」「最多接受跌多少」，改一次就會記住，AI 會照這個條件回答。回覆貼回來會存進觀察名單的草稿：AI 給的標籤（先跳過、資料不足、等價位、等訊號、條件到了）會記下當天的日期和價格，建成規劃也會留著，之後看得出準不準；進場訊號和買進理由分開放，建成規劃時會帶過去。標籤和訊號都是 AI 的看法，App 不會用它判斷。選 2 到 3 檔時，最上面的「🤖 問 AI：這幾檔一起」會一次問完，並請 AI 附一張對照表。在 AI 討論頁按「換一檔」會清掉原本的重選，「＋再加一檔」則留著原本的。</li><li><b>用策略檢核</b>：App 照你的策略規則判斷 ✅／⏳／⛔ 並試算第 1 批股數。這裡的「問 AI」只補缺的資料、核對資料。</li><li>不想歸到策略也可以<b>「📋 建成規劃（不歸類）」</b>：自己填停損和重新評估日，股數上限照每筆風險 1.5%、個股、族群和壓力虧損上限算，績效不算進任何策略。</li></ul></li>
 <li><b>👀 觀察名單</b>（2026-11-15）：在「🔍 評估」評估一檔股票，或用「從策略找股票」找到想追蹤的，按「👀 加入觀察」。名單在「🔍 評估」最上面，有選策略的每天用同一套規則重新判斷，從「先看公司」加入的標「不套策略」、只追蹤價格與理由；依「可以買 → 還差幾項 → 不套策略 → 不買」排序，並顯示加入後的漲跌。條件都符合時「今日」會提醒。它只是追蹤清單：不是論點、不算策略績效、最多 30 檔。「從策略找股票」超過 40 檔時可以「顯示全部」。</li>
-<li><b>🎯 觀察買價</b>（2027-01-02）：觀察名單每檔可以設「拉回到多少」「站上多少」或「站上月線、季線、半年線」，再寫一句在等什麼事（例如下個月營收年增轉正）。「今日」頁會列出每檔還要漲或跌幾 %，最接近的排前面，到價的標 🎯；等的事寫到「營收」時，會附上最新一個月的年增率。只看最新收盤，到價只是提醒你回來評估，不是買進訊號。也可以請 AI 整理後匯入，<code>watch</code> 裡的欄位是 <code>buyDip</code>（拉回到）、<code>buyAbove</code>（站上）、<code>buyMa</code>（均線）、<code>waitFor</code>（等什麼事）；只會換掉有給的欄位。<span class=prv>有連私人 repo 時會跟著持股清單上傳，晨報每天早上列同一張表。</span></li>
+<li><b>🎯 觀察買價</b>（2027-01-02）：觀察名單每檔可以設「拉回到多少」「站上多少」或「站上月線、季線、半年線」，再寫一句在等什麼事（例如下個月營收年增轉正）。「今日」頁會列出每檔還要漲或跌幾 %，最接近的排前面，到價的標 🎯；等的事寫到「營收」時，會附上最新一個月的年增率。只看最新收盤，到價只是提醒你回來評估，不是買進訊號。設定之後記了這檔的買進，就自動收起來（資料留著，可以重新設）；設了滿 30 天還沒動作，會問你留著還是移除，不會自動刪。也可以請 AI 整理後匯入，<code>watch</code> 裡的欄位是 <code>buyDip</code>（拉回到）、<code>buyAbove</code>（站上）、<code>buyMa</code>（均線）、<code>waitFor</code>（等什麼事）；只會換掉有給的欄位。<span class=prv>有連私人 repo 時會跟著持股清單上傳，晨報每天早上列同一張表。</span></li>
 <li class=prv><b>🧪 影子帳本</b>（2026-12-20，策略頁的分頁；有連私人 repo 才出現）：私人 repo 每天晚上照策略規則假裝買賣全名單（不是你的交易），這裡顯示每個策略的燈號、平倉筆數、勝率、平均報酬、比名單平均、相對 0050，點策略看每一筆的進出場和理由。「正式」從哪天開始寫在最上面，「回放」是用現行策略重跑以前的資料、只當參考。<b>模擬帳戶</b>（2027-01-01）：每個策略一個虛構帳戶，錢有限時照著做會怎樣；點一下看淨值圖、持股、買不到的訊號有幾個。主要看它有沒有贏「同曝險 0050」（每天投入的比例一樣、全部換成 0050）。下面的「逐筆」不限資金，看策略有沒有用。報酬都含股利（2027-01-02 起）。燈號：⚪ 平倉不到 30 筆、🟢 正常、🟡 有單筆虧損超過門檻、🔴 比回測差而且不像運氣。要不要改策略照私人 repo 的改版流程。</li>
 <li class=prv><b>📰 週報候選</b>（2026-12-02）：「🔍 評估」第三個按鈕。讀你私人 repo 裡財報情報週報的候選清單（repo 和金鑰沿用「🔗 連接私人 repo」），全部候選都列出來，週報挑的排在前面並附一句理由。每檔用你全部的策略跑一遍：符合就標「✅ 符合 S0x」，只差資料標「⏳」，不符合就標「最接近 S0x，差 N 項」和差的項目。策略還在驗證，所以不符合的也不排除：想追蹤就「👀 加入觀察」（來源記成週報），之後在觀察名單「📋 轉成規劃中」，判斷不是 ✅ 的會標「規則外觀察」，績效另外算，季復盤可以和策略來源的部位比較。</li>
 <li><b>🗓️ 月結</b>（2026-11-15）：每月 11 日起「今日」會出現月結卡（頁面最下方也有「🗓️ 月結」）。一條流程逐步打勾：台股股數對帳 → 交割帳戶現金 → 配息與配股（現金股利 App 自動記，這裡和券商入帳通知對一下；配股、金額還沒公布的才要自己記）→ 營收財報與前瞻資料 → 美股核對 → 結算 → 月底復盤 → 匯出備份。App 看得出來的步驟會自己打勾；中途離開可以回來接著做。進度只記在這台裝置。<b>季末（3、6、9、12 月）</b>的「月底復盤」那一步多了「📋 不照做對照」和「🤖 策略檢討」，季復盤從這裡開始；策略規則只在這時候改。</li>
@@ -531,6 +542,7 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 <details class="gds" id="g4"><summary>🧭 策略</summary>
 <ul><li><b>剛開始用</b>：新的設定檔會先放 3 個範例策略（核心長抱、營收成長、低基期價值），條件都是 App 能自動判斷的寫法，可以直接拿來「🔍 評估」或「🤖 AI 討論」試用。範例只是示範怎麼寫，不是投資建議；在「📚 策略庫」改成自己的方法或刪掉。策略庫是空的時候，可以按「載入 3 個範例策略」，或「🤖 請 AI 幫我寫第一個策略」：複製一段請求貼給 AI，AI 會先問你幾個問題再寫，回覆貼到「📥 貼上回覆」匯入。</li><li><b>📈 績效</b>：最上方是「主動部位有沒有贏 0050」。依策略列出論點數、勝率、平均賺賠比（只算已出場）、投入、損益、報酬率、超額報酬、最大回撤、照規則出場的比例；「未分類（主動）」「期初持股」「被動（依配置）」分開列。<b>勝率要累積 20 筆以上已出場的論點才有參考價值。</b></li>
 <li><b>📚 策略庫</b>：每個策略分成「選什麼／何時買（含買多少）／何時賣」。規則寫成一行一個條件（1. 2. 3.），第一行可寫【選什麼：全部符合】或【何時買：至少 2 項】設定門檻；寫「分 N 批」會自動建立分批計畫；出場規則裡「理由失效」那一條會成為論點預設的「錯了的條件」。另有預計持有期間、單一個股與族群上限、預設停損 %、每筆風險 %、<b>加碼間隔</b>（距上一批至少幾個交易日）、<b>加碼價差</b>（要比上一批低或高幾 %）、<b>暫停加碼</b>（跌破第 1 批買價 −N% 提醒暫停）。小地方改「儲存為小修正」，邏輯或規則改變「建立新版本」並寫原因，舊版本保留。</li>
+<li><b>✏️ 用選的改條件</b>（2027-01-02）：策略庫每個策略最上面的按鈕，「＋新增策略」旁邊也有「用選的建立」。條件從選單挑、數字按 − ＋ 或直接打，下面會顯示今天全市場幾檔全部符合、幾檔差一項；「看名單」列出是哪幾檔、哪一條擋掉最多。左邊的勾可以先關掉一條看差多少，存檔時關掉的會拿掉。<ul><li>存下來的文字和自己打字的一樣，沒動到的地方一個字都不變；選單裡沒有的可以「自己寫一條」，App 看不懂的會標「自己判斷」，不算進檔數。</li><li>存成新版本一定要寫為什麼改；30 天內改第 3 次會提醒。改「停損：跌破均價 −N%」時，預設停損原本一樣的話會一起改。</li><li>只顯示檔數，不顯示哪個數字報酬最高：照過去報酬挑數字，很容易只是剛好適合過去。</li><li>檔數用檢核資料的收盤算，只看條件，不含你的持股上限；近一年有跳動標記的股票不算。</li></ul></li>
 <li><b>📌 論點</b>：所有論點的完整表單。狀態依股數自動（沒買過＝規劃中、有股數＝持有中並顯示第幾批、歸零＝已出場）；條件區和個股頁的「📋 今日條件檢核」一樣：自動判斷得出來的只顯示結果，要自己判斷的條件才有「確認符合」按鈕；買進時記下的條件收在「買進時記錄」；分批計畫、預計期間、目標估值收在「更多」。</li>
 <li><b>策略的寫法</b>：每個策略照同樣的段落寫：【選什麼】→【何時買】（可以再分【進場訊號：至少 N 項】）→【不買】（任何一條成立就不買，不算買進理由）→【買多少】→ 何時賣。條件前面可以標〔基〕〔技〕〔籌〕〔盤〕，會顯示成小標籤。一個條件裡可以寫「3 項中至少 2 項：A；B；C」（用「；」分開）。策略還可以設定：<b>期別</b>（短 1～8 週／中 2～12 個月／長 1 年以上，記交易時先選期別再選策略）、<b>技術停損</b>（跌破 20 日最低、月線、季線 −5%、近一年最低、突破點 −5%，和固定 % 一起算、取比較近的）、<b>賺賠比檢查</b>（目標＝近一年最高收盤，低於 2 會提醒）、<b>策略合計上限</b>。</li>
 <li><b>🔭 前瞻資料與股票屬性</b>（個股頁）：股票屬性（結構性成長、景氣循環、產業龍頭、所屬主題）每檔確認一次；法人 EPS 預估（年度、EPS、來源、日期）、最近一次法說指引（下一季營收、毛利率方向）。策略裡寫「法人預估明年 EPS 年增 ≥ 15%」「近 3 個月法人 EPS 預估持平或上修」「最近一次法說營收與毛利率展望不低於持平」就會用這些資料自動判斷；超過 120 天顯示 ❔ 提醒更新。「3 個月前」＝今天往前 3 個月那天（含）以前最近的一筆（最多 150 天前），同一個來源前後比；來源寫到 FactSet 的（例如「中位數（FactSet）」「FactSet 分析師中位數（鉅亨網）」）都算同一個來源。匯入的 EPS 預估沒有看得懂的日期就不匯入（2026-12-09 起，不再用今天代替）。還沒有 3 個月前的預估可以比時標 ⏳ 等資料，不當成符合。<b>🧭 主題指標</b>（📚 策略庫最上方）：例如「雲端」看雲端業者資本支出、「記憶體」看 DRAM 報價，一個主題套用到很多檔股票。</li>
@@ -610,46 +622,47 @@ html,body{overscroll-behavior-x:none}#pgA.avInL>:not(.asfab):not(#avNav){animati
 
 <div class="asfab asw" id="asFab"><button class="pri" onclick="asNew()">＋記交易</button><button onclick="evOpen()">🔍 評估</button><button onclick="aiOpen()">🤖 AI 討論</button></div>
 <div id="asOv" class="ov" onclick="if(event.target==this)asClose()"><div class="ovb" id="asOvB"></div></div>
-<script src="data/etf-ref.js?v=20270102c"></script>
-<script src="data/stocks.js?v=20270102c"></script>
-<script src="js/theme.js?v=20270102c"></script>
-<script src="js/icons.js?v=20270102c"></script>
-<script src="js/tip.js?v=20270102c"></script>
-<script src="js/engine.js?v=20270102c"></script>
-<script src="js/ui.js?v=20270102c"></script>
-<script src="js/strategy-engine.js?v=20270102c"></script>
-<script src="js/div-auto.js?v=20270102c"></script>
-<script src="js/thlog.js?v=20270102c"></script>
-<script src="js/asset-engine.js?v=20270102c"></script>
-<script src="js/us-engine.js?v=20270102c"></script>
-<script src="js/fut-engine.js?v=20270102c"></script>
-<script src="js/prices.js?v=20270102c"></script>
-<script src="js/check.js?v=20270102c"></script>
-<script src="js/stopline.js?v=20270102c"></script>
-<script src="js/newbuy.js?v=20270102c"></script>
-<script src="js/outlook.js?v=20270102c"></script>
-<script src="js/strategy-ui.js?v=20270102c"></script>
-<script src="js/order.js?v=20270102c"></script>
-<script src="js/trend-ui.js?v=20270102c"></script>
-<script src="js/asset-ui.js?v=20270102c"></script>
-<script src="js/us-ui.js?v=20270102c"></script>
-<script src="js/fut-ui.js?v=20270102c"></script>
-<script src="js/fut-ai.js?v=20270102c"></script>
-<script src="js/eval.js?v=20270102c"></script>
-<script src="js/quick.js?v=20270102c"></script>
-<script src="js/ai-import.js?v=20270102c"></script>
-<script src="js/ai-ask.js?v=20270102c"></script>
-<script src="js/back.js?v=20270102c"></script>
-<script src="js/watch.js?v=20270102c"></script>
-<script src="js/company.js?v=20270102c"></script>
-<script src="js/season.js?v=20270102c"></script>
-<script src="js/month.js?v=20270102c"></script>
-<script src="js/brief-sync.js?v=20270102c"></script>
-<script src="js/cloud.js?v=20270102c"></script>
-<script src="js/wk-cand.js?v=20270102c"></script>
-<script src="js/shadow-view.js?v=20270102c"></script>
-<script src="js/scen.js?v=20270102c"></script>
-<script src="js/pie.js?v=20270102c"></script>
-<script src="js/setup.js?v=20270102c"></script>
-<script src="js/main.js?v=20270102c"></script>
+<script src="data/etf-ref.js?v=20270102d"></script>
+<script src="data/stocks.js?v=20270102d"></script>
+<script src="js/theme.js?v=20270102d"></script>
+<script src="js/icons.js?v=20270102d"></script>
+<script src="js/tip.js?v=20270102d"></script>
+<script src="js/engine.js?v=20270102d"></script>
+<script src="js/ui.js?v=20270102d"></script>
+<script src="js/strategy-engine.js?v=20270102d"></script>
+<script src="js/div-auto.js?v=20270102d"></script>
+<script src="js/thlog.js?v=20270102d"></script>
+<script src="js/asset-engine.js?v=20270102d"></script>
+<script src="js/us-engine.js?v=20270102d"></script>
+<script src="js/fut-engine.js?v=20270102d"></script>
+<script src="js/prices.js?v=20270102d"></script>
+<script src="js/check.js?v=20270102d"></script>
+<script src="js/stopline.js?v=20270102d"></script>
+<script src="js/newbuy.js?v=20270102d"></script>
+<script src="js/outlook.js?v=20270102d"></script>
+<script src="js/strategy-ui.js?v=20270102d"></script>
+<script src="js/order.js?v=20270102d"></script>
+<script src="js/trend-ui.js?v=20270102d"></script>
+<script src="js/asset-ui.js?v=20270102d"></script>
+<script src="js/us-ui.js?v=20270102d"></script>
+<script src="js/fut-ui.js?v=20270102d"></script>
+<script src="js/fut-ai.js?v=20270102d"></script>
+<script src="js/eval.js?v=20270102d"></script>
+<script src="js/quick.js?v=20270102d"></script>
+<script src="js/ai-import.js?v=20270102d"></script>
+<script src="js/ai-ask.js?v=20270102d"></script>
+<script src="js/back.js?v=20270102d"></script>
+<script src="js/watch.js?v=20270102d"></script>
+<script src="js/strategy-edit.js?v=20270102d"></script>
+<script src="js/company.js?v=20270102d"></script>
+<script src="js/season.js?v=20270102d"></script>
+<script src="js/month.js?v=20270102d"></script>
+<script src="js/brief-sync.js?v=20270102d"></script>
+<script src="js/cloud.js?v=20270102d"></script>
+<script src="js/wk-cand.js?v=20270102d"></script>
+<script src="js/shadow-view.js?v=20270102d"></script>
+<script src="js/scen.js?v=20270102d"></script>
+<script src="js/pie.js?v=20270102d"></script>
+<script src="js/setup.js?v=20270102d"></script>
+<script src="js/main.js?v=20270102d"></script>
 </body></html>

@@ -35,17 +35,26 @@ function bpEval(w){const b=bpClean(w&&w.bp),wt=String(w&&w.wt||'').trim();if(!b&
  // 等的事和月營收有關：附上最新一個月的年增率，才知道等的那個月公布了沒
  let rev='';if(/營收/.test(wt)&&m&&Array.isArray(m.ry)&&m.ry.length&&CK.rM){const r=num(m.ry[m.ry.length-1]);if(r!=null)rev=`最新 ${+String(CK.rM).slice(5,7)} 月營收年增 ${r>=0?'+':''}${r.toFixed(1)}%`}
  return{w,px,d:P?P.d:'',L,best,ok:!!(best&&best.ok),near:!!(best&&!best.ok&&best.g!=null&&Math.abs(best.g)<=BP_NEAR),wt,rev,K,jp:b&&(b.lo||b.hi)?bpJp(m,w.bpD,to):''}}
+// 收尾（2027-01-02）：設定之後記了這檔的買進，就把觀察買價收起來（今日頁、晨報不再列；資料留著，刪掉那筆買進會再出現）
+// bpT＝最後一次設定或按「留著」的日期、bpN＝那時候從那天起已經有幾筆買進（同一天先買再設的不算）；沒有 bpT 的是舊資料，看基準日之後有沒有買進
+const bpBuys=(c,d,eq)=>(S.trades||[]).filter(x=>x&&x.k=='buy'&&cU(x.n)==c&&(eq?String(x.dt||'')>=d:String(x.dt||'')>d)).length;
+const bpDone=w=>!!(w&&(bpClean(w.bp)||w.wt))&&(w.bpT?bpBuys(w.c,w.bpT,1)>(+w.bpN||0):bpBuys(w.c,w.bpD||w.d||TODAY)>0);
+const bpMark=w=>{w.bpT=TODAY;w.bpN=bpBuys(w.c,TODAY,1)};
+// 設了滿 30 天還沒動作：今日頁問留著還是移除；按留著就再等 30 天，不會自動刪
+const BP_ASK=30,bpAge=w=>{const d=w.bpT||w.bpD||w.d;return d?Math.round(dDays(d,TODAY)):0},bpOld=x=>bpAge(x.w)>=BP_ASK;
+window.bpKeep=(c,sid)=>{const w=wlAll().find(x=>x.c==c&&x.sid==sid);if(!w)return;bpMark(w);save();toast(`留著，${BP_ASK} 天後再問`,0);if(typeof asCalc=='function')asCalc()};
+window.bpRm=(c,sid)=>{if(confirm(`把 ${c} ${nameOf(c)} 從觀察名單移除？寫過的理由和草稿會一起刪掉。`))wlDel(c,sid)};
 // 排序：到價的在前，再照還差多少；算不出距離的在後；只寫等什麼事、沒設價位的在最後
-function bpList(){const r=x=>x.ok?0:x.best?x.best.g==null?2:1:3;return wlAll().map(bpEval).filter(Boolean).sort((a,b)=>r(a)-r(b)||Math.abs(a.best&&a.best.g||0)-Math.abs(b.best&&b.best.g||0)||(a.w.c<b.w.c?-1:1))}
+function bpList(){const r=x=>x.ok?0:x.best?x.best.g==null?2:1:3;return wlAll().filter(w=>!bpDone(w)).map(bpEval).filter(Boolean).sort((a,b)=>r(a)-r(b)||Math.abs(a.best&&a.best.g||0)-Math.abs(b.best&&b.best.g||0)||(a.w.c<b.w.c?-1:1))}
 const bpGap=x=>x.g==null?'':`還要${x.g>=0?'漲':'跌'} ${Math.abs(x.g).toFixed(1)}%`;
 // 一行說明：到了哪個、還差多少、其他價位
 function bpTxt(x){if(!x.best)return'';const y=x.L.filter(o=>o!==x.best).map(o=>o.t+(o.ok?'（到了）':o.g!=null?`（${bpGap(o)}）`:''));
  return`${x.ok?`<b class=ok>到了：${esc(x.best.t)}</b>`:x.best.g==null?`${esc(x.best.t)}（${esc(x.px==null?'沒有股價':x.best.miss)}）`:`${esc(x.best.t)}，<b${x.near?' class=wn':''}>${bpGap(x.best)}</b>`}${y.length?`；${esc(y.join('、'))}`:''}${x.K!=1?' <span class=h>（配股或分割後已換算）</span>':''}${x.jp?` <span class=wn>⚠️ ${esc(x.jp)}</span>`:''}`}
 const bpWait=x=>x.wt?`⏳ 等：${esc(x.wt.replace(/^等\s*(?=[^待於等])/,''))}${x.rev?` <span class=h>（${esc(x.rev)}）</span>`:''}`:'';
 // 觀察名單裡的那一行
-const bpLine=w=>{const x=bpEval(w),go=t=>`<button class=lk onclick="bpOpen('${w.c}','${w.sid}')">${t}</button>`;return x?`<div>🎯 ${x.best?`觀察買價：${bpTxt(x)}`:'還沒設價位'}${x.wt?`<br>${bpWait(x)}`:''} ${go('改')}</div>`:`<div>${go('🎯 設觀察買價')}</div>`};
+const bpLine=w=>{const x=bpEval(w),go=t=>`<button class=lk onclick="bpOpen('${w.c}','${w.sid}')">${t}</button>`;return x&&bpDone(w)?`<div class=h>🎯 已經買進，觀察買價收起來了 ${go('重新設')}</div>`:x?`<div>🎯 ${x.best?`觀察買價：${bpTxt(x)}`:'還沒設價位'}${x.wt?`<br>${bpWait(x)}`:''} ${go('改')}</div>`:`<div>${go('🎯 設觀察買價')}</div>`};
 // 轉成規劃時帶過去，當作進場訊號
-const bpEntry=w=>{const b=w&&bpEval(w);return b?[{t:b.L.length?'觀察買價：'+b.L.map(o=>o.t).join('、或 '):'等的事',chk:b.wt}]:[]};
+const bpEntry=w=>{const b=w&&!bpDone(w)&&bpEval(w);return b?[{t:b.L.length?'觀察買價：'+b.L.map(o=>o.t).join('、或 '):'等的事',chk:b.wt}]:[]};
 // 現在的價位（換算過的）：表單帶入、比對有沒有改、匯入時和新的合併，都用這個，不能用存的原始值
 function bpCur(w){const b=bpClean(w&&w.bp);if(!b)return null;const x=bpEval(w);for(const o of x.L)if((o.k=='lo'||o.k=='hi')&&o.px!=null)b[o.k]=o.px;return b}
 const bpWord=b=>!b?[]:[b.lo&&`拉回到 ${f2(b.lo)}`,b.hi&&`站上 ${f2(b.hi)}`,b.ma&&`站上${BP_MA[b.ma]}`].filter(Boolean);
@@ -64,7 +73,7 @@ window.bpOpen=(c,sid)=>{const w=wlAll().find(x=>x.c==c&&x.sid==sid);if(!w)return
   <div class=asbtn style="margin-top:10px"><button class=pri onclick="bpSave('${c}','${sid}')">儲存</button>${bpClean(w.bp)||w.wt?`<button onclick="bpSave('${c}','${sid}',1)">清掉</button>`:''}<button onclick="evOpen({mode:'stock'})">← 回觀察名單</button></div>
   <div class=h style="margin-top:6px">到價只是提醒你回來看，不是買進訊號：先看等的事有沒有成立，再評估、決定停損。</div>`)};
 // 存：bp 是現在的價位（換算後）；沒填任何價位就拿掉，有變才整組換掉並更新基準日，沒變就留著原本的
-function bpSet(w,bp,wt){const b=bpClean(bp),t=String(wt||'').trim().slice(0,80),same=JSON.stringify(b)==JSON.stringify(bpCur(w));if(b){if(!same||!w.bpD){w.bp=b;w.bpD=bpBase(w.c)}}else{delete w.bp;delete w.bpD}if(t)w.wt=t;else delete w.wt}
+function bpSet(w,bp,wt){const b=bpClean(bp),t=String(wt||'').trim().slice(0,80),same=JSON.stringify(b)==JSON.stringify(bpCur(w));if(b){if(!same||!w.bpD){w.bp=b;w.bpD=bpBase(w.c)}}else{delete w.bp;delete w.bpD}if(t)w.wt=t;else delete w.wt;if(b||t)bpMark(w);else{delete w.bpT;delete w.bpN}}
 window.bpSave=(c,sid,clr)=>{const w=wlAll().find(x=>x.c==c&&x.sid==sid);if(!w)return;const v=id=>{const e=$(id);return e?String(e.value||'').trim():''},lo=num(v('bpLo')),hi=num(v('bpHi'));
  if(!clr){if(v('bpLo')&&!(lo>0)||v('bpHi')&&!(hi>0)){toast('價格要大於 0',0);return}if(lo>0&&hi>0&&lo>=hi){toast('「拉回到」要比「站上」低',0);return}}
  bpSet(w,clr?null:{lo,hi,ma:v('bpMa')},clr?'':v('bpWt'));save();WLC.k='';if(typeof asCalc=='function')asCalc();toast(clr?'已清掉觀察買價':'已儲存觀察買價',0);evOpen({mode:'stock'})};
@@ -114,6 +123,6 @@ const wlMini=(c,sid)=>wlHas(c,sid)?' <span class=h>👀 觀察中</span>':` <but
 const BP_TOP=5;
 function bpToday(){const L=bpList();if(!L.length)return'';const n=L.filter(x=>x.ok).length,D=[...new Set(L.map(x=>x.d).filter(Boolean))].sort().pop()||'',top=Math.max(BP_TOP,n),
   row=x=>`<div class=tmr><a href="#" onclick="bpOpen('${x.w.c}','${x.w.sid}');return false"><b>${x.ok?'🎯 ':''}${esc(x.w.c)} ${esc(nameOf(x.w.c))}</b></a>${x.px!=null?` ${f2(x.px)}${x.d&&x.d!=D?` <span class=h>（${ckMD(x.d)}）</span>`:''}`:''}${x.best?`　${bpTxt(x)}`:''}${x.wt?`<div>${bpWait(x)}</div>`:''}</div>`;
- return`<div class=p style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>🎯 觀察買價</b>${tipI('觀察名單裡有設價位的股票，用最新收盤算還要漲跌多少，最接近的排前面。到價只是提醒你回來評估，不是買進訊號。在「🔍 評估」的觀察名單設定。','觀察買價')} <span class=h>${D?ckMD(D)+' 收盤':''}${n?`｜<b class=ok>${n} 檔到了</b>`:''}</span></span><button onclick="evOpen({mode:'stock'})">名單 ›</button></div>${L.slice(0,top).map(row).join('')}${L.length>top?`<details><summary class=h>其他 ${L.length-top} 檔</summary>${L.slice(top).map(row).join('')}</details>`:''}</div>`}
+ return`<div class=p style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>🎯 觀察買價</b>${tipI('觀察名單裡有設價位的股票，用最新收盤算還要漲跌多少，最接近的排前面。到價只是提醒你回來評估，不是買進訊號。在「🔍 評估」的觀察名單設定。','觀察買價')} <span class=h>${D?ckMD(D)+' 收盤':''}${n?`｜<b class=ok>${n} 檔到了</b>`:''}</span></span><button onclick="evOpen({mode:'stock'})">名單 ›</button></div>${L.slice(0,top).map(row).join('')}${L.length>top?`<details><summary class=h>其他 ${L.length-top} 檔</summary>${L.slice(top).map(row).join('')}</details>`:''}${L.filter(bpOld).map(x=>`<div class=tmr>⏳ <b>${esc(x.w.c)} ${esc(nameOf(x.w.c))}</b> 設了 ${bpAge(x.w)} 天，還要等嗎？ <button onclick="bpKeep('${x.w.c}','${x.w.sid}')">留著</button><button onclick="bpRm('${x.w.c}','${x.w.sid}')">移除</button></div>`).join('')}</div>`}
 function wlAfter(){const el=$('wlToday');if(!el)return;if(typeof isS=='function'&&isS()||!wlAll().length){el.innerHTML='';return}const L=wlEval(),G=(L||[]).filter(x=>x.v=='ok'&&!x.T&&!nbPz(x.st));
  el.innerHTML=(G.length?`<div class=p style="margin-bottom:10px"><div class="asl alll" onclick="evOpen({mode:'stock'})"><span><b>👀 觀察名單：${G.length} 檔可以準備買</b> <span class=h>${G.slice(0,4).map(x=>esc(x.w.c)+' '+esc(nameOf(x.w.c))+'（'+esc(x.w.sid)+'）').join('、')}</span></span><button>看 ›</button></div></div>`:'')+bpToday()}
